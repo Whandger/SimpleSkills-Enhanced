@@ -9,20 +9,25 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Sons ambiente da caverna do abismo: cristais ecoando, rachaduras e pedrinhas caindo, em intervalos
- * aleatórios. Só toca com o jogador dentro do abismo, e cada som sai de um ponto sorteado ao redor dele.
+ * Sons ambiente da caverna do abismo: cristais ecoando, rachaduras e pedrinhas caindo.
+ * Intervalos imprevisíveis: cada tipo tem um mínimo e uma cauda longa (às vezes silêncios de vários
+ * minutos), quando o temporizador chega ao fim o som só toca em parte das vezes, e há uma pausa global
+ * entre um som e outro. Só toca com o jogador dentro do abismo, e cada som sai de um ponto distante.
  */
 public final class AbyssAmbience {
     private static final Random RANDOM = new Random();
 
-    /** Intervalos em ticks (20 = 1 s). */
-    private static final int CRYSTAL_MIN = 25 * 20, CRYSTAL_RANDOM = 25 * 20;   // 25 a 50 s
-    private static final int CRACK_MIN = 40 * 20, CRACK_RANDOM = 50 * 20;       // 40 a 90 s
-    private static final int PEBBLES_MIN = 30 * 20, PEBBLES_RANDOM = 40 * 20;   // 30 a 70 s
+    /** Intervalo de cada tipo em segundos: mínimo, média do excedente (distribuição exponencial) e máximo. */
+    private static final int CRYSTAL_MIN = 40, CRYSTAL_EXTRA = 80, CRYSTAL_MAX = 300;
+    private static final int CRACK_MIN = 60, CRACK_EXTRA = 100, CRACK_MAX = 300;
+    private static final int PEBBLES_MIN = 50, PEBBLES_EXTRA = 90, PEBBLES_MAX = 260;
+    /** Chance de tocar quando o temporizador chega ao fim (o resto é pulado). */
+    private static final float PLAY_CHANCE = 0.7F;
+    /** Pausa global mínima e máxima, em segundos, entre dois sons ambiente. */
+    private static final int GLOBAL_GAP_MIN = 30, GLOBAL_GAP_MAX = 60;
 
-    private static int untilCrystal = -1;
-    private static int untilCrack = -1;
-    private static int untilPebbles = -1;
+    private static int cooldown = 0;
+    private static int untilCrystal = -1, untilCrack = -1, untilPebbles = -1;
 
     private AbyssAmbience() {}
 
@@ -37,23 +42,48 @@ public final class AbyssAmbience {
         }
         if (!AbyssWorldgen.isAbyssY(mc.player.blockPosition().getY())) return;
 
-        if (untilCrystal < 0) untilCrystal = CRYSTAL_MIN + RANDOM.nextInt(CRYSTAL_RANDOM);
-        if (untilCrack < 0) untilCrack = CRACK_MIN + RANDOM.nextInt(CRACK_RANDOM);
-        if (untilPebbles < 0) untilPebbles = PEBBLES_MIN + RANDOM.nextInt(PEBBLES_RANDOM);
+        if (untilCrystal < 0) untilCrystal = delay(CRYSTAL_MIN, CRYSTAL_EXTRA, CRYSTAL_MAX);
+        if (untilCrack < 0) untilCrack = delay(CRACK_MIN, CRACK_EXTRA, CRACK_MAX);
+        if (untilPebbles < 0) untilPebbles = delay(PEBBLES_MIN, PEBBLES_EXTRA, PEBBLES_MAX);
 
-        if (--untilCrystal <= 0) {
-            untilCrystal = CRYSTAL_MIN + RANDOM.nextInt(CRYSTAL_RANDOM);
-            play(mc, mc.player, SimpleSkillsSounds.ABYSS_CRYSTAL, 8, 16, -3, 3, 0.7F);
+        // Os temporizadores continuam correndo mesmo durante a pausa global.
+        untilCrystal--;
+        untilCrack--;
+        untilPebbles--;
+
+        if (cooldown > 0) {
+            cooldown--;
+            return;
         }
-        if (--untilCrack <= 0) {
-            untilCrack = CRACK_MIN + RANDOM.nextInt(CRACK_RANDOM);
-            play(mc, mc.player, SimpleSkillsSounds.ABYSS_CRACK, 4, 12, -2, 2, 0.85F);
+        if (untilCrystal <= 0) {
+            untilCrystal = delay(CRYSTAL_MIN, CRYSTAL_EXTRA, CRYSTAL_MAX);
+            attempt(mc, SimpleSkillsSounds.ABYSS_CRYSTAL, 18, 30, -3, 3, 1.0F);
+        } else if (untilCrack <= 0) {
+            untilCrack = delay(CRACK_MIN, CRACK_EXTRA, CRACK_MAX);
+            attempt(mc, SimpleSkillsSounds.ABYSS_CRACK, 14, 24, -2, 2, 1.0F);
+        } else if (untilPebbles <= 0) {
+            untilPebbles = delay(PEBBLES_MIN, PEBBLES_EXTRA, PEBBLES_MAX);
+            // Pedrinhas caem do teto, longe do jogador: o som vem de cima e chega molhado de eco.
+            attempt(mc, SimpleSkillsSounds.ABYSS_PEBBLES, 12, 18, 4, 8, 1.0F);
         }
-        if (--untilPebbles <= 0) {
-            untilPebbles = PEBBLES_MIN + RANDOM.nextInt(PEBBLES_RANDOM);
-            // Pedrinhas caem do teto: o som vem de cima, perto do jogador.
-            play(mc, mc.player, SimpleSkillsSounds.ABYSS_PEBBLES, 2, 6, 4, 7, 0.9F);
-        }
+    }
+
+    /** Tenta tocar o som: em parte das vezes ele é pulado. Se toca, começa a pausa global. */
+    private static void attempt(Minecraft mc, SoundEvent event, double minDist, double maxDist,
+                                double minDy, double maxDy, float volume) {
+        if (RANDOM.nextFloat() >= PLAY_CHANCE) return;
+        play(mc, mc.player, event, minDist, maxDist, minDy, maxDy, volume);
+        int gap = GLOBAL_GAP_MIN + RANDOM.nextInt(GLOBAL_GAP_MAX - GLOBAL_GAP_MIN + 1);
+        cooldown = gap * 20;
+    }
+
+    /**
+     * Próximo intervalo em ticks: mínimo + excedente exponencial (cauda longa), limitado ao máximo.
+     * Muitos intervalos curtos, mas alguns bem longos, então o ritmo não fica previsível.
+     */
+    private static int delay(int minSec, int extraMeanSec, int maxSec) {
+        double extra = -extraMeanSec * Math.log(1.0 - RANDOM.nextDouble());
+        return (int) (Math.min(minSec + extra, maxSec) * 20);
     }
 
     /** Toca o som num ponto sorteado ao redor do jogador, com distância horizontal e altura entre os limites dados. */
@@ -70,6 +100,7 @@ public final class AbyssAmbience {
     }
 
     private static void reset() {
+        cooldown = 0;
         untilCrystal = -1;
         untilCrack = -1;
         untilPebbles = -1;

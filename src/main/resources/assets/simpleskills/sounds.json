@@ -475,15 +475,15 @@
     "sounds": [
       {
         "name": "simpleskills:abyss/crystal_1",
-        "attenuation_distance": 40
+        "attenuation_distance": 56
       },
       {
         "name": "simpleskills:abyss/crystal_2",
-        "attenuation_distance": 40
+        "attenuation_distance": 56
       },
       {
         "name": "simpleskills:abyss/crystal_3",
-        "attenuation_distance": 40
+        "attenuation_distance": 56
       }
     ]
   },
@@ -491,11 +491,11 @@
     "sounds": [
       {
         "name": "simpleskills:abyss/crack_1",
-        "attenuation_distance": 32
+        "attenuation_distance": 48
       },
       {
         "name": "simpleskills:abyss/crack_2",
-        "attenuation_distance": 32
+        "attenuation_distance": 48
       }
     ]
   },
@@ -503,11 +503,11 @@
     "sounds": [
       {
         "name": "simpleskills:abyss/pebbles_1",
-        "attenuation_distance": 24
+        "attenuation_distance": 44
       },
       {
         "name": "simpleskills:abyss/pebbles_2",
-        "attenuation_distance": 24
+        "attenuation_distance": 44
       }
     ]
   }
