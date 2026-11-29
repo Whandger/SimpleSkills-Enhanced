@@ -1003,7 +1003,7 @@ public class AbyssalSamuraiEntity extends Monster {
         super.die(damageSource);
 
         if (serverLevel != null && !katanaDrop.isEmpty()) {
-            CraftingRarity rarity = this.getRandom().nextFloat() < 0.05F
+            CraftingRarity rarity = this.getRandom().nextFloat() < 0.30F
                     ? CraftingRarity.TRANSCENDENT : CraftingRarity.MYTHIC;
             CraftingEquipmentManager.markAbyssalLootRarity(katanaDrop, rarity);
             ItemEntity drop = new ItemEntity(
@@ -1021,11 +1021,18 @@ public class AbyssalSamuraiEntity extends Monster {
         }
         this.relicsDropped = true;
 
-        Item chestplateItem = AbyssalKingItems.ABYSSAL_SAMURAI_CHESTPLATE;
-        if (chestplateItem != null) {
-            CraftingRarity rarity = this.getRandom().nextFloat() < 0.05F
+        // The Samurai always drops one armor reward, selected from the three wearable pieces.
+        // The katana is handled separately in die() and remains a guaranteed drop.
+        Item[] armorRewards = {
+                AbyssalKingItems.ABYSSAL_SAMURAI_CHESTPLATE,
+                AbyssalKingItems.ABYSSAL_SAMURAI_LEGGINGS,
+                AbyssalKingItems.ABYSSAL_SAMURAI_BOOTS
+        };
+        Item armorReward = armorRewards[this.getRandom().nextInt(armorRewards.length)];
+        if (armorReward != null) {
+            CraftingRarity rarity = this.getRandom().nextFloat() < 0.30F
                     ? CraftingRarity.TRANSCENDENT : CraftingRarity.MYTHIC;
-            ItemStack stack = new ItemStack(chestplateItem);
+            ItemStack stack = new ItemStack(armorReward);
             CraftingEquipmentManager.markAbyssalLootRarity(stack, rarity);
             ItemEntity drop = new ItemEntity(serverLevel, this.getX(), this.getY() + 0.35D, this.getZ(), stack);
             drop.setDefaultPickUpDelay();

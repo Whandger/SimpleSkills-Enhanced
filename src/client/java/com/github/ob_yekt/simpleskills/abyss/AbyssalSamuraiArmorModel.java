@@ -200,12 +200,17 @@ public final class AbyssalSamuraiArmorModel extends EntityModel<HumanoidRenderSt
 
         root.addOrReplaceChild("right_leg", CubeListBuilder.create()
                 .texOffs(60, 0).addBox("thigh_front_r", -2.5F, 0.0F, -2.7F, 5.0F, 6.0F, 1.0F, deform)
+                // Close the rear of the thigh as a separate thin plate. It reuses the
+                // established thigh UV island so the rear no longer exposes the skin.
+                .texOffs(60, 0).addBox("thigh_back_r", -2.5F, 0.0F, 1.7F, 5.0F, 6.0F, 1.0F, deform)
                 .texOffs(0, 0).addBox("thigh_outer_r", -2.9F, 0.0F, -2.0F, 1.0F, 6.0F, 4.0F, deform)
                 .texOffs(20, 0).addBox("shin_shell_r", -2.5F, 6.0F, -2.5F, 5.0F, 3.0F, 5.0F, deform),
                 PartPose.offset(-1.9F, 12.0F, 0.0F));
 
         root.addOrReplaceChild("left_leg", CubeListBuilder.create()
                 .texOffs(72, 0).addBox("thigh_front_l", -2.5F, 0.0F, -2.7F, 5.0F, 6.0F, 1.0F, deform)
+                // Mirrored rear plate closes the second thigh with the matching UV island.
+                .texOffs(72, 0).addBox("thigh_back_l", -2.5F, 0.0F, 1.7F, 5.0F, 6.0F, 1.0F, deform)
                 .texOffs(10, 0).addBox("thigh_outer_l", 1.9F, 0.0F, -2.0F, 1.0F, 6.0F, 4.0F, deform)
                 .texOffs(40, 0).addBox("shin_shell_l", -2.5F, 6.0F, -2.5F, 5.0F, 3.0F, 5.0F, deform),
                 PartPose.offset(1.9F, 12.0F, 0.0F));

@@ -380,10 +380,10 @@ public class AbyssalFallenKingEntity extends Monster {
     }
 
     private void spawnKingRelics(ServerLevel serverLevel) {
-        // Each reward rolls independently: 5% Transcendent, otherwise Mythic.
-        CraftingRarity swordRarity = this.getRandom().nextFloat() < 0.05F
+        // Each reward rolls independently: 30% Transcendent, otherwise Mythic.
+        CraftingRarity swordRarity = this.getRandom().nextFloat() < 0.30F
                 ? CraftingRarity.TRANSCENDENT : CraftingRarity.MYTHIC;
-        CraftingRarity crownRarity = this.getRandom().nextFloat() < 0.05F
+        CraftingRarity crownRarity = this.getRandom().nextFloat() < 0.30F
                 ? CraftingRarity.TRANSCENDENT : CraftingRarity.MYTHIC;
 
         spawnKingRelic(serverLevel, AbyssalKingItems.ABYSSAL_KING_SWORD,
