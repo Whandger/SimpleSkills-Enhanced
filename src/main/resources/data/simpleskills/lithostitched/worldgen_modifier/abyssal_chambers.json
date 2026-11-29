@@ -1,0 +1,29 @@
+{
+  "type": "lithostitched:wrap_density_function",
+  "target_function": "minecraft:overworld/final_density",
+  "wrapper_function": {
+    "type": "minecraft:max",
+    "left": {
+      "type": "minecraft:min",
+      "left": {
+        "type": "lithostitched:wrapped_marker"
+      },
+      "right": "simpleskills:abyssal_chamber_carver"
+    },
+    "right": {
+      "type": "minecraft:range_choice",
+      "input": {
+        "type": "minecraft:gradient",
+        "axis": "y",
+        "from_coordinate": -246,
+        "from_value": -1.0,
+        "to_coordinate": -238,
+        "to_value": 1.0
+      },
+      "min_inclusive": -1.0,
+      "max_exclusive": -0.999,
+      "when_in_range": 1.0,
+      "when_out_of_range": -1000000.0
+    }
+  }
+}
