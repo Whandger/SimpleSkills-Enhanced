@@ -161,7 +161,7 @@ public final class CrimsonCrystalItems {
                                       EquipmentSlotGroup group) {
         ResourceKey<Item> key = itemKey(path);
         Identifier model = id(path);
-        ResourceKey<EquipmentAsset> asset = assetKey("crimson_crystal");
+        ResourceKey<EquipmentAsset> asset = assetKey(assetName);
         Item.Properties properties = new Item.Properties()
                 .setId(key)
                 .modelId(model)

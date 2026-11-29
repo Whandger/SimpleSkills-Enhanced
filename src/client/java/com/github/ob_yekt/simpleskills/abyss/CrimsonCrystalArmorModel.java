@@ -166,17 +166,22 @@ public final class CrimsonCrystalArmorModel extends EntityModel<HumanoidRenderSt
         PartDefinition root = mesh.getRoot();
         CubeDeformation heavy = new CubeDeformation(0.5F);
 
+        // A faixa superior da calça cobre somente a cintura (metade inferior do torso).
+        // Y=0 colocava esse cubo na altura do peito e fazia a calça parecer um peitoral.
         root.addOrReplaceChild("body", CubeListBuilder.create()
-                .texOffs(16, 16).addBox("waist_armor", -4.0F, 0.0F, -2.0F,
+                .texOffs(16, 16).addBox("waist_armor", -4.0F, 6.0F, -2.0F,
                         8.0F, 6.0F, 4.0F, heavy),
                 PartPose.ZERO);
+        // Keep the base cube at the vanilla 4x12x4 dimensions so the 64x32
+        // leggings atlas UVs line up with every face (front, back and sides).
+        // CubeDeformation(0.5F) still expands the rendered armor to a chunky 5x13x5.
         root.addOrReplaceChild("right_leg", CubeListBuilder.create()
-                .texOffs(0, 16).addBox("right_leg_armor", -2.5F, 0.0F, -2.0F,
-                        5.0F, 12.0F, 4.0F, heavy),
+                .texOffs(0, 16).addBox("right_leg_armor", -2.0F, 0.0F, -2.0F,
+                        4.0F, 12.0F, 4.0F, heavy),
                 PartPose.offset(-1.9F, 12.0F, 0.0F));
         root.addOrReplaceChild("left_leg", CubeListBuilder.create()
-                .texOffs(0, 16).mirror().addBox("left_leg_armor", -2.5F, 0.0F, -2.0F,
-                        5.0F, 12.0F, 4.0F, heavy),
+                .texOffs(0, 16).mirror().addBox("left_leg_armor", -2.0F, 0.0F, -2.0F,
+                        4.0F, 12.0F, 4.0F, heavy),
                 PartPose.offset(1.9F, 12.0F, 0.0F));
 
         return LayerDefinition.create(mesh, 64, 32);
