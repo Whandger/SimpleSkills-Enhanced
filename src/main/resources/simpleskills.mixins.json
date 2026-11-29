@@ -108,8 +108,6 @@
     "KatanaPlayerModelMixin",
     "KatanaFirstPersonHandsAndItemsRendererMixin",
     "KatanaMinecraftAttackMixin",
-    "KatanaAttackIndicatorHudMixin",
-    "CrimsonBlightRenderStateMixin",
-    "CrimsonBlightRendererMixin"
+    "KatanaAttackIndicatorHudMixin"
   ]
 }
