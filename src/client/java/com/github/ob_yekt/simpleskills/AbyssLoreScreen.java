@@ -34,7 +34,7 @@ public final class AbyssLoreScreen extends Screen {
     private static final int RIBBON = 0xFF8C1D24;
     private static final int RIBBON_SHADE = 0xFF561015;
     private static final int PAGE_COUNT = 8;
-    private static final int[] UNLOCK_LEVELS = {15, 30, 45, 65, 85, 110, 140, 170};
+    private static final int[] UNLOCK_LEVELS = {15, 45, 75, 105, 135, 165, 195, 225};
     private static final String[] ROMAN_NUMERALS = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII"};
     private static final String[] ILLUSTRATIONS = {
             "discovery", "city", "crimson_gift", "rupture", "last_king", "bridge", "castle", "colossus"

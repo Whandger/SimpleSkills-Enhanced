@@ -31,9 +31,9 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
  * Locations are searched once per world and cached for the lifetime of that ServerLevel.
  */
 public final class AbyssLoreManager {
-    private static final int BRIDGE_UNLOCK_LEVEL = 110;
-    private static final int CASTLE_UNLOCK_LEVEL = 140;
-    private static final int COLOSSUS_UNLOCK_LEVEL = 170;
+    private static final int BRIDGE_UNLOCK_LEVEL = 165;
+    private static final int CASTLE_UNLOCK_LEVEL = 195;
+    private static final int COLOSSUS_UNLOCK_LEVEL = 225;
     private static final int LOCATE_RADIUS_CHUNKS = 512;
     private static final Map<ServerLevel, WorldLocations> LOCATION_CACHE = new WeakHashMap<>();
 

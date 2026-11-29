@@ -618,7 +618,7 @@
   "item.simpleskills.crafting_stat.excavation_time": "Excavation Time Reduction",
   "block.simpleskills.ore_grinder": "Ore Grinder",
   "gui.simpleskills.ore_grinder.title": "Ore Grinder",
-  "gui.simpleskills.ore_grinder.input": "Equipment",
+  "gui.simpleskills.ore_grinder.input": "Input",
   "gui.simpleskills.ore_grinder.fuel": "Fuel",
   "gui.simpleskills.ore_grinder.output": "Recovered ore",
   "gui.simpleskills.ore_grinder.working": "Grinding...",

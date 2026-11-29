@@ -152,7 +152,7 @@ public final class AbyssContent {
         ABYSSAL_PILLAR = registerStone("abyssal_pillar", 9.0F, 12.0F);
 
         RED_CRYSTAL_BLOCK = registerCrimsonStone("red_crystal_block", 7.0F, 9.0F, 10);
-        BUDDING_RED_CRYSTAL_BLOCK = registerCrimsonStone("budding_red_crystal_block", 7.5F, 12.0F, 12);
+        BUDDING_RED_CRYSTAL_BLOCK = registerBuddingCrimsonStone("budding_red_crystal_block", 7.5F, 12.0F, 12);
         RED_CRYSTAL_CLUSTER = registerCrimsonCluster("red_crystal_cluster", 7.0F, 3.0F, 15);
         LARGE_RED_CRYSTAL_BUD = registerCrimsonCluster("large_red_crystal_bud", 5.0F, 3.0F, 13);
         MEDIUM_RED_CRYSTAL_BUD = registerCrimsonCluster("medium_red_crystal_bud", 4.0F, 3.0F, 11);
@@ -352,6 +352,20 @@ public final class AbyssContent {
                         .sound(SoundType.AMETHYST)
                         .requiresCorrectToolForDrops()
                         .lightLevel(state -> light)
+                        .setId(key)));
+    }
+
+    private static Block registerBuddingCrimsonStone(String id, float hardness, float resistance, int light) {
+        ResourceKey<Block> key = blockKey(id);
+        return Registry.register(BuiltInRegistries.BLOCK, key,
+                new BuddingRedCrystalBlock(BlockBehaviour.Properties.of()
+                        .mapColor(MapColor.COLOR_RED)
+                        .instrument(NoteBlockInstrument.CHIME)
+                        .strength(hardness, resistance)
+                        .sound(SoundType.AMETHYST)
+                        .requiresCorrectToolForDrops()
+                        .lightLevel(state -> light)
+                        .randomTicks()
                         .setId(key)));
     }
 

@@ -618,7 +618,7 @@
   "item.simpleskills.crafting_stat.excavation_time": "Redução do Tempo de Escavação",
   "block.simpleskills.ore_grinder": "Moedor de Minérios",
   "gui.simpleskills.ore_grinder.title": "Moedor de Minérios",
-  "gui.simpleskills.ore_grinder.input": "Equipamento",
+  "gui.simpleskills.ore_grinder.input": "Entrada",
   "gui.simpleskills.ore_grinder.fuel": "Combustível",
   "gui.simpleskills.ore_grinder.output": "Minério recuperado",
   "gui.simpleskills.ore_grinder.working": "Moendo...",
