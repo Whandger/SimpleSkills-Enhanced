@@ -53,6 +53,11 @@ import java.util.UUID;
 
 public class CrimsonColossusEntity extends Monster {
     private static final int ARENA_HOME_RADIUS = 5;
+    private static final int PLAYER_CONTACT_RESET_TICKS = 20 * 20;
+    private static final int RETURN_HOME_NAV_REFRESH_TICKS = 20;
+    private static final int RETURN_HOME_MAX_TICKS = 20 * 30;
+    private static final double PLAYER_CONTACT_RANGE = 44.0D;
+    private static final double BOSS_BAR_RANGE = 48.0D;
 
     public static final EntityType<CrimsonColossusEntity> TYPE = registerType();
 
@@ -141,6 +146,13 @@ public class CrimsonColossusEntity extends Monster {
             BossEvent.BossBarColor.RED,
             BossEvent.BossBarOverlay.NOTCHED_10
     );
+    /** Players currently close enough to receive the boss bar (independent of entity tracking range). */
+    private final Set<ServerPlayer> bossBarPlayers = new HashSet<>();
+
+    private int ticksWithoutPlayerContact;
+    private int returningTicks;
+    private int returnNavigationRefreshTicks;
+    private boolean returningHome;
 
     private int globalAttackCooldown = 30;
     private int laserCooldown = 0;
@@ -169,7 +181,10 @@ public class CrimsonColossusEntity extends Monster {
                 BuiltInRegistries.ENTITY_TYPE,
                 id,
                 EntityType.Builder.<CrimsonColossusEntity>of(CrimsonColossusEntity::new, MobCategory.MONSTER)
-                        .sized(3.0F, 3.1F)
+                        // The visible model is scaled to 1.65× and spans roughly 5.3 × 5.8 blocks.
+                        // Keep the physical hitbox close to that silhouette so players can hit the boss
+                        // across its visible body instead of only around its small center point.
+                        .sized(5.3F, 5.8F)
                         .clientTrackingRange(16)
                         .updateInterval(2)
                         .build(key)
@@ -248,13 +263,45 @@ public class CrimsonColossusEntity extends Monster {
     @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
-        // Older generated Colossi may still carry the former 12-block home radius in their NBT.
-        // Tighten it once so existing bosses also stay centered in the crystal heart.
-        if (this.hasHome() && this.getHomeRadius() > ARENA_HOME_RADIUS) {
+
+        // Generated Colossi already have a home anchor. This fallback also gives command-spawned
+        // Colossi a sensible return point without overwriting an existing saved anchor.
+        if (!this.hasHome()) {
+            this.setHomeTo(this.blockPosition().below(), ARENA_HOME_RADIUS);
+        } else if (this.getHomeRadius() > ARENA_HOME_RADIUS) {
+            // Older generated Colossi may still carry the former 12-block home radius in their NBT.
             this.setHomeTo(this.getHomePosition(), ARENA_HOME_RADIUS);
         }
-        this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
+
+        updateBossBarPlayers(level);
+        this.bossEvent.setProgress(Mth.clamp(this.getHealth() / this.getMaxHealth(), 0.0F, 1.0F));
         tickCooldowns();
+
+        Player nearestPlayer = findNearestValidPlayer(level, PLAYER_CONTACT_RANGE);
+        if (nearestPlayer != null) {
+            this.ticksWithoutPlayerContact = 0;
+            if (this.returningHome) {
+                // A player returning to the arena interrupts the retreat and resumes the encounter.
+                this.returningHome = false;
+                this.returningTicks = 0;
+                this.returnNavigationRefreshTicks = 0;
+                this.getNavigation().stop();
+            }
+            if (this.getTarget() != nearestPlayer) {
+                this.setTarget(nearestPlayer);
+            }
+        } else if (!this.returningHome) {
+            this.setTarget(null);
+            this.ticksWithoutPlayerContact++;
+            if (this.ticksWithoutPlayerContact >= PLAYER_CONTACT_RESET_TICKS) {
+                beginReturnHome();
+            }
+        }
+
+        if (this.returningHome) {
+            updateReturningHome(level);
+            return;
+        }
 
         // Below half health the boss recovers faster and attacks more often.
         boolean enraged = this.getHealth() <= this.getMaxHealth() * 0.5F;
@@ -272,19 +319,10 @@ public class CrimsonColossusEntity extends Monster {
 
         LivingEntity target = this.getTarget();
         if (target == null || !target.isAlive()) {
-            // The Colossus guards the crystal heart. If a battle pulled it off-center,
-            // it calmly returns to its saved arena home instead of remaining at the entrance.
-            if (this.hasHome()) {
-                BlockPos home = this.getHomePosition();
-                double dx = this.getX() - (home.getX() + 0.5D);
-                double dz = this.getZ() - (home.getZ() + 0.5D);
-                if (dx * dx + dz * dz > 4.0D) {
-                    this.getNavigation().moveTo(home.getX() + 0.5D, home.getY() + 1.0D,
-                            home.getZ() + 0.5D, 0.9D);
-                } else if (!this.getNavigation().isDone()) {
-                    this.getNavigation().stop();
-                }
-            }
+            // Stay at the current position during the 20-second grace period. The return routine
+            // starts only after the full no-player-contact timer expires.
+            this.getNavigation().stop();
+            this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
             return;
         }
         this.getLookControl().setLookAt(target, 30.0F, 30.0F);
@@ -297,6 +335,129 @@ public class CrimsonColossusEntity extends Monster {
         if (globalAttackCooldown <= 0 && this.random.nextFloat() < (enraged ? 0.55F : 0.32F)) {
             chooseAttack(target);
         }
+    }
+
+    /** Finds the nearest living, non-creative, non-spectator player the Colossus can currently see. */
+    private Player findNearestValidPlayer(ServerLevel level, double range) {
+        AABB searchArea = this.getBoundingBox().inflate(range);
+        double maxDistanceSqr = range * range;
+        double nearestDistanceSqr = maxDistanceSqr;
+        Player nearest = null;
+
+        for (Player candidate : level.getEntitiesOfClass(Player.class, searchArea,
+                player -> player.isAlive() && !player.isCreative() && !player.isSpectator())) {
+            double distanceSqr = this.distanceToSqr(candidate);
+            if (distanceSqr <= nearestDistanceSqr && this.hasLineOfSight(candidate)) {
+                nearestDistanceSqr = distanceSqr;
+                nearest = candidate;
+            }
+        }
+        return nearest;
+    }
+
+    /** Only players within this radius receive the boss bar, even though the entity tracks farther away. */
+    private void updateBossBarPlayers(ServerLevel level) {
+        Set<ServerPlayer> playersInRange = new HashSet<>();
+        double rangeSqr = BOSS_BAR_RANGE * BOSS_BAR_RANGE;
+
+        for (ServerPlayer player : level.players()) {
+            if (!player.isRemoved() && this.distanceToSqr(player) <= rangeSqr) {
+                playersInRange.add(player);
+                if (!this.bossBarPlayers.contains(player) && !this.isDeadOrDying()) {
+                    this.bossEvent.addPlayer(player);
+                }
+            }
+        }
+
+        for (ServerPlayer previous : this.bossBarPlayers) {
+            if (!playersInRange.contains(previous)) {
+                this.bossEvent.removePlayer(previous);
+            }
+        }
+
+        this.bossBarPlayers.clear();
+        this.bossBarPlayers.addAll(playersInRange);
+    }
+
+    private void beginReturnHome() {
+        if (this.returningHome) return;
+
+        this.returningHome = true;
+        this.ticksWithoutPlayerContact = 0;
+        this.returningTicks = 0;
+        this.returnNavigationRefreshTicks = 0;
+        this.setTarget(null);
+        this.getNavigation().stop();
+        this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+
+        // Cancel any lingering attack and release its temporary world-light blocks before retreating.
+        this.entityData.set(DATA_ATTACK_TYPE, AttackType.NONE.id);
+        this.entityData.set(DATA_ATTACK_TICK, 0);
+        this.entityData.set(DATA_IMPACT_TICK, -1);
+        CrimsonColossusLighting.release(this.getUUID());
+        this.hitThisAttack.clear();
+        this.leapLaunched = false;
+        this.leapLanded = false;
+        this.leapLandedTick = -1;
+    }
+
+    private void updateReturningHome(ServerLevel level) {
+        this.returningTicks++;
+        this.setTarget(null);
+
+        BlockPos home = this.getHomePosition();
+        Vec3 homePosition = new Vec3(home.getX() + 0.5D, home.getY() + 1.0D, home.getZ() + 0.5D);
+        if (this.distanceToSqr(homePosition.x, homePosition.y, homePosition.z) <= 2.25D) {
+            finishReturnHome(homePosition);
+            return;
+        }
+
+        if (this.returnNavigationRefreshTicks <= 0 || this.getNavigation().isDone()) {
+            this.getNavigation().moveTo(homePosition.x, homePosition.y, homePosition.z, 1.0D);
+            this.returnNavigationRefreshTicks = RETURN_HOME_NAV_REFRESH_TICKS;
+        } else {
+            this.returnNavigationRefreshTicks--;
+        }
+
+        // If the arena geometry blocks pathfinding, use the same collision-safe fallback as the Samurai.
+        if (this.returningTicks >= RETURN_HOME_MAX_TICKS) {
+            AABB destinationBox = this.getBoundingBox().move(homePosition.subtract(this.position()));
+            if (level.noCollision(this, destinationBox)) {
+                this.setPos(homePosition.x, homePosition.y, homePosition.z);
+                finishReturnHome(homePosition);
+            }
+        }
+    }
+
+    /** Restores the Colossus to its crystal-heart spawn and fully heals it after the retreat. */
+    private void finishReturnHome(Vec3 homePosition) {
+        this.getNavigation().stop();
+        this.setPos(homePosition.x, homePosition.y, homePosition.z);
+        this.setDeltaMovement(Vec3.ZERO);
+        this.setTarget(null);
+        this.setHealth(this.getMaxHealth());
+
+        this.entityData.set(DATA_ATTACK_TYPE, AttackType.NONE.id);
+        this.entityData.set(DATA_ATTACK_TICK, 0);
+        this.entityData.set(DATA_IMPACT_TICK, -1);
+        CrimsonColossusLighting.release(this.getUUID());
+        this.hitThisAttack.clear();
+        this.leapLaunched = false;
+        this.leapLanded = false;
+        this.leapLandedTick = -1;
+        this.lastAttack = AttackType.NONE;
+
+        this.globalAttackCooldown = 30;
+        this.laserCooldown = 0;
+        this.slamCooldown = 0;
+        this.barrageCooldown = 0;
+        this.leapCooldown = 0;
+        this.swipeCooldown = 0;
+
+        this.ticksWithoutPlayerContact = 0;
+        this.returningTicks = 0;
+        this.returnNavigationRefreshTicks = 0;
+        this.returningHome = false;
     }
 
     private void tickCooldowns() {
@@ -724,17 +885,22 @@ public class CrimsonColossusEntity extends Monster {
     @Override
     public void startSeenByPlayer(ServerPlayer player) {
         super.startSeenByPlayer(player);
-        this.bossEvent.addPlayer(player);
+        // Boss-bar membership is managed separately by updateBossBarPlayers() using a 48-block radius.
     }
 
     @Override
     public void stopSeenByPlayer(ServerPlayer player) {
         super.stopSeenByPlayer(player);
         this.bossEvent.removePlayer(player);
+        this.bossBarPlayers.remove(player);
     }
 
     @Override
     public void remove(Entity.RemovalReason reason) {
+        for (ServerPlayer player : this.bossBarPlayers) {
+            this.bossEvent.removePlayer(player);
+        }
+        this.bossBarPlayers.clear();
         CrimsonColossusLighting.release(this.getUUID());
         super.remove(reason);
     }
