@@ -43,6 +43,17 @@ public final class CrimsonCrystalItems {
             REPAIR_ITEMS
     );
 
+    // Faster mining material reserved for the pickaxe, axe and shovel.
+    // All other Crimson tools retain the original 10.0 mining speed.
+    private static final ToolMaterial FAST_MINING_MATERIAL = new ToolMaterial(
+            BlockTags.INCORRECT_FOR_NETHERITE_TOOL,
+            2_600,
+            12.0F,
+            5.0F,
+            18,
+            REPAIR_ITEMS
+    );
+
     private static ResourceKey<Item> itemKey(String path) {
         return ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(MOD, path));
     }
@@ -83,11 +94,11 @@ public final class CrimsonCrystalItems {
         CRIMSON_CRYSTAL_SWORD = registerTool("crimson_crystal_sword",
                 new Item.Properties().sword(MATERIAL, 3.0F, -2.4F));
         CRIMSON_CRYSTAL_PICKAXE = registerTool("crimson_crystal_pickaxe",
-                new Item.Properties().pickaxe(MATERIAL, 1.0F, -2.8F));
+                new Item.Properties().pickaxe(FAST_MINING_MATERIAL, 1.0F, -2.8F));
         CRIMSON_CRYSTAL_AXE = registerTool("crimson_crystal_axe",
-                new Item.Properties().axe(MATERIAL, 4.5F, -3.1F));
+                new Item.Properties().axe(FAST_MINING_MATERIAL, 4.5F, -3.1F));
         CRIMSON_CRYSTAL_SHOVEL = registerTool("crimson_crystal_shovel",
-                new Item.Properties().shovel(MATERIAL, 2.0F, -3.0F));
+                new Item.Properties().shovel(FAST_MINING_MATERIAL, 2.0F, -3.0F));
         CRIMSON_CRYSTAL_HOE = registerTool("crimson_crystal_hoe",
                 new Item.Properties().hoe(MATERIAL, 1.0F, -3.0F));
 

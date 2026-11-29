@@ -7,11 +7,7 @@
         {
           "type": "minecraft:item",
           "name": "simpleskills:red_crystal_block",
-          "conditions": [
-            {
-              "condition": "minecraft:tool/can_silk_touch"
-            }
-          ]
+          "condition": "minecraft:tool/can_silk_touch"
         }
       ]
     }
