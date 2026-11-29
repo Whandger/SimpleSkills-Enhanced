@@ -13,9 +13,26 @@ Created by **obyekt** (Discord: obyekt). This fork builds upon the original proj
 *   [Modrinth — SimpleSkills](https://modrinth.com/mod/simpleskills)
 *   [GitHub — Original Source](https://github.com/obujekuto/simpleskills)
 
-**⚠️ Compatibility**
+**⚠️ Compatibility & World Generation**
 
 Some features modify mechanics also used by other mods, including mining, woodcutting, farming, and fishing. Mods that alter these systems may cause conflicts or unexpected behavior.
+
+The Abyss changes the Overworld's vertical generation range and includes experimental compatibility adjustments for **Tectonic** and **Terralith**. Conflicts with other world-generation mods or datapacks may still occur.
+
+- **Required Overworld minimum height:** `-256`.
+- When Tectonic is installed, SimpleSkills Enhanced attempts to update `config/tectonic.json` before Tectonic initializes. The required setting is:
+
+```json
+{
+  "global_terrain": {
+    "min_y": -256
+  }
+}
+```
+
+- Back up existing worlds before updating. Previously generated chunks are not retroactively converted; a new world is recommended for the most consistent Abyss generation.
+
+**Optional visual integration — [ColorLight](https://modrinth.com/project/colorlight):** Install ColorLight on the client to see colored lighting from the Crimson Crystals and the Abyssal Brazier. This is an optional visual enhancement, not a required dependency and is not needed on the server.
 
 **🔧 Contribute**
 
@@ -28,6 +45,200 @@ Explore the source code or contribute on the [SimpleSkills Enhanced GitHub repos
 Every level represents dedication, every milestone brings meaningful growth, and every skill mastered should make the journey worthwhile. Reaching level 99 is no small feat — it is the ultimate proof of commitment. Players who reach the pinnacle of a skill deserve rewards that feel extraordinary: powerful bonuses, meaningful advantages, and a true sense of mastery. **The greater the effort, the greater the reward.**
 
 ## ✨ What the Fork Adds
+
+### 🌌 The Abyss — Endgame Expansion
+
+Descend beneath the Overworld into **The Abyss**, a large endgame underground region filled with monumental caverns, ruined architecture, rare resources, crimson crystal formations, and powerful boss encounters. The Abyss is part of the Overworld, not a separate dimension.
+
+The Overworld extends down to **Y = -256**, opening the Abyss between **Y = -80 and Y = -255**. The expansion introduces new underground geology and cavern systems, an enormous ruined kingdom, the Abyssal Castle, new equipment, functional blocks, exploration lore, and three major boss encounters.
+
+#### 🪨 A Deeper Underground
+
+- A new geological transition connects Deepslate to Abyssal Stone between **Y = -64 and Y = -80**.
+- Large irregular caverns and long vertical cave systems create a much larger underground space.
+- Regular, monumental, and colossal solid-stone formations give the caves a distinct silhouette.
+- Fossilized dead trees and ancient trees appear throughout suitable cavern areas.
+- Natural lava aquifers are suppressed inside the Abyss.
+- Abyssal Stone variants, cracked and frosted deposits, localized corruption, and monumental Abyssal pillars add variety to the underground environment.
+
+#### 💎 Abyssal Resources
+
+Four ore types are registered for Abyss world generation:
+
+- Diamond Ore
+- Emerald Ore
+- Rune Ore
+- Transcendent Ore
+
+**Transcendent Ore** is a rare endgame resource that drops one Transcendency Essence. Its drops cannot be multiplied by Fortune or skill-based loot duplication, and the ore is excluded from Vein Mining.
+
+#### 🏰 The Abyssal Castle & The Ruined Kingdom
+
+Deep below the Overworld stands the **Abyssal Castle**, a multi-level fortress built into a massive geological foundation near the new bedrock floor.
+
+Its architecture includes underground sewers, dungeons, a royal crypt, a throne hall, a cathedral, residential wings, towers, courtyards, and defensive structures.
+
+The fortress is surrounded by a procedurally ruined kingdom featuring ring avenues, radial roads, plazas, residential ruins, workshops, watchposts, and shrines. The settlement contains **119+ clustered structures across seven architectural styles**.
+
+Abyssal bridges connect distant cavern areas. Their generation supports damaged spans, collapsed supports, terrain-aware foundations, and deterministic structural damage.
+
+<p>
+  <img src="https://media.forgecdn.net/attachments/2300/700/abysal-castle-farwaya-jpg.jpg" alt="A distant view of the Abyssal Castle" width="48%">
+  <img src="https://media.forgecdn.net/attachments/2300/702/abyssal-castle-jpg.jpg" alt="The Abyssal Castle" width="48%">
+</p>
+<p>
+  <img src="https://media.forgecdn.net/attachments/2300/703/abyssal-castle-in-jpg.jpg" alt="Inside the Abyssal Castle" width="48%">
+  <img src="https://media.forgecdn.net/attachments/2300/701/abyssal-bridge-jpg.jpg" alt="An Abyssal Bridge" width="48%">
+</p>
+
+#### 🔴 Crimson Crystal Caverns
+
+A crystal-focused region brings enormous crimson formations to the Abyss.
+
+- Giant crystals grow from cavern floors, ceilings, and walls.
+- Smaller crystal clusters and buds form around larger deposits.
+- Branching Crimson Corruption spreads through localized areas instead of covering the entire Abyss.
+- A colossal hollow crystal formation contains a dedicated arena for the Crimson Colossus.
+
+#### 🎨 Colored Lighting — ColorLight Integration
+
+SimpleSkills Enhanced includes colored-light definitions for its Crimson Crystal blocks, budding crystals, clusters, and buds. With [ColorLight](https://modrinth.com/project/colorlight) installed on the client, these formations emit red-toned light, while the Abyssal Brazier produces a warm golden glow. This helps the crystal caverns feel more immersive and gives the brazier lighting that matches its appearance.
+
+**ColorLight is optional and client-side.** It is not required to play SimpleSkills Enhanced and does not need to be installed on the server. Without ColorLight, the blocks remain available with their normal Minecraft lighting, but the custom colored-light effect will not be visible.
+
+<p>
+  <img src="https://media.forgecdn.net/attachments/2300/704/abyssal-cristal-jpg.jpg" alt="The Crimson Crystal Caverns" width="48%">
+  <img src="https://media.forgecdn.net/attachments/2300/691/crimson-colossus-png.png" alt="The Crimson Colossus" width="48%">
+</p>
+
+#### 🛡️ Crimson Equipment & Crimson Blight
+
+Crimson Crystal materials introduce new endgame weapons, tools, and armor. The armor is designed to surpass Netherite and requires five additional Defense levels compared with the Netherite requirement.
+
+Crimson weapons can inflict **Crimson Blight**, which:
+
+- Slows affected targets.
+- Deals periodic damage.
+- Displays crimson crystal growths adapted to the affected entity's size.
+
+The **Crimson Rune**, guaranteed by the Crimson Colossus, can be held in either hand to cast the currently selected Prayer ability and adds **+20 percentage points** to Prayer spell damage scaling.
+
+#### 👑 Three Major Boss Encounters
+
+##### Abyssal Fallen King
+
+The Fallen King waits on his throne inside the Abyssal Castle. He awakens when a player approaches and enters a multi-phase encounter.
+
+- Dedicated 3D model, emissive rendering, and custom animations for sitting, awakening, combat, movement, attacks, and death.
+- Three health-based phases introduce stronger ranged magic and the Abyssal Dash.
+- Arena cracks, prison visuals, and dedicated death effects improve the encounter presentation.
+- After 20 seconds without nearby players, he returns to his throne and resets.
+- Always drops his **sword and crown**. Each reward independently has a **30% chance** to be Transcendent; otherwise, it is Mythic.
+
+<p>
+  <img src="https://media.forgecdn.net/attachments/2300/688/abyssal-king-png.png" alt="The Abyssal Fallen King" width="70%">
+</p>
+
+##### Abyssal Samurai
+
+The Abyssal Samurai begins as a petrified guardian and awakens when approached.
+
+- Custom 3D model with a stone-shell layer and progressively revealed golden armor.
+- Dedicated awakening animation, emissive details, and katana rendering.
+- Custom armor geometry, including a 3D chestplate model for the player.
+- Uses the katana combat animations and its special Lankai technique.
+- Always drops the **Katana of the Last Oath** and one randomly selected armor piece: chestplate, leggings, or boots. Each reward independently has a **30% chance** to be Transcendent; otherwise, it is Mythic.
+
+<p>
+  <img src="https://media.forgecdn.net/attachments/2300/689/abyssal-samurai-png.png" alt="The Abyssal Samurai" width="70%">
+</p>
+
+##### Crimson Colossus
+
+A massive quadrupedal stone-and-crystal boss guards the colossal crystal arena.
+
+- Custom model with articulated limbs, dorsal crystals, emissive eyes, fissures, and crystals.
+- Dedicated segmented boss health bar.
+- Five attacks: **Crystal Laser, Seismic Slam, Crystal Barrage, Colossus Leap, and Swipe**.
+- Custom attack animations, crimson visual effects, shockwaves, crystal formations, and temporary lighting.
+- Guarantees one **Crimson Rune** when defeated.
+
+#### ⚔️ Katana of the Last Oath — Combat & Animation Overhaul
+
+The Katana of the Last Oath uses a shared animation rig for first- and third-person rendering. Its animation library contains **11 clips**, covering sheathed idle, drawing, combat stance, three chained attacks, walking, relaxed guard, sheathing, and the special technique.
+
+**New combat flow:**
+
+- Draw the katana before entering the normal combat stance.
+- Chain three attacks: horizontal, rising diagonal, and overhead finisher.
+- Combo input buffering allows attacks to chain smoothly.
+- After a period without attacking, the player transitions into a relaxed guard and eventually sheathes the katana.
+- The vanilla attack cooldown indicator and vanilla attack handling are disabled while the katana is active.
+
+**Special technique — Corte do Último Juramento:**
+
+The special technique is performed **while the katana remains sheathed**:
+
+- Dashes toward and behind a valid target, with collision checks to prevent passing through walls.
+- Briefly immobilizes the target for one second.
+- Delivers six rapid cuts.
+- Deals total damage equivalent to **2× the player's `ATTACK_DAMAGE`**, distributed across the six hits.
+
+The katana requires both hands. The off-hand slot is blocked while it is held in the main hand; existing off-hand items are moved into the inventory or dropped if there is not enough room.
+
+<p>
+  <img src="https://media.forgecdn.net/attachments/2300/692/new-itens-abbys-png.png" alt="New Abyssal items and equipment" width="70%">
+</p>
+
+#### 🧱 New Blocks, Storage & Exploration
+
+**Abyssal Chest**
+
+- **54 slots** as a single chest.
+- **108 slots** as a double chest.
+- Adjacent chests combine into one expanded interface with an 18 × 6 layout.
+
+**Abyssal Furnace**
+
+A dedicated furnace that processes standard Minecraft smelting recipes at **3× vanilla speed**.
+
+**Ore Grinder integration**
+
+New Abyssal materials can be processed by the Ore Grinder:
+
+- Abyssal Charred Timber can be processed into an Abyssal Wood Stick.
+- Solid and budding Crimson Crystal Blocks can yield Crimson Crystal Shards.
+
+**Abyss Lore Chronicle**
+
+Explore the history of the lost kingdom through an illustrated in-game book.
+
+- Unlockable story entries.
+- Server-synchronized discovery progress.
+- Dedicated page navigation and page-turn presentation.
+- Lore about Abyssal structures and boss encounters.
+- A coordinate presentation for discovering the Colossus region.
+
+<p>
+  <img src="https://media.forgecdn.net/attachments/2300/690/book-page-1-png.png" alt="A page from the Abyss Lore Chronicle" width="70%">
+</p>
+
+**New ambience & music**
+
+The Abyss has dedicated environmental ambience, calm and epic music transitions, and custom sounds for entities, combat abilities, and environmental interactions.
+
+#### 🛠️ World-Generation & Technical Improvements
+
+- Added broader protection against vanilla and third-party structures intersecting the Abyss. The Abyssal Castle remains explicitly allowed.
+- Strongholds are rejected when their completed room and corridor layout intersects the Abyss.
+- Preserved filters for mineshafts, Ancient Cities, Ruined Portals, Monster Rooms, sculk features, lava aquifers, spawners, and natural vanilla mob spawns.
+- Extended structure references to **18 chunks** so the Abyssal Castle, its foundation, and the surrounding Ruined Kingdom can generate across their full footprint.
+- Fixed a Minecraft 26.3 startup crash caused by an outdated structure-reference mixin. The implementation now hooks into the chunk dependency pipeline used by this Minecraft version.
+- Added Tectonic minimum-height configuration handling for the Abyss.
+
+**World-generation note:** the extended structure-reference range increases world-generation work and memory usage. It can be controlled with `abyss_city_extended_structure_references` in `config/simpleskills/config.json`. Keep it enabled for the full castle and outer settlement generation.
+
+**World-generation reminder:** existing chunks are not regenerated or converted automatically. New world-generation behavior applies to newly generated chunks. A new world is recommended when exploring the Abyss for the first time. Tectonic and Terralith support should be treated as experimental.
 
 ### ⛏️ Mining, 🪓 Woodcutting & 🥄 Excavating
 
@@ -922,8 +1133,9 @@ Apply configuration changes without restarting the server:
 2.  Download the SimpleSkills Enhanced JAR.
 3.  Place the JAR in your server's `mods` folder.
 4.  For singleplayer, place the JAR in your client's `mods` folder.
-5.  Customize the configuration files if desired.
-6.  Start Minecraft and enjoy your RPG progression!
+5.  **Optional:** Install [ColorLight](https://modrinth.com/project/colorlight) in the client `mods` folder to enable colored lighting for the Crimson Crystals and Abyssal Brazier.
+6.  Customize the configuration files if desired.
+7.  Start Minecraft and enjoy your RPG progression!
 
 ### Development Environment
 
