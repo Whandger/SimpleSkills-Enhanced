@@ -143,16 +143,16 @@ public final class AbyssContent {
         if (registered) return;
         registered = true;
 
-        ABYSSAL_STONE = registerStone("abyssal_stone", 9.0F, 12.0F);
-        CRACKED_ABYSSAL_STONE = registerStone("cracked_abyssal_stone", 8.0F, 12.0F);
-        AMETHYST_CORRUPTED_STONE = registerStone("amethyst_corrupted_stone", 8.0F, 12.0F); // legacy
+        ABYSSAL_STONE = registerStone("abyssal_stone", 30.0F, 12.0F);
+        CRACKED_ABYSSAL_STONE = registerStone("cracked_abyssal_stone", 30.0F, 12.0F);
+        AMETHYST_CORRUPTED_STONE = registerStone("amethyst_corrupted_stone", 30.0F, 12.0F); // legacy
         // Crimson corruption is deliberately non-emissive: only the actual crystal blocks glow.
-        CRIMSON_CORRUPTED_STONE = registerStone("crimson_corrupted_stone", 8.0F, 12.0F);
-        HEAVY_CRIMSON_CORRUPTED_STONE = registerStone("heavy_crimson_corrupted_stone", 9.0F, 16.0F);
-        ABYSSAL_PILLAR = registerStone("abyssal_pillar", 9.0F, 12.0F);
+        CRIMSON_CORRUPTED_STONE = registerStone("crimson_corrupted_stone", 30.0F, 12.0F);
+        HEAVY_CRIMSON_CORRUPTED_STONE = registerStone("heavy_crimson_corrupted_stone", 30.0F, 16.0F);
+        ABYSSAL_PILLAR = registerStone("abyssal_pillar", 30.0F, 12.0F);
 
         RED_CRYSTAL_BLOCK = registerCrimsonStone("red_crystal_block", 7.0F, 9.0F, 10);
-        BUDDING_RED_CRYSTAL_BLOCK = registerBuddingCrimsonStone("budding_red_crystal_block", 7.5F, 12.0F, 12);
+        BUDDING_RED_CRYSTAL_BLOCK = registerCrimsonStone("budding_red_crystal_block", 7.5F, 12.0F, 12);
         RED_CRYSTAL_CLUSTER = registerCrimsonCluster("red_crystal_cluster", 7.0F, 3.0F, 15);
         LARGE_RED_CRYSTAL_BUD = registerCrimsonCluster("large_red_crystal_bud", 5.0F, 3.0F, 13);
         MEDIUM_RED_CRYSTAL_BUD = registerCrimsonCluster("medium_red_crystal_bud", 4.0F, 3.0F, 11);
@@ -166,50 +166,50 @@ public final class AbyssContent {
                         BlockBehaviour.Properties.of()
                                 .mapColor(MapColor.COLOR_GRAY)
                                 .instrument(NoteBlockInstrument.BASEDRUM)
-                                .strength(3.0F, 3.0F)
+                                .strength(30.0F, 3.0F)
                                 .sound(SoundType.DEEPSLATE)
                                 .noOcclusion()
                                 .setId(stalactiteKey)));
 
-        ABYSSAL_COAL_ORE = registerOre("abyssal_coal_ore", 8.0F, 12.0F);
-        ABYSSAL_COPPER_ORE = registerOre("abyssal_copper_ore", 8.0F, 12.0F);
-        ABYSSAL_IRON_ORE = registerOre("abyssal_iron_ore", 8.0F, 12.0F);
-        ABYSSAL_GOLD_ORE = registerOre("abyssal_gold_ore", 8.0F, 12.0F);
-        ABYSSAL_REDSTONE_ORE = registerOre("abyssal_redstone_ore", 8.0F, 12.0F);
-        ABYSSAL_LAPIS_ORE = registerOre("abyssal_lapis_ore", 8.0F, 12.0F);
-        ABYSSAL_DIAMOND_ORE = registerOre("abyssal_diamond_ore", 8.0F, 12.0F);
-        ABYSSAL_EMERALD_ORE = registerOre("abyssal_emerald_ore", 8.0F, 12.0F);
+        ABYSSAL_COAL_ORE = registerOre("abyssal_coal_ore", 30.0F, 12.0F);
+        ABYSSAL_COPPER_ORE = registerOre("abyssal_copper_ore", 30.0F, 12.0F);
+        ABYSSAL_IRON_ORE = registerOre("abyssal_iron_ore", 30.0F, 12.0F);
+        ABYSSAL_GOLD_ORE = registerOre("abyssal_gold_ore", 30.0F, 12.0F);
+        ABYSSAL_REDSTONE_ORE = registerOre("abyssal_redstone_ore", 30.0F, 12.0F);
+        ABYSSAL_LAPIS_ORE = registerOre("abyssal_lapis_ore", 30.0F, 12.0F);
+        ABYSSAL_DIAMOND_ORE = registerOre("abyssal_diamond_ore", 30.0F, 12.0F);
+        ABYSSAL_EMERALD_ORE = registerOre("abyssal_emerald_ore", 30.0F, 12.0F);
 
         ResourceKey<Block> runeKey = blockKey("abyssal_rune_ore");
         ABYSSAL_RUNE_ORE = Registry.register(BuiltInRegistries.BLOCK, runeKey,
-                new RuneOreBlock(baseProperties(runeKey, 8.0F, 12.0F)));
+                new RuneOreBlock(baseProperties(runeKey, 30.0F, 12.0F)));
 
         ResourceKey<Block> transcendentKey = blockKey("transcendent_ore");
         TRANSCENDENT_ORE = Registry.register(BuiltInRegistries.BLOCK, transcendentKey,
                 new Block(BlockBehaviour.Properties.of()
                         .mapColor(MapColor.GOLD)
                         .instrument(NoteBlockInstrument.BASEDRUM)
-                        .strength(9.0F, 12.0F)
+                        .strength(30.0F, 12.0F)
                         .sound(SoundType.AMETHYST)
                         .requiresCorrectToolForDrops()
                         .lightLevel(state -> 15)
                         .setId(transcendentKey)));
 
         // Monumental castle masonry and decoration blocks.
-        ABYSSAL_BRICKS = registerStone("abyssal_bricks", 8.5F, 12.0F);
-        CRACKED_ABYSSAL_BRICKS = registerStone("cracked_abyssal_bricks", 7.5F, 12.0F);
-        ABYSSAL_TILES = registerStone("abyssal_tiles", 8.5F, 12.0F);
-        CRACKED_ABYSSAL_TILES = registerStone("cracked_abyssal_tiles", 7.5F, 12.0F);
-        POLISHED_ABYSSAL_STONE = registerStone("polished_abyssal_stone", 9.0F, 12.0F);
-        CHISELED_ABYSSAL_STONE = registerStone("chiseled_abyssal_stone", 9.0F, 12.0F);
-        GILDED_ABYSSAL_BRICKS = registerStone("gilded_abyssal_bricks", 9.0F, 12.0F);
+        ABYSSAL_BRICKS = registerStone("abyssal_bricks", 30.0F, 12.0F);
+        CRACKED_ABYSSAL_BRICKS = registerStone("cracked_abyssal_bricks", 30.0F, 12.0F);
+        ABYSSAL_TILES = registerStone("abyssal_tiles", 30.0F, 12.0F);
+        CRACKED_ABYSSAL_TILES = registerStone("cracked_abyssal_tiles", 30.0F, 12.0F);
+        POLISHED_ABYSSAL_STONE = registerStone("polished_abyssal_stone", 30.0F, 12.0F);
+        CHISELED_ABYSSAL_STONE = registerStone("chiseled_abyssal_stone", 30.0F, 12.0F);
+        GILDED_ABYSSAL_BRICKS = registerStone("gilded_abyssal_bricks", 30.0F, 12.0F);
 
         ResourceKey<Block> brazierKey = blockKey("abyssal_brazier");
         ABYSSAL_BRAZIER = Registry.register(BuiltInRegistries.BLOCK, brazierKey,
                 new Block(BlockBehaviour.Properties.of()
                         .mapColor(MapColor.GOLD)
                         .instrument(NoteBlockInstrument.BASEDRUM)
-                        .strength(8.0F, 12.0F)
+                        .strength(30.0F, 12.0F)
                         .sound(SoundType.DEEPSLATE)
                         .requiresCorrectToolForDrops()
                         .lightLevel(state -> 14)
@@ -217,23 +217,23 @@ public final class AbyssContent {
 
         ResourceKey<Block> brickStairsKey = blockKey("abyssal_brick_stairs");
         ABYSSAL_BRICK_STAIRS = Registry.register(BuiltInRegistries.BLOCK, brickStairsKey,
-                new StairBlock(ABYSSAL_BRICKS.defaultBlockState(), baseProperties(brickStairsKey, 8.5F, 12.0F)));
+                new StairBlock(ABYSSAL_BRICKS.defaultBlockState(), baseProperties(brickStairsKey, 30.0F, 12.0F)));
 
         ResourceKey<Block> brickSlabKey = blockKey("abyssal_brick_slab");
         ABYSSAL_BRICK_SLAB = Registry.register(BuiltInRegistries.BLOCK, brickSlabKey,
-                new SlabBlock(baseProperties(brickSlabKey, 8.5F, 12.0F)));
+                new SlabBlock(baseProperties(brickSlabKey, 30.0F, 12.0F)));
 
         ResourceKey<Block> brickWallKey = blockKey("abyssal_brick_wall");
         ABYSSAL_BRICK_WALL = Registry.register(BuiltInRegistries.BLOCK, brickWallKey,
-                new WallBlock(baseProperties(brickWallKey, 8.5F, 12.0F)));
+                new WallBlock(baseProperties(brickWallKey, 30.0F, 12.0F)));
 
         ResourceKey<Block> tileStairsKey = blockKey("abyssal_tile_stairs");
         ABYSSAL_TILE_STAIRS = Registry.register(BuiltInRegistries.BLOCK, tileStairsKey,
-                new StairBlock(ABYSSAL_TILES.defaultBlockState(), baseProperties(tileStairsKey, 8.5F, 12.0F)));
+                new StairBlock(ABYSSAL_TILES.defaultBlockState(), baseProperties(tileStairsKey, 30.0F, 12.0F)));
 
         ResourceKey<Block> tileSlabKey = blockKey("abyssal_tile_slab");
         ABYSSAL_TILE_SLAB = Registry.register(BuiltInRegistries.BLOCK, tileSlabKey,
-                new SlabBlock(baseProperties(tileSlabKey, 8.5F, 12.0F)));
+                new SlabBlock(baseProperties(tileSlabKey, 30.0F, 12.0F)));
 
         ResourceKey<Block> charredTimberKey = blockKey("abyssal_charred_timber");
         // Abyssal timber is fossilized wood: stone-hard, axe-mineable, and harvested only
@@ -242,7 +242,7 @@ public final class AbyssContent {
                 new RotatedPillarBlock(BlockBehaviour.Properties.of()
                         .mapColor(MapColor.COLOR_BLACK)
                         .instrument(NoteBlockInstrument.BASS)
-                        .strength(9.0F, 12.0F)
+                        .strength(30.0F, 12.0F)
                         .sound(SoundType.DEEPSLATE)
                         .requiresCorrectToolForDrops()
                         .setId(charredTimberKey)));
@@ -252,7 +252,7 @@ public final class AbyssContent {
                 new AbyssalBookshelfBlock(BlockBehaviour.Properties.of()
                         .mapColor(MapColor.COLOR_BLACK)
                         .instrument(NoteBlockInstrument.BASEDRUM)
-                        .strength(5.0F, 12.0F)
+                        .strength(30.0F, 12.0F)
                         .sound(SoundType.DEEPSLATE)
                         .requiresCorrectToolForDrops()
                         .noOcclusion()
@@ -263,7 +263,7 @@ public final class AbyssContent {
                 new AbyssalChestBlock(BlockBehaviour.Properties.of()
                         .mapColor(MapColor.COLOR_BLACK)
                         .instrument(NoteBlockInstrument.BASEDRUM)
-                        .strength(6.0F, 1200.0F)
+                        .strength(30.0F, 1200.0F)
                         .sound(SoundType.DEEPSLATE)
                         .requiresCorrectToolForDrops()
                         .noOcclusion()
@@ -274,7 +274,7 @@ public final class AbyssContent {
                 new AbyssalFurnaceBlock(BlockBehaviour.Properties.of()
                         .mapColor(MapColor.COLOR_GRAY)
                         .instrument(NoteBlockInstrument.BASEDRUM)
-                        .strength(9.0F, 12.0F)
+                        .strength(30.0F, 12.0F)
                         .sound(SoundType.DEEPSLATE)
                         .requiresCorrectToolForDrops()
                         .lightLevel(state -> state.getValue(AbstractFurnaceBlock.LIT) ? 9 : 0)
@@ -352,20 +352,6 @@ public final class AbyssContent {
                         .sound(SoundType.AMETHYST)
                         .requiresCorrectToolForDrops()
                         .lightLevel(state -> light)
-                        .setId(key)));
-    }
-
-    private static Block registerBuddingCrimsonStone(String id, float hardness, float resistance, int light) {
-        ResourceKey<Block> key = blockKey(id);
-        return Registry.register(BuiltInRegistries.BLOCK, key,
-                new BuddingRedCrystalBlock(BlockBehaviour.Properties.of()
-                        .mapColor(MapColor.COLOR_RED)
-                        .instrument(NoteBlockInstrument.CHIME)
-                        .strength(hardness, resistance)
-                        .sound(SoundType.AMETHYST)
-                        .requiresCorrectToolForDrops()
-                        .lightLevel(state -> light)
-                        .randomTicks()
                         .setId(key)));
     }
 
