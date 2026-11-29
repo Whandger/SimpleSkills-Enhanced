@@ -21,6 +21,9 @@
     ],
     "client": [
       "com.github.ob_yekt.simpleskills.SimpleskillsClient"
+    ],
+    "preLaunch": [
+      "com.github.ob_yekt.simpleskills.startup.TectonicConfigPatcher"
     ]
   },
   "mixins": [
