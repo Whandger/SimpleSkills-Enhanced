@@ -1,6 +1,24 @@
 # SimpleSkills Enhanced
 
-**SimpleSkills Enhanced** is a community-developed fork of the original [SimpleSkills](https://modrinth.com/mod/simpleskills) Fabric mod, introducing additional RPG mechanics, profession bonuses, combat improvements, fishing mechanics, and interface enhancements.
+**SimpleSkills Enhanced** is a community-developed fork of the original [SimpleSkills](https://modrinth.com/mod/simpleskills) Fabric mod, introducing additional RPG mechanics, profession bonuses, combat improvements, fishing mechanics, interface enhancements, and the endgame **Abyss** world-generation expansion.
+
+> [!WARNING]
+> **The Abyss — experimental compatibility**
+>
+> Compatibility adjustments have been added for **Tectonic** and **Terralith**, but this support is still experimental. Bugs, terrain-generation issues, or conflicts with other mods and datapacks may still occur.
+>
+> The Abyss requires the Overworld minimum height to reach **`-256`**. When Tectonic is installed, the mod attempts to update `config/tectonic.json` before Tectonic initializes by setting `global_terrain.min_y` to `-256`. If the Abyss does not generate or render at the expected height, check that this value was applied manually:
+>
+> ```json
+> {
+>   "global_terrain": {
+>     "min_y": -256
+>   }
+> }
+> ```
+>
+> Terralith compatibility should also be considered experimental and tested with the exact versions used by the modpack.
+
 
 > [!IMPORTANT]
 > **Original Mod Credits**
@@ -14,6 +32,82 @@
 > - [Modrinth — SimpleSkills](https://modrinth.com/mod/simpleskills)
 > - [GitHub — obujekuto/simpleskills](https://github.com/obujekuto/simpleskills)
 > - [Buy Me a Coffee — obujekuto](https://www.buymeacoffee.com/obujekuto)
+
+## 🌌 The Abyss — Endgame Expansion (1.2.3)
+
+The Abyss is a new endgame region generated **192 blocks below the original Overworld underground**. It remains part of the Overworld rather than adding a separate dimension.
+
+### World Depth & Generation
+
+The Overworld minimum height is extended to `Y = -256`. The new vertical layout is:
+
+| Y Range | Region |
+|:--|:--|
+| `319` to `-64` | Standard Overworld and Deepslate |
+| `-64` to `-80` | Geological transition between Deepslate and Abyssal Stone |
+| `-80` to `-255` | The Abyss |
+| `-256` | New bedrock floor |
+
+The region features large irregular caverns, long vertical cave systems, monumental solid-stone formations, and fossilized trees. Natural lava aquifers are suppressed inside the Abyssal height range.
+
+### Abyssal Resources
+
+The current Abyss world-generation registration adds four ore types:
+
+- **Diamond Ore**
+- **Emerald Ore**
+- **Rune Ore**
+- **Transcendent Ore**
+
+Transcendent Ore is a rare resource that drops one Transcendency Essence when mined. It cannot be multiplied by Fortune or skill-based loot duplication and is excluded from Vein Mining.
+
+The region also introduces Abyssal Stone variants, frosted deposits, cracked stone, localized corruption, and monumental Abyssal pillars.
+
+### Crimson Crystal Caverns
+
+A crystal-focused underground region contains enormous crimson formations, hanging and wall-growing crystals, smaller crystal clusters, and branching crimson corruption. Its centerpiece is a colossal hollow crystal formation with an interior arena for the Crimson Colossus.
+
+Crimson Crystal materials add endgame weapons, tools, and armor. The armor is designed to exceed Netherite and requires five additional Defense levels compared with the Netherite requirement. Crimson weapons can apply **Crimson Blight**, which slows affected targets, deals periodic damage, and displays crystal growths adapted to the entity's size.
+
+The **Crimson Rune**, guaranteed by the Crimson Colossus, can be held in either hand to cast the currently selected Prayer ability and adds **+20 percentage points** to Prayer spell damage scaling.
+
+### Abyssal Castle, Ruined Kingdom & Bridges
+
+The Abyssal Castle is a multi-level fortress embedded in a massive geological foundation near the bedrock floor. Its architecture includes subterranean sewers, dungeons, a royal crypt, a throne hall, a cathedral, residential wings, towers, courtyards, and defensive structures.
+
+A procedurally ruined kingdom surrounds the fortress, with ring avenues, radial roads, plazas, residential ruins, workshops, watchposts, and shrines. It contains **119+ clustered structures across seven architectural styles**. Abyssal bridges connect distant cavern areas and can generate with damaged spans, collapsed supports, and terrain-aware foundations.
+
+### Boss Encounters
+
+- **Abyssal Fallen King:** Awakens from his throne when a player approaches. His fight progresses through three health-based phases, adding stronger ranged spells and an Abyssal Dash. After 20 seconds without nearby players, he returns to his throne and resets. He always drops his sword and crown; each reward independently rolls a **30% Transcendent chance**, otherwise Mythic.
+- **Abyssal Samurai:** Begins petrified and progressively reveals golden armor as its health decreases. Uses the katana combat animations and its Lankai technique. It always drops the Katana of the Last Oath and one randomly selected armor piece (chestplate, leggings, or boots); each reward independently has a **30% Transcendent chance**, otherwise Mythic.
+- **Crimson Colossus:** A massive quadrupedal boss with a segmented health bar and five attacks: Crystal Laser, Seismic Slam, Crystal Barrage, Colossus Leap, and a close-range Swipe. Its attacks use dedicated animations, crimson VFX, and temporary lighting. It guarantees one Crimson Rune.
+
+### Katana Combat & Animation Overhaul
+
+The Katana of the Last Oath uses a shared animation rig for first- and third-person rendering, with 11 animation clips covering sheathed idle, drawing, combat stance, three chained attacks, walking, relaxed guard, sheathing, and the special technique.
+
+The normal combo chains three attacks with input buffering. The **Corte do Último Juramento** is performed while the katana remains sheathed: it dashes toward and behind a valid target, briefly immobilizes it, and delivers six rapid cuts. The katana also requires an empty off-hand while equipped in the main hand.
+
+### Functional Blocks & Exploration
+
+- **Abyssal Chest:** 54 slots as a single chest and 108 slots as a double chest, shown in a dedicated expanded interface.
+- **Abyssal Furnace:** Processes standard smelting recipes at **3× vanilla speed**.
+- **Ore Grinder integration:** Abyssal Charred Timber can be processed into an Abyssal Wood Stick; solid and budding Crimson Crystal Blocks can yield a Crimson Crystal Shard.
+- **Abyss Lore Chronicle:** An illustrated in-game book with unlockable entries and server-synchronized discovery progress.
+- **Atmosphere:** Dedicated Abyss ambience, music transitions, and custom sounds for entities and combat abilities.
+
+### The Abyss — Screenshots
+
+The following gallery uses the new images added under `docs/images/`:
+
+| The Abyss | Structures & exploration |
+|:--|:--|
+| <img src="docs/images/abysal-castle-farwaya.png" alt="A distant view of the Abyssal Castle" width="420"> | <img src="docs/images/abyssal-castle.png" alt="Abyssal Castle" width="420"> |
+| <img src="docs/images/abyssal-castle-in.png" alt="Interior of the Abyssal Castle" width="420"> | <img src="docs/images/abyssal-bridge.png" alt="Abyssal Bridge" width="420"> |
+| <img src="docs/images/abyssal-cristal.png" alt="Crimson crystal formations in the Abyss" width="420"> | <img src="docs/images/crimson-colossus.png" alt="Crimson Colossus boss" width="420"> |
+| <img src="docs/images/abyssal-king.png" alt="Abyssal Fallen King" width="420"> | <img src="docs/images/abyssal-samurai.png" alt="Abyssal Samurai" width="420"> |
+| <img src="docs/images/book-page-1.png" alt="A page from the Abyss Lore Chronicle" width="420"> | <img src="docs/images/new-itens-abbys.png" alt="New Abyssal items and equipment" width="420"> |
 
 ---
 
@@ -1146,7 +1240,7 @@ The current development environment uses:
 | Fabric Loader | 0.19.5 |
 | Fabric API | 0.160.6+26.3 |
 | Fabric Loom | 1.17.21 |
-| SimpleSkills Enhanced | 1.2.2 |
+| SimpleSkills Enhanced | 1.2.3 |
 
 ---
 
@@ -1191,6 +1285,10 @@ Responsible for the additional improvements introduced in this fork, including:
 - Excavating XP rebalance and the shovel-only Excavation Time Reduction attribute.
 - HUD and TAB interface improvements.
 - Rebalanced equipment progression based on player testing.
+- The Abyss endgame expansion, including extended Overworld depth, custom caverns, Abyssal ores, the Crimson Crystal Caverns, the Abyssal Castle, the Ruined Kingdom, and bridges.
+- Abyssal boss encounters, custom models and animations, Crimson Blight, endgame equipment, and the Crimson Rune.
+- Katana global animation and combat system, Abyssal storage and smelting blocks, Ore Grinder integration, lore chronicle, and dedicated Abyss ambience/music.
+- Experimental world-generation compatibility adjustments for Tectonic and Terralith, including the Tectonic minimum-height configuration patch.
 - Supporting technical implementations and compatibility work.
 
 ---

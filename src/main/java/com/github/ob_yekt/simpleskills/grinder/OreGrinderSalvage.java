@@ -1,5 +1,7 @@
 package com.github.ob_yekt.simpleskills.grinder;
 
+import com.github.ob_yekt.simpleskills.abyss.AbyssContent;
+import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalItems;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -30,6 +32,14 @@ public final class OreGrinderSalvage {
      * to check whether the output slot has enough room before starting a cycle.
      */
     public static ItemStack getResult(ItemStack equipment) {
+        if (isAbyssalTimber(equipment)) {
+            return new ItemStack(CrimsonCrystalItems.ABYSSAL_WOOD_STICK, 1);
+        }
+        // Crimson crystal blocks can be recovered after mining them with Silk Touch.
+        // This is the maximum possible output used for output-slot capacity checks.
+        if (isCrimsonCrystalBlock(equipment)) {
+            return new ItemStack(CrimsonCrystalItems.RED_CRYSTAL_SHARD, 1);
+        }
         SalvageData data = getSalvageData(equipment);
         if (data == null) return ItemStack.EMPTY;
 
@@ -39,6 +49,14 @@ public final class OreGrinderSalvage {
 
     /** Rolls the actual output for one completed grinding cycle. */
     public static ItemStack rollResult(ItemStack equipment, RandomSource random) {
+        if (isAbyssalTimber(equipment)) {
+            return new ItemStack(CrimsonCrystalItems.ABYSSAL_WOOD_STICK, 1);
+        }
+        if (isCrimsonCrystalBlock(equipment)) {
+            return random != null && random.nextFloat() < RECOVERY_RATE
+                    ? new ItemStack(CrimsonCrystalItems.RED_CRYSTAL_SHARD, 1)
+                    : ItemStack.EMPTY;
+        }
         SalvageData data = getSalvageData(equipment);
         if (data == null || random == null) return ItemStack.EMPTY;
 
@@ -54,6 +72,21 @@ public final class OreGrinderSalvage {
 
     public static boolean canRecover(ItemStack equipment) {
         return !getResult(equipment).isEmpty();
+    }
+
+
+    private static boolean isAbyssalTimber(ItemStack stack) {
+        return stack != null && !stack.isEmpty()
+                && stack.is(AbyssContent.ABYSSAL_CHARRED_TIMBER_ITEM);
+    }
+
+    private static boolean isCrimsonCrystalBlock(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+
+        // Only the two solid source blocks are accepted. The growing buds and
+        // mature clusters are harvestable crystals, not grinder input blocks.
+        return stack.is(AbyssContent.RED_CRYSTAL_BLOCK_ITEM)
+                || stack.is(AbyssContent.BUDDING_RED_CRYSTAL_BLOCK_ITEM);
     }
 
     private static SalvageData getSalvageData(ItemStack equipment) {

@@ -1,0 +1,30 @@
+{
+  "simpleskills:red_crystal_block": {
+    "color": "#C91535",
+    "light": 10
+  },
+  "simpleskills:budding_red_crystal_block": {
+    "color": "#A90F2B",
+    "light": 12
+  },
+  "simpleskills:red_crystal_cluster": {
+    "color": "#F1264A",
+    "light": 15
+  },
+  "simpleskills:large_red_crystal_bud": {
+    "color": "#E51B40",
+    "light": 13
+  },
+  "simpleskills:medium_red_crystal_bud": {
+    "color": "#CF1739",
+    "light": 11
+  },
+  "simpleskills:small_red_crystal_bud": {
+    "color": "#A90F2B",
+    "light": 9
+  },
+  "simpleskills:abyssal_brazier": {
+    "color": "#FFD27F",
+    "light": 14
+  }
+}
