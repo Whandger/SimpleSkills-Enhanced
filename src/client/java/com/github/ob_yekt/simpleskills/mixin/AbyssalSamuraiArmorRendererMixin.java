@@ -1,6 +1,9 @@
 package com.github.ob_yekt.simpleskills.mixin;
 
 import com.github.ob_yekt.simpleskills.abyss.AbyssalKingItems;
+import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalItems;
+import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalArmorModel;
+import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalArmorPoser;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalSamuraiArmorModel;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalSamuraiArmorModel.Piece;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalSamuraiArmorPoser;
@@ -35,15 +38,26 @@ public abstract class AbyssalSamuraiArmorRendererMixin {
             @Local(argsOnly = true) ItemStack itemStack,
             @Local(argsOnly = true) Object state) {
         Piece piece = pieceFor(layerType, itemStack);
-        if (piece == null) return originalModel;
-
-        AbyssalSamuraiArmorModel samuraiModel = null;
-        if (state instanceof AvatarRenderState avatar) {
-            samuraiModel = AbyssalSamuraiArmorPoser.forPlayer(piece, avatar);
-        } else if (originalModel instanceof HumanoidModel<?> humanoid) {
-            samuraiModel = AbyssalSamuraiArmorPoser.forHumanoid(piece, humanoid);
+        if (piece != null) {
+            AbyssalSamuraiArmorModel samuraiModel = null;
+            if (state instanceof AvatarRenderState avatar) {
+                samuraiModel = AbyssalSamuraiArmorPoser.forPlayer(piece, avatar);
+            } else if (originalModel instanceof HumanoidModel<?> humanoid) {
+                samuraiModel = AbyssalSamuraiArmorPoser.forHumanoid(piece, humanoid);
+            }
+            return samuraiModel != null ? samuraiModel : originalModel;
         }
-        return samuraiModel != null ? samuraiModel : originalModel;
+
+        CrimsonCrystalArmorModel.Piece crimsonPiece = crimsonPieceFor(layerType, itemStack);
+        if (crimsonPiece == null) return originalModel;
+
+        CrimsonCrystalArmorModel crimsonModel = null;
+        if (state instanceof AvatarRenderState avatar) {
+            crimsonModel = CrimsonCrystalArmorPoser.forPlayer(crimsonPiece, avatar);
+        } else if (originalModel instanceof HumanoidModel<?> humanoid) {
+            crimsonModel = CrimsonCrystalArmorPoser.forHumanoid(crimsonPiece, humanoid);
+        }
+        return crimsonModel != null ? crimsonModel : originalModel;
     }
 
     @ModifyVariable(method = RENDER_LAYERS, at = @At("HEAD"), argsOnly = true)
@@ -52,7 +66,28 @@ public abstract class AbyssalSamuraiArmorRendererMixin {
             @Local(argsOnly = true) EquipmentClientInfo.LayerType layerType,
             @Local(argsOnly = true) ItemStack itemStack) {
         Piece piece = pieceFor(layerType, itemStack);
-        return piece != null ? piece.texture() : originalTexture;
+        if (piece != null) return piece.texture();
+        CrimsonCrystalArmorModel.Piece crimsonPiece = crimsonPieceFor(layerType, itemStack);
+        return crimsonPiece != null ? crimsonPiece.texture() : originalTexture;
+    }
+
+    private static CrimsonCrystalArmorModel.Piece crimsonPieceFor(
+            EquipmentClientInfo.LayerType layerType, ItemStack stack) {
+        if (layerType == EquipmentClientInfo.LayerType.HUMANOID) {
+            if (stack.is(CrimsonCrystalItems.CRIMSON_CRYSTAL_HELMET)) {
+                return CrimsonCrystalArmorModel.Piece.HELMET;
+            }
+            if (stack.is(CrimsonCrystalItems.CRIMSON_CRYSTAL_CHESTPLATE)) {
+                return CrimsonCrystalArmorModel.Piece.CHESTPLATE;
+            }
+            if (stack.is(CrimsonCrystalItems.CRIMSON_CRYSTAL_BOOTS)) {
+                return CrimsonCrystalArmorModel.Piece.BOOTS;
+            }
+        } else if (layerType == EquipmentClientInfo.LayerType.HUMANOID_LEGGINGS
+                && stack.is(CrimsonCrystalItems.CRIMSON_CRYSTAL_LEGGINGS)) {
+            return CrimsonCrystalArmorModel.Piece.LEGGINGS;
+        }
+        return null;
     }
 
     private static Piece pieceFor(EquipmentClientInfo.LayerType layerType, ItemStack stack) {

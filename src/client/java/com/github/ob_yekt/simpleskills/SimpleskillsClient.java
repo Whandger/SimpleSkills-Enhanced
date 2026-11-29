@@ -9,6 +9,7 @@ import com.github.ob_yekt.simpleskills.abyss.AbyssContent;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalChestScreen;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalFallenKingClient;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalSamuraiClient;
+import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalArmorClient;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonBlightClient;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonColossusClient;
 import com.github.ob_yekt.simpleskills.abyss.AbyssThemeMusic;
@@ -81,6 +82,7 @@ public class SimpleskillsClient implements ClientModInitializer {
         FishingEntityClient.register();
         AbyssalFallenKingClient.register();
         AbyssalSamuraiClient.register();
+        CrimsonCrystalArmorClient.register();
         CrimsonColossusClient.register();
         AbyssThemeMusic.register();
         AbyssAmbience.register();
