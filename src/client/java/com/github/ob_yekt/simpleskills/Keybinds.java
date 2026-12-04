@@ -63,6 +63,9 @@ public class Keybinds {
     public static final KeyMapping OPEN_SKILL_OVERVIEW_KEY = new KeyMapping(
             "key.simpleskills.skill_overview", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, CATEGORY);
 
+    public static final KeyMapping OPEN_SETTINGS_KEY = new KeyMapping(
+            "key.simpleskills.open_settings", InputConstants.Type.KEYBOARD, InputConstants.KEY_O, CATEGORY);
+
     public static final KeyMapping TOGGLE_TRANSCENDENT_AREA_KEY = new KeyMapping(
             "key.simpleskills.toggle_transcendent_area",
             InputConstants.Type.KEYBOARD,
@@ -84,6 +87,7 @@ public class Keybinds {
         KeyMappingHelper.registerKeyMapping(CAST_PRAYER_KEY);
         KeyMappingHelper.registerKeyMapping(OPEN_PRAYER_WHEEL_KEY);
         KeyMappingHelper.registerKeyMapping(OPEN_SKILL_OVERVIEW_KEY);
+        KeyMappingHelper.registerKeyMapping(OPEN_SETTINGS_KEY);
         KeyMappingHelper.registerKeyMapping(TOGGLE_TRANSCENDENT_AREA_KEY);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -114,6 +118,13 @@ public class Keybinds {
                 } else if (client.gui.screen() == null
                         && ClientPlayNetworking.canSend(SkillOverviewRequestPayload.TYPE)) {
                     ClientPlayNetworking.send(new SkillOverviewRequestPayload(SkillOverviewRequestPayload.OPEN));
+                }
+            }
+            if (OPEN_SETTINGS_KEY.consumeClick()) {
+                if (client.gui.screen() instanceof ClientSettingsScreen) {
+                    client.gui.setScreen(null);
+                } else if (client.gui.screen() == null) {
+                    client.gui.setScreen(new ClientSettingsScreen());
                 }
             }
             if (TOGGLE_TRANSCENDENT_AREA_KEY.consumeClick() && client.gui.screen() == null

@@ -21,6 +21,8 @@ public class ClientConfig {
 
     public static class Config {
         public HudPosition hudPosition = HudPosition.TOP_LEFT; // Default position
+        /** Tela cheia de "equipamento forjado" ao craftar itens Unique ou superiores. Padrão: ligada. */
+        public boolean craftingRevealEnabled = true;
     }
 
     private static Config config = new Config();
@@ -64,6 +66,15 @@ public class ClientConfig {
         int currentIndex = config.hudPosition.ordinal();
         int nextIndex = (currentIndex + 1) % positions.length;
         config.hudPosition = positions[nextIndex];
+        save();
+    }
+
+    public static boolean isCraftingRevealEnabled() {
+        return config.craftingRevealEnabled;
+    }
+
+    public static void setCraftingRevealEnabled(boolean enabled) {
+        config.craftingRevealEnabled = enabled;
         save();
     }
 }

@@ -36,6 +36,18 @@ public abstract class CraftingScreenHandlerMixin extends AbstractCraftingMenu {
     @Unique
     private final ItemStack[] originalInputs = new ItemStack[9];
 
+    /** Shift-clique: reembolso agendado para o RETURN de quickMoveStack (após o consumo dos ingredientes). */
+    @Unique
+    private boolean pendingShiftRecovery;
+
+    /** Cópia do craft já com lore e raridade rolada, usada para o XP do Shift-clique. */
+    @Unique
+    private ItemStack pendingShiftCraftCopy = ItemStack.EMPTY;
+
+    /** Saída do craft agendado para o reembolso do Shift-clique. */
+    @Unique
+    private ItemStack pendingShiftOutput = ItemStack.EMPTY;
+
     protected CraftingScreenHandlerMixin(MenuType<?> type, int syncId, int gridWidth, int gridHeight) {
         super(type, syncId, gridWidth, gridHeight);
     }
@@ -71,13 +83,14 @@ public abstract class CraftingScreenHandlerMixin extends AbstractCraftingMenu {
             locals = LocalCapture.CAPTURE_FAILHARD
     )
     private void onQuickMoveCraft(Player player, int slotIndex, CallbackInfoReturnable<ItemStack> cir, @Local(ordinal = 0) ItemStack itemStack, @Local Slot slot, @Local(ordinal = 1) ItemStack itemStack2) {
+        pendingShiftCraftCopy = ItemStack.EMPTY;
         if (slotIndex == 0 && player instanceof ServerPlayer serverPlayer) {
             // Skip if stack is empty or represents air
             if (itemStack2.isEmpty() || BuiltInRegistries.ITEM.getKey(itemStack2.getItem()).toString().equals("minecraft:air")) {
                 return;
             }
 
-            // Capture original input stacks for material recovery
+            // Capture original input stacks for material recovery (antes de qualquer consumo)
             for (int i = 0; i < 9; i++) {
                 originalInputs[i] = craftSlots.getItem(i).copy();
             }
@@ -90,6 +103,8 @@ public abstract class CraftingScreenHandlerMixin extends AbstractCraftingMenu {
                 CraftingCommon.applyCookingLore(itemStack2, serverPlayer);
                 CraftingCommon.applyCookingScaling(itemStack2, serverPlayer);
             }
+            // Após lore e rolagem: é a cópia que deve render o multiplicador de raridade no XP.
+            pendingShiftCraftCopy = itemStack2.copy();
         }
     }
 
@@ -103,6 +118,8 @@ public abstract class CraftingScreenHandlerMixin extends AbstractCraftingMenu {
             locals = LocalCapture.CAPTURE_FAILHARD
     )
     private void onQuickMoveAfterTransfer(Player player, int slotIndex, CallbackInfoReturnable<ItemStack> cir, @Local(ordinal = 0) ItemStack itemStack, @Local Slot slot, @Local(ordinal = 1) ItemStack itemStack2) {
+        ItemStack craftCopy = pendingShiftCraftCopy;
+        pendingShiftCraftCopy = ItemStack.EMPTY;
         if (slotIndex == 0 && player instanceof ServerPlayer serverPlayer) {
             // Skip if itemStack is empty or represents air
             if (itemStack.isEmpty() || BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString().equals("minecraft:air")) {
@@ -111,7 +128,7 @@ public abstract class CraftingScreenHandlerMixin extends AbstractCraftingMenu {
 
             int movedCount = itemStack.getCount() - (itemStack2.isEmpty() ? 0 : itemStack2.getCount());
             if (movedCount > 0) {
-                ItemStack movedStack = itemStack.copy();
+                ItemStack movedStack = (craftCopy.isEmpty() ? itemStack : craftCopy).copy();
                 movedStack.setCount(movedCount);
 
                 // Grant XP for crafting
@@ -124,9 +141,27 @@ public abstract class CraftingScreenHandlerMixin extends AbstractCraftingMenu {
                     CraftingCommon.grantCookingXP(serverPlayer, movedStack);
                 }
 
-                // Apply material recovery
-                applyMaterialRecovery(serverPlayer, itemStack);
+                // Material recovery NÃO pode rodar aqui: neste ponto os ingredientes ainda não foram
+                // consumidos (isso acontece em slot.onTake, depois deste inject), então a comparação de
+                // contagens nunca detectaria o consumo. Agendamos para o RETURN de quickMoveStack.
+                pendingShiftRecovery = true;
+                pendingShiftOutput = itemStack.copy();
             }
+        }
+    }
+
+    /**
+     * Aplica o reembolso do Shift-clique quando quickMoveStack termina, já com os ingredientes consumidos.
+     * Se o método saiu sem craftar (pendingShiftRecovery == false), não faz nada.
+     */
+    @Inject(method = "quickMoveStack", at = @At("RETURN"))
+    private void simpleskills$applyShiftRecoveryAfterConsume(Player player, int slotIndex, CallbackInfoReturnable<ItemStack> cir) {
+        if (!pendingShiftRecovery) return;
+        pendingShiftRecovery = false;
+        ItemStack output = pendingShiftOutput;
+        pendingShiftOutput = ItemStack.EMPTY;
+        if (player instanceof ServerPlayer serverPlayer && !output.isEmpty()) {
+            applyMaterialRecovery(serverPlayer, output);
         }
     }
 

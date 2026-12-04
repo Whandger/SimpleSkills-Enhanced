@@ -1,5 +1,6 @@
 package com.github.ob_yekt.simpleskills.crafting;
 
+import com.github.ob_yekt.simpleskills.ClientConfig;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -136,6 +137,8 @@ public final class CraftingRevealScreen extends Screen {
 
     /** Called by the client packet receiver. A batch opens one screen and subsequent batches append. */
     public static void accept(CraftingRevealPayload payload) {
+        // Desativada nas configurações: ignora o pacote sem efeitos colaterais no altar.
+        if (!ClientConfig.isCraftingRevealEnabled()) return;
         if (payload == null || payload.entriesJson() == null || payload.entriesJson().isBlank()) return;
 
         List<Entry> incoming = parseEntries(payload.entriesJson());
