@@ -33,7 +33,7 @@
 > - [GitHub — obujekuto/simpleskills](https://github.com/obujekuto/simpleskills)
 > - [Buy Me a Coffee — obujekuto](https://www.buymeacoffee.com/obujekuto)
 
-## 🌌 The Abyss — Endgame Expansion (1.2.3)
+## 🌌 The Abyss — Endgame Expansion (1.2.4)
 
 The Abyss is a new endgame region generated **192 blocks below the original Overworld underground**. It remains part of the Overworld rather than adding a separate dimension.
 
@@ -1240,7 +1240,7 @@ The current development environment uses:
 | Fabric Loader | 0.19.5 |
 | Fabric API | 0.160.6+26.3 |
 | Fabric Loom | 1.17.21 |
-| SimpleSkills Enhanced | 1.2.3 |
+| SimpleSkills Enhanced | 1.2.4 |
 
 ---
 

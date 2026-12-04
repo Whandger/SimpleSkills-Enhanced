@@ -9,7 +9,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -41,11 +40,15 @@ public final class PrayerLighting {
 
     private static final class Source {
         final ServerLevel level;
+        Block lightBlock;
         BlockPos cell;
         BlockState original;
         int lightLevel = -1;
         int lastUpdate;
-        Source(ServerLevel level) { this.level = level; }
+        Source(ServerLevel level, Block lightBlock) {
+            this.level = level;
+            this.lightBlock = lightBlock;
+        }
     }
 
     private static final Map<UUID, Source> SOURCES = new HashMap<>();
@@ -90,11 +93,16 @@ public final class PrayerLighting {
     /** Atualiza (ou cria) a luz de um efeito. Chamado a cada tick do servidor pela entidade do VFX. */
     public static void update(UUID id, ServerLevel level, PrayerAbility ability, int life, int maxLife,
                               int peak, Vec3 center) {
+        Block lightBlock = lightBlockFor(ability);
         Source s = SOURCES.get(id);
         if (s == null) {
             if (SOURCES.size() >= MAX_ACTIVE) return;
-            s = new Source(level);
+            s = new Source(level, lightBlock);
             SOURCES.put(id, s);
+        } else if (s.lightBlock != lightBlock) {
+            // Defensive fallback if an effect ever changes its ability while still active.
+            restore(s);
+            s.lightBlock = lightBlock;
         }
         if (s.cell != null && life - s.lastUpdate < UPDATE_EVERY_TICKS) return;
 
@@ -115,7 +123,7 @@ public final class PrayerLighting {
             s.lightLevel = -1;
         }
         if (wanted != s.lightLevel) {
-            level.setBlock(s.cell, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, wanted),
+            level.setBlock(s.cell, s.lightBlock.defaultBlockState().setValue(LightBlock.LEVEL, wanted),
                     Block.UPDATE_CLIENTS);
             s.lightLevel = wanted;
         }
@@ -133,8 +141,22 @@ public final class PrayerLighting {
         for (UUID id : new ArrayList<>(SOURCES.keySet())) release(id);
     }
 
+    /** Selects an invisible LightBlock whose registry ID has a matching ColorLight RGB entry. */
+    private static Block lightBlockFor(PrayerAbility ability) {
+        if (ability.specialization() == PrayerSpecialization.DIVINE) return PrayerLightingBlocks.HOLY;
+        if (ability.specialization() == PrayerSpecialization.UNHOLY) return PrayerLightingBlocks.UNHOLY;
+
+        PrayerElement element = ability.element();
+        if (element == null) return PrayerLightingBlocks.HOLY;
+        return switch (element) {
+            case ELECTRICITY -> PrayerLightingBlocks.ELECTRICITY;
+            case ICE -> PrayerLightingBlocks.ICE;
+            case FIRE -> PrayerLightingBlocks.FIRE;
+        };
+    }
+
     private static void restore(Source s) {
-        if (s.cell != null && s.level.isLoaded(s.cell) && s.level.getBlockState(s.cell).is(Blocks.LIGHT)) {
+        if (s.cell != null && s.level.isLoaded(s.cell) && s.level.getBlockState(s.cell).is(s.lightBlock)) {
             s.level.setBlock(s.cell, s.original, Block.UPDATE_CLIENTS);
         }
         s.cell = null;

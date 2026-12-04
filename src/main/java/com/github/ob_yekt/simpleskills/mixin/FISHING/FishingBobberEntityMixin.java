@@ -2,7 +2,8 @@ package com.github.ob_yekt.simpleskills.mixin.FISHING;
 
 import com.github.ob_yekt.simpleskills.Simpleskills;
 import com.github.ob_yekt.simpleskills.Skills;
-import com.github.ob_yekt.simpleskills.fishing.FishingConfig;
+import com.github.ob_yekt.simpleskills.fishing.FishingManager;
+import com.github.ob_yekt.simpleskills.fishing.FishingProgression;
 import com.github.ob_yekt.simpleskills.managers.ConfigManager;
 import com.github.ob_yekt.simpleskills.managers.XPManager;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -33,13 +34,14 @@ public abstract class FishingBobberEntityMixin {
         boolean result = original.call(world, entity);
 
         // With the fishing minigame enabled, XP is granted by FishingManager once a catch is confirmed.
-        // This legacy path only runs when the minigame is disabled (avoids any duplicated XP).
-        if (result && entity instanceof ItemEntity && !FishingConfig.isFightEnabled()) {
-            FishingHook self = (FishingHook) (Object) this;
+        // This vanilla path only runs when the minigame is off for this player (no duplicated XP).
+        FishingHook self = (FishingHook) (Object) this;
+        if (result && entity instanceof ItemEntity && !FishingManager.isMinigameActiveFor(self)) {
             Player player = self.getPlayerOwner();
             if (player instanceof ServerPlayer sp && !world.isClientSide()) {
-                int xp = ConfigManager.getFishingXP("catch", Skills.FISHING);
-                XPManager.addXPWithNotification(sp, Skills.FISHING, xp);
+                // Vanilla fishing always pays 50% of the minigame's reference XP.
+                int xp = FishingProgression.vanillaCatchXp(ConfigManager.getFishingXP("catch", Skills.FISHING));
+                if (xp > 0) XPManager.addXPWithNotification(sp, Skills.FISHING, xp);
                 Simpleskills.LOGGER.debug("Granted {} Fishing XP for {}.", xp, player.getName().getString());
             }
         }
@@ -50,12 +52,12 @@ public abstract class FishingBobberEntityMixin {
     // 2) Faster bites based on level (apply after vanilla logic for stability)
     @Inject(method = "catchingFish", at = @At("TAIL"))
     private void simpleskills$applyFishingLevelBonus(CallbackInfo ci) {
-        // With the minigame enabled the level bonus lives in Fish Attraction Speed instead.
-        if (FishingConfig.isFightEnabled() || !ConfigManager.isFishingSpeedBonusEnabled()) {
+        FishingHook self = (FishingHook) (Object) this;
+        // With the minigame active the level bonus lives in Fish Attraction Speed instead.
+        if (FishingManager.isMinigameActiveFor(self) || !ConfigManager.isFishingSpeedBonusEnabled()) {
             return;
         }
 
-        FishingHook self = (FishingHook) (Object) this;
         Player player = self.getPlayerOwner();
         if (!(player instanceof ServerPlayer sp) || player.level().isClientSide()) return;
 

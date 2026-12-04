@@ -1,4 +1,5 @@
 package com.github.ob_yekt.simpleskills;
+import com.github.ob_yekt.simpleskills.settings.PlayerMinigamePrefs;
 
 import com.github.ob_yekt.simpleskills.commands.SimpleskillsCommands;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalSolidCaveFormationFeature;
@@ -53,6 +54,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 
 import net.fabricmc.api.ModInitializer;
 import com.github.ob_yekt.simpleskills.prayer.PrayerLighting;
+import com.github.ob_yekt.simpleskills.prayer.PrayerLightingBlocks;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 
 import org.slf4j.Logger;
@@ -80,6 +82,7 @@ public class Simpleskills implements ModInitializer {
 
 		// Blocks must be registered during initialization, before the registries freeze.
 		ModBlocks.register();
+		PrayerLightingBlocks.register();
 		RuneContent.register();
 		AbyssContent.register();
 		CrimsonCrystalItems.register();
@@ -144,6 +147,8 @@ public class Simpleskills implements ModInitializer {
 		RuneInfusionNetworking.registerPayloads();
 		PayloadTypeRegistry.clientboundPlay().register(RuneInfusionStatePayload.TYPE, RuneInfusionStatePayload.CODEC);
 		RuneInfusionNetworking.registerReceivers();
+		PlayerMinigamePrefs.registerPayloads();
+		PlayerMinigamePrefs.registerReceivers();
 		RuneInfusionMinigameRuntime.register();
 
 		// Initialize database and setup server lifecycle hooks

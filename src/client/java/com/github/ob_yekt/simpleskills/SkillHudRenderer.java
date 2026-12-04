@@ -13,14 +13,12 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Locale;
 import java.util.UUID;
 
 public class SkillHudRenderer implements HudElement {
     private static final Identifier HUD_ID = Identifier.fromNamespaceAndPath("simpleskills", "skill_hud");
-    private static final Map<UUID, Boolean> playerHudVisibility = new HashMap<>();
     private static final int PADDING = 3;
     private static final int LINE_HEIGHT = 8;
     private static final int BAR_WIDTH = 40;
@@ -82,16 +80,15 @@ public class SkillHudRenderer implements HudElement {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
 
-        UUID playerUuid = client.player.getUUID();
-        boolean isVisible = playerHudVisibility.getOrDefault(playerUuid, true);
-
-        playerHudVisibility.put(playerUuid, !isVisible);
+        // Same persistent flag as the HUD tab of the settings screen (key O).
+        boolean nowVisible = !ClientConfig.isHudEnabled();
+        ClientConfig.setHudEnabled(nowVisible);
 
         // Clear cache when visibility changes
         cachedPlayerUuid = null;
         cachedSize = null;
 
-        if (!isVisible) {
+        if (nowVisible) {
             client.player.sendSystemMessage(Component.literal("§6[simpleskills]§f Skill HUD enabled."));
         } else {
             client.player.sendSystemMessage(Component.literal("§6[simpleskills]§f Skill HUD disabled."));
@@ -107,8 +104,7 @@ public class SkillHudRenderer implements HudElement {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return false;
 
-        UUID playerUuid = client.player.getUUID();
-        return playerHudVisibility.getOrDefault(playerUuid, true);
+        return ClientConfig.isHudEnabled();
     }
 
     private HudSize calculateHudSize(UUID playerUuid) {
@@ -363,7 +359,6 @@ public class SkillHudRenderer implements HudElement {
     }
 
     public static void clearPlayerVisibility(UUID playerUuid) {
-        playerHudVisibility.remove(playerUuid);
         if (playerUuid.equals(cachedPlayerUuid)) {
             cachedPlayerUuid = null;
             cachedSize = null;

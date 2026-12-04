@@ -21,6 +21,14 @@ public class ClientConfig {
 
     public static class Config {
         public HudPosition hudPosition = HudPosition.TOP_LEFT; // Default position
+        /** Painel de habilidades na tela. Desligado = HUD escondida. Padrão: ligada. */
+        public boolean hudEnabled = true;
+        /** Tela cheia de "equipamento forjado" ao craftar itens Unique ou superiores. Padrão: ligada. */
+        public boolean craftingRevealEnabled = true;
+        /** Minigame de luta da pesca. Desligado = pesca direta, como no vanilla. Padrão: ligado. */
+        public boolean fishingMinigameEnabled = true;
+        /** Minigame de infusão de runas. Desligado = encantamento resolvido automaticamente. Padrão: ligado. */
+        public boolean enchantingMinigameEnabled = true;
     }
 
     private static Config config = new Config();
@@ -64,6 +72,42 @@ public class ClientConfig {
         int currentIndex = config.hudPosition.ordinal();
         int nextIndex = (currentIndex + 1) % positions.length;
         config.hudPosition = positions[nextIndex];
+        save();
+    }
+
+    public static boolean isHudEnabled() {
+        return config.hudEnabled;
+    }
+
+    public static void setHudEnabled(boolean enabled) {
+        config.hudEnabled = enabled;
+        save();
+    }
+
+    public static boolean isCraftingRevealEnabled() {
+        return config.craftingRevealEnabled;
+    }
+
+    public static void setCraftingRevealEnabled(boolean enabled) {
+        config.craftingRevealEnabled = enabled;
+        save();
+    }
+
+    public static boolean isFishingMinigameEnabled() {
+        return config.fishingMinigameEnabled;
+    }
+
+    public static void setFishingMinigameEnabled(boolean enabled) {
+        config.fishingMinigameEnabled = enabled;
+        save();
+    }
+
+    public static boolean isEnchantingMinigameEnabled() {
+        return config.enchantingMinigameEnabled;
+    }
+
+    public static void setEnchantingMinigameEnabled(boolean enabled) {
+        config.enchantingMinigameEnabled = enabled;
         save();
     }
 }

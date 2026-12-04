@@ -1,0 +1,22 @@
+{
+  "simpleskills:prayer_light_electricity": {
+    "color": "#72CFFF",
+    "light": 15
+  },
+  "simpleskills:prayer_light_ice": {
+    "color": "#9CEBFF",
+    "light": 15
+  },
+  "simpleskills:prayer_light_fire": {
+    "color": "#FF8748",
+    "light": 15
+  },
+  "simpleskills:prayer_light_holy": {
+    "color": "#FFF0A8",
+    "light": 15
+  },
+  "simpleskills:prayer_light_unholy": {
+    "color": "#A65CFF",
+    "light": 15
+  }
+}

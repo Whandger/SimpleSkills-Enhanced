@@ -1,0 +1,45 @@
+package com.github.ob_yekt.simpleskills.settings;
+
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Preferências de minigame de cada jogador, enviadas pelo cliente.
+ *
+ * Sem registro (cliente antigo ou sem o mod), os minigames ficam ligados, então o comportamento
+ * padrão não muda. Fica só em memória: o cliente reenvia a preferência ao entrar no servidor.
+ */
+public final class PlayerMinigamePrefs {
+    private static final Map<UUID, MinigameSettingsPayload> BY_PLAYER = new ConcurrentHashMap<>();
+
+    private PlayerMinigamePrefs() {}
+
+    public static void registerPayloads() {
+        PayloadTypeRegistry.serverboundPlay().register(MinigameSettingsPayload.TYPE, MinigameSettingsPayload.CODEC);
+    }
+
+    public static void registerReceivers() {
+        ServerPlayNetworking.registerGlobalReceiver(MinigameSettingsPayload.TYPE, (payload, context) ->
+                context.server().execute(() -> BY_PLAYER.put(context.player().getUUID(), payload)));
+
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            var player = handler.getPlayer();
+            if (player != null) BY_PLAYER.remove(player.getUUID());
+        });
+    }
+
+    public static boolean isFishingMinigameOn(UUID playerId) {
+        MinigameSettingsPayload prefs = BY_PLAYER.get(playerId);
+        return prefs == null || prefs.fishingMinigame();
+    }
+
+    public static boolean isEnchantingMinigameOn(UUID playerId) {
+        MinigameSettingsPayload prefs = BY_PLAYER.get(playerId);
+        return prefs == null || prefs.enchantingMinigame();
+    }
+}

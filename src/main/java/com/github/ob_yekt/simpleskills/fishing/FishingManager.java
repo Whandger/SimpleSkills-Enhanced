@@ -1,4 +1,5 @@
 package com.github.ob_yekt.simpleskills.fishing;
+import com.github.ob_yekt.simpleskills.settings.PlayerMinigamePrefs;
 
 import com.github.ob_yekt.simpleskills.Simpleskills;
 import com.github.ob_yekt.simpleskills.Skills;
@@ -159,6 +160,17 @@ public final class FishingManager {
     // Entry points called from FishingHookFightMixin
     // ==========================================================================================
 
+    /**
+     * Whether the minigame is in charge of this hook. It is not when the server switched it off or
+     * when the owner turned it off in their own settings (key O): then fishing is plain vanilla.
+     * Players without the mod (no preference sent) keep the minigame on, as before.
+     */
+    public static boolean isMinigameActiveFor(FishingHook hook) {
+        if (!FishingConfig.isFightEnabled()) return false;
+        return !(hook.getPlayerOwner() instanceof ServerPlayer owner)
+                || PlayerMinigamePrefs.isFishingMinigameOn(owner.getUUID());
+    }
+
     /** Called at the end of every server-side tick of a fishing hook. */
     public static void onHookTick(FishingHook hook) {
         if (!FishingConfig.isFightEnabled()) {
@@ -172,6 +184,11 @@ public final class FishingManager {
 
         if (!(owner instanceof ServerPlayer player) || !player.isAlive() || player.level() != level) {
             if (session != null) endSession(session, true);
+            return;
+        }
+        // Preferência do jogador (tecla O): sem minigame, a pesca segue o vanilla.
+        if (!PlayerMinigamePrefs.isFishingMinigameOn(player.getUUID())) {
+            if (session != null) endSession(session, false);
             return;
         }
         if (hook.getHookedIn() != null) { // vanilla entity hooking wins
@@ -202,6 +219,8 @@ public final class FishingManager {
      */
     public static boolean onRetrieve(FishingHook hook) {
         if (!FishingConfig.isFightEnabled()) return false;
+        if (!(hook.getPlayerOwner() instanceof ServerPlayer owner)
+                || !PlayerMinigamePrefs.isFishingMinigameOn(owner.getUUID())) return false;
         Session session = BY_HOOK.get(hook.getUUID());
         if (session == null || session.finished) return false;
         long now = hook.level().getGameTime();
