@@ -32,6 +32,7 @@ public final class ClientSettingsScreen extends Screen {
     private static final int BUTTON_H = 18;
     private static final int BUTTON_X = PANEL_WIDTH - SIDE - BUTTON_W;
     private static final int BUTTON_Y = 60;
+    private static final int HUD_ROW2_Y = 106;
 
     // Paleta alinhada à CraftingRevealScreen
     private static final int GOLD = 0xFFE9CF7A;
@@ -171,7 +172,7 @@ public final class ClientSettingsScreen extends Screen {
 
         boolean hover = inside(localX, localY, BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H);
         int border = on ? (hover ? GOLD_BRIGHT : ON_GREEN) : (hover ? 0xFFFF9AA4 : OFF_RED);
-        drawButton(graphics, border, hover);
+        drawButton(graphics, BUTTON_Y, border, hover);
         Component label = Component.translatable(
                 on ? "gui.simpleskills.settings.state_on" : "gui.simpleskills.settings.state_off");
         centeredIn(graphics, label, BUTTON_X, BUTTON_Y + 5, BUTTON_W, border);
@@ -206,15 +207,28 @@ public final class ClientSettingsScreen extends Screen {
 
         boolean hover = inside(localX, localY, BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H);
         int border = hover ? GOLD_BRIGHT : GOLD_DARK;
-        drawButton(graphics, border, hover);
+        drawButton(graphics, BUTTON_Y, border, hover);
         centeredIn(graphics, Component.literal(ClientConfig.getHudPosition().name()),
                 BUTTON_X, BUTTON_Y + 5, BUTTON_W, GOLD_BRIGHT);
+
+        // Segunda linha: mostrar / esconder a HUD
+        boolean on = ClientConfig.isHudEnabled();
+        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.hud.visible"),
+                SIDE + 2, HUD_ROW2_Y + 5, TEXT, true);
+        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.hud.visible_desc"),
+                SIDE + 2, HUD_ROW2_Y + 32, MUTED, false);
+        boolean hover2 = inside(localX, localY, BUTTON_X, HUD_ROW2_Y, BUTTON_W, BUTTON_H);
+        int border2 = on ? (hover2 ? GOLD_BRIGHT : ON_GREEN) : (hover2 ? 0xFFFF9AA4 : OFF_RED);
+        drawButton(graphics, HUD_ROW2_Y, border2, hover2);
+        Component label2 = Component.translatable(
+                on ? "gui.simpleskills.settings.state_on" : "gui.simpleskills.settings.state_off");
+        centeredIn(graphics, label2, BUTTON_X, HUD_ROW2_Y + 5, BUTTON_W, border2);
     }
 
-    private void drawButton(GuiGraphicsExtractor graphics, int border, boolean hover) {
-        graphics.fill(BUTTON_X, BUTTON_Y, BUTTON_X + BUTTON_W, BUTTON_Y + BUTTON_H,
+    private void drawButton(GuiGraphicsExtractor graphics, int y, int border, boolean hover) {
+        graphics.fill(BUTTON_X, y, BUTTON_X + BUTTON_W, y + BUTTON_H,
                 hover ? 0xFF221B2B : 0xFF0D1018);
-        outline(graphics, BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H, border);
+        outline(graphics, BUTTON_X, y, BUTTON_W, BUTTON_H, border);
     }
 
     @Override
@@ -252,6 +266,11 @@ public final class ClientSettingsScreen extends Screen {
 
     /** Trata cliques no conteúdo da aba ativa. Retorna true se o clique foi consumido. */
     private boolean clickActiveTab(double localX, double localY) {
+        if (activeTab == Tab.HUD && inside(localX, localY, BUTTON_X, HUD_ROW2_Y, BUTTON_W, BUTTON_H)) {
+            ClientConfig.setHudEnabled(!ClientConfig.isHudEnabled());
+            SkillHudRenderer.refreshCache();
+            return true;
+        }
         if (!inside(localX, localY, BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H)) {
             return false;
         }

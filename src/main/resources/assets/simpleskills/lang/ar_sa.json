@@ -757,6 +757,8 @@
   "gui.simpleskills.settings.state_off": "معطّلة",
   "gui.simpleskills.settings.hud.position": "موضع واجهة العرض",
   "gui.simpleskills.settings.hud.desc": "يمكن تغييره أيضًا بمفتاح موضع واجهة العرض.",
+  "gui.simpleskills.settings.hud.visible": "إظهار واجهة العرض",
+  "gui.simpleskills.settings.hud.visible_desc": "يُظهر لوحة المهارات أو يخفيها.",
   "gui.simpleskills.settings.hint": "ESC للإغلاق · تُحفظ التغييرات فورًا",
   "item.simpleskills.katana_ultimo_juramento": "كاتانا العهد الأخير",
   "message.simpleskills.katana.lakai_enabled": "تم تفعيل وضع Lakai. قطعة الهاوية جاهزة.",

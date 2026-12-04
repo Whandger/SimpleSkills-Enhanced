@@ -767,6 +767,8 @@
   "gui.simpleskills.settings.state_off": "DESATIVADA",
   "gui.simpleskills.settings.hud.position": "Posição da HUD",
   "gui.simpleskills.settings.hud.desc": "Também muda pela tecla de posição da HUD.",
+  "gui.simpleskills.settings.hud.visible": "Exibir HUD",
+  "gui.simpleskills.settings.hud.visible_desc": "Mostra ou esconde o painel de habilidades.",
   "gui.simpleskills.settings.hint": "ESC fecha · alterações salvas na hora",
   "gui.simpleskills.settings.fishing.minigame": "Minigame de pesca",
   "gui.simpleskills.settings.fishing.minigame_desc": "Ligado: luta com o peixe usando tensão e câmera.",

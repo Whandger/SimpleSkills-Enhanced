@@ -21,6 +21,8 @@ public class ClientConfig {
 
     public static class Config {
         public HudPosition hudPosition = HudPosition.TOP_LEFT; // Default position
+        /** Painel de habilidades na tela. Desligado = HUD escondida. Padrão: ligada. */
+        public boolean hudEnabled = true;
         /** Tela cheia de "equipamento forjado" ao craftar itens Unique ou superiores. Padrão: ligada. */
         public boolean craftingRevealEnabled = true;
         /** Minigame de luta da pesca. Desligado = pesca direta, como no vanilla. Padrão: ligado. */
@@ -70,6 +72,15 @@ public class ClientConfig {
         int currentIndex = config.hudPosition.ordinal();
         int nextIndex = (currentIndex + 1) % positions.length;
         config.hudPosition = positions[nextIndex];
+        save();
+    }
+
+    public static boolean isHudEnabled() {
+        return config.hudEnabled;
+    }
+
+    public static void setHudEnabled(boolean enabled) {
+        config.hudEnabled = enabled;
         save();
     }
 

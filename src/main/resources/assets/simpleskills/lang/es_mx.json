@@ -757,6 +757,8 @@
   "gui.simpleskills.settings.state_off": "DESACTIVADA",
   "gui.simpleskills.settings.hud.position": "Posición del HUD",
   "gui.simpleskills.settings.hud.desc": "También se cambia con la tecla de posición del HUD.",
+  "gui.simpleskills.settings.hud.visible": "Mostrar HUD",
+  "gui.simpleskills.settings.hud.visible_desc": "Muestra u oculta el panel de habilidades.",
   "gui.simpleskills.settings.hint": "ESC cierra · los cambios se guardan al instante",
   "item.simpleskills.katana_ultimo_juramento": "Katana del Último Juramento",
   "message.simpleskills.katana.lakai_enabled": "Modo Lakai activado. El Corte del Abismo está listo.",

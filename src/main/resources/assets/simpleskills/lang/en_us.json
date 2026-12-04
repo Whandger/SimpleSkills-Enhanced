@@ -767,6 +767,8 @@
   "gui.simpleskills.settings.state_off": "OFF",
   "gui.simpleskills.settings.hud.position": "HUD position",
   "gui.simpleskills.settings.hud.desc": "Also changeable with the HUD position key.",
+  "gui.simpleskills.settings.hud.visible": "Show HUD",
+  "gui.simpleskills.settings.hud.visible_desc": "Shows or hides the skills panel.",
   "gui.simpleskills.settings.hint": "ESC closes · changes save instantly",
   "gui.simpleskills.settings.fishing.minigame": "Fishing minigame",
   "gui.simpleskills.settings.fishing.minigame_desc": "On: fight the fish with tension and camera.",

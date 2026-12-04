@@ -757,6 +757,8 @@
   "gui.simpleskills.settings.state_off": "DÉSACTIVÉ",
   "gui.simpleskills.settings.hud.position": "Position du HUD",
   "gui.simpleskills.settings.hud.desc": "Modifiable aussi avec la touche de position du HUD.",
+  "gui.simpleskills.settings.hud.visible": "Afficher le HUD",
+  "gui.simpleskills.settings.hud.visible_desc": "Affiche ou masque le panneau des compétences.",
   "gui.simpleskills.settings.hint": "ÉCHAP ferme · les modifications sont enregistrées immédiatement",
   "item.simpleskills.katana_ultimo_juramento": "Katana du Dernier Serment",
   "message.simpleskills.katana.lakai_enabled": "Mode Lakai activé. La Coupe abyssale est prête.",
