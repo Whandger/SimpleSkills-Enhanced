@@ -1,6 +1,5 @@
 package com.github.ob_yekt.simpleskills.mixin.FISHING;
 
-import com.github.ob_yekt.simpleskills.fishing.FishingConfig;
 import com.github.ob_yekt.simpleskills.fishing.FishingHookDuck;
 import com.github.ob_yekt.simpleskills.fishing.FishingManager;
 import net.minecraft.core.BlockPos;
@@ -21,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  *
  * <ul>
  *   <li>{@code catchingFish}: the vanilla "random timer" bite is replaced by real fish (cancelled
- *       while the new system is enabled, so the vanilla code can never hand out loot).</li>
+ *       while the minigame is active for the player, so the vanilla code can never hand out loot).</li>
  *   <li>{@code tick}: drives the session of this hook (server side only).</li>
  *   <li>{@code retrieve}: right-click starts / continues the fight instead of reeling in.</li>
  *   <li>{@code remove}: any way a hook can disappear ends its session safely.</li>
@@ -34,7 +33,8 @@ public abstract class FishingHookFightMixin implements FishingHookDuck {
 
     @Inject(method = "catchingFish", at = @At("HEAD"), cancellable = true)
     private void simpleskills$replaceVanillaBite(BlockPos blockPos, CallbackInfo ci) {
-        if (FishingConfig.isFightEnabled()) {
+        // Only when the minigame really runs for this player; otherwise vanilla fishing stays intact.
+        if (FishingManager.isMinigameActiveFor((FishingHook) (Object) this)) {
             ci.cancel();
         }
     }

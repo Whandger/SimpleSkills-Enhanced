@@ -10,13 +10,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
 /**
- * Tela de configurações do cliente, dividida em abas. A primeira aba é Criação (crafting).
+ * Tela de configurações do cliente (tecla O), dividida em abas.
+ * Ordem: Criação, Pesca, Encantamento, HUD.
  *
- * Para adicionar uma aba: inclua uma constante em {@link Tab} (na ordem de exibição),
- * desenhe o conteúdo em {@link #drawActiveTab} e trate o clique em {@link #clickActiveTab}.
+ * Para adicionar uma aba: inclua uma constante em {@link Tab}, desenhe o conteúdo em
+ * {@link #drawActiveTab} e trate o clique em {@link #clickActiveTab}.
  */
 public final class ClientSettingsScreen extends Screen {
-    private static final int PANEL_WIDTH = 300;
+    private static final int PANEL_WIDTH = 360;
     private static final int PANEL_HEIGHT = 170;
 
     private static final int SIDE = 14;
@@ -44,10 +45,13 @@ public final class ClientSettingsScreen extends Screen {
     private static final int DIM = 0xFF5D687A;
     private static final int ON_GREEN = 0xFF7CE89E;
     private static final int OFF_RED = 0xFFFF7A86;
+    private static final int WARN = 0xFFFFC857;
 
     /** Ordem de exibição das abas. A primeira é a de Criação. */
     enum Tab {
         CRAFTING("gui.simpleskills.settings.tab.crafting"),
+        FISHING("skill.simpleskills.name.fishing"),
+        ENCHANTING("skill.simpleskills.name.enchanting"),
         HUD("gui.simpleskills.settings.tab.hud");
 
         final String key;
@@ -136,26 +140,62 @@ public final class ClientSettingsScreen extends Screen {
 
     private void drawActiveTab(GuiGraphicsExtractor graphics, double localX, double localY) {
         switch (activeTab) {
-            case CRAFTING -> drawCraftingTab(graphics, localX, localY);
+            case CRAFTING -> drawToggleTab(graphics, localX, localY,
+                    "gui.simpleskills.settings.crafting.reveal",
+                    "gui.simpleskills.settings.crafting.reveal_desc",
+                    "gui.simpleskills.settings.crafting.reveal_off",
+                    ClientConfig.isCraftingRevealEnabled());
+            case FISHING -> {
+                drawToggleTab(graphics, localX, localY,
+                        "gui.simpleskills.settings.fishing.minigame",
+                        "gui.simpleskills.settings.fishing.minigame_desc",
+                        "gui.simpleskills.settings.fishing.minigame_off",
+                        ClientConfig.isFishingMinigameEnabled());
+                drawWarning(graphics, "gui.simpleskills.settings.fishing.minigame_warning", 116);
+            }
+            case ENCHANTING -> drawToggleTab(graphics, localX, localY,
+                    "gui.simpleskills.settings.enchanting.minigame",
+                    "gui.simpleskills.settings.enchanting.minigame_desc",
+                    "gui.simpleskills.settings.enchanting.minigame_off",
+                    ClientConfig.isEnchantingMinigameEnabled());
             case HUD -> drawHudTab(graphics, localX, localY);
         }
     }
 
-    private void drawCraftingTab(GuiGraphicsExtractor graphics, double localX, double localY) {
-        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.crafting.reveal"),
-                SIDE + 2, BUTTON_Y + 5, TEXT, true);
-        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.crafting.reveal_desc"),
-                SIDE + 2, 86, MUTED, false);
-        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.crafting.reveal_off"),
-                SIDE + 2, 98, DIM, false);
+    /** Uma linha de título, duas linhas de descrição e um botão ATIVADA/DESATIVADA. */
+    private void drawToggleTab(GuiGraphicsExtractor graphics, double localX, double localY,
+                               String titleKey, String descKey, String offKey, boolean on) {
+        graphics.text(this.font, Component.translatable(titleKey), SIDE + 2, BUTTON_Y + 5, TEXT, true);
+        graphics.text(this.font, Component.translatable(descKey), SIDE + 2, 86, MUTED, false);
+        graphics.text(this.font, Component.translatable(offKey), SIDE + 2, 98, DIM, false);
 
-        boolean on = ClientConfig.isCraftingRevealEnabled();
         boolean hover = inside(localX, localY, BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H);
         int border = on ? (hover ? GOLD_BRIGHT : ON_GREEN) : (hover ? 0xFFFF9AA4 : OFF_RED);
         drawButton(graphics, border, hover);
         Component label = Component.translatable(
                 on ? "gui.simpleskills.settings.state_on" : "gui.simpleskills.settings.state_off");
         centeredIn(graphics, label, BUTTON_X, BUTTON_Y + 5, BUTTON_W, border);
+    }
+
+    /** Aviso em destaque (âmbar), quebrado em linhas para caber no painel em qualquer idioma. */
+    private void drawWarning(GuiGraphicsExtractor graphics, String key, int y) {
+        int maxWidth = PANEL_WIDTH - (SIDE + 2) * 2;
+        String[] words = Component.translatable(key).getString().split(" ");
+        StringBuilder line = new StringBuilder();
+        int lineY = y;
+        for (String word : words) {
+            String candidate = line.length() == 0 ? word : line + " " + word;
+            if (line.length() > 0 && this.font.width(candidate) > maxWidth) {
+                graphics.text(this.font, Component.literal(line.toString()), SIDE + 2, lineY, WARN, false);
+                lineY += 10;
+                line = new StringBuilder(word);
+            } else {
+                line = new StringBuilder(candidate);
+            }
+        }
+        if (line.length() > 0) {
+            graphics.text(this.font, Component.literal(line.toString()), SIDE + 2, lineY, WARN, false);
+        }
     }
 
     private void drawHudTab(GuiGraphicsExtractor graphics, double localX, double localY) {
@@ -217,6 +257,14 @@ public final class ClientSettingsScreen extends Screen {
         }
         switch (activeTab) {
             case CRAFTING -> ClientConfig.setCraftingRevealEnabled(!ClientConfig.isCraftingRevealEnabled());
+            case FISHING -> {
+                ClientConfig.setFishingMinigameEnabled(!ClientConfig.isFishingMinigameEnabled());
+                MinigameSettingsSync.push();
+            }
+            case ENCHANTING -> {
+                ClientConfig.setEnchantingMinigameEnabled(!ClientConfig.isEnchantingMinigameEnabled());
+                MinigameSettingsSync.push();
+            }
             case HUD -> ClientConfig.cycleHudPosition();
         }
         return true;

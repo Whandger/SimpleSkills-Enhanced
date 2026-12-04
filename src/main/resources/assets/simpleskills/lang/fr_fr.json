@@ -767,5 +767,12 @@
   "message.simpleskills.katana.special_target_too_far": "Cet ennemi est trop loin pour la Coupe abyssale (portée maximale : 13,15 blocs).",
   "item.simpleskills.abyssal_samurai_helmet": "Casque du samouraï abyssal",
   "item.simpleskills.abyssal_samurai_leggings": "Jambières du samouraï abyssal",
-  "item.simpleskills.abyssal_samurai_boots": "Bottes du samouraï abyssal"
+  "item.simpleskills.abyssal_samurai_boots": "Bottes du samouraï abyssal",
+  "gui.simpleskills.settings.fishing.minigame": "Mini-jeu de pêche",
+  "gui.simpleskills.settings.fishing.minigame_desc": "Activé : combat contre le poisson (tension, caméra).",
+  "gui.simpleskills.settings.fishing.minigame_off": "Désactivé : pêche normale de Minecraft, sans combat.",
+  "gui.simpleskills.settings.fishing.minigame_warning": "Attention : avec le mini-jeu désactivé, la pêche redevient celle de Minecraft et rapporte toujours 50 % de l'XP de pêche du mini-jeu.",
+  "gui.simpleskills.settings.enchanting.minigame": "Mini-jeu d'enchantement",
+  "gui.simpleskills.settings.enchanting.minigame_desc": "Activé : mini-jeu de runes à chaque enchantement.",
+  "gui.simpleskills.settings.enchanting.minigame_off": "Désactivé : enchantement auto, sans bonus."
 }

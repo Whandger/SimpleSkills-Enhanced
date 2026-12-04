@@ -1,4 +1,5 @@
 package com.github.ob_yekt.simpleskills;
+import com.github.ob_yekt.simpleskills.settings.PlayerMinigamePrefs;
 
 import com.github.ob_yekt.simpleskills.commands.SimpleskillsCommands;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalSolidCaveFormationFeature;
@@ -146,6 +147,8 @@ public class Simpleskills implements ModInitializer {
 		RuneInfusionNetworking.registerPayloads();
 		PayloadTypeRegistry.clientboundPlay().register(RuneInfusionStatePayload.TYPE, RuneInfusionStatePayload.CODEC);
 		RuneInfusionNetworking.registerReceivers();
+		PlayerMinigamePrefs.registerPayloads();
+		PlayerMinigamePrefs.registerReceivers();
 		RuneInfusionMinigameRuntime.register();
 
 		// Initialize database and setup server lifecycle hooks

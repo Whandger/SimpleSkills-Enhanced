@@ -23,6 +23,10 @@ public class ClientConfig {
         public HudPosition hudPosition = HudPosition.TOP_LEFT; // Default position
         /** Tela cheia de "equipamento forjado" ao craftar itens Unique ou superiores. Padrão: ligada. */
         public boolean craftingRevealEnabled = true;
+        /** Minigame de luta da pesca. Desligado = pesca direta, como no vanilla. Padrão: ligado. */
+        public boolean fishingMinigameEnabled = true;
+        /** Minigame de infusão de runas. Desligado = encantamento resolvido automaticamente. Padrão: ligado. */
+        public boolean enchantingMinigameEnabled = true;
     }
 
     private static Config config = new Config();
@@ -75,6 +79,24 @@ public class ClientConfig {
 
     public static void setCraftingRevealEnabled(boolean enabled) {
         config.craftingRevealEnabled = enabled;
+        save();
+    }
+
+    public static boolean isFishingMinigameEnabled() {
+        return config.fishingMinigameEnabled;
+    }
+
+    public static void setFishingMinigameEnabled(boolean enabled) {
+        config.fishingMinigameEnabled = enabled;
+        save();
+    }
+
+    public static boolean isEnchantingMinigameEnabled() {
+        return config.enchantingMinigameEnabled;
+    }
+
+    public static void setEnchantingMinigameEnabled(boolean enabled) {
+        config.enchantingMinigameEnabled = enabled;
         save();
     }
 }

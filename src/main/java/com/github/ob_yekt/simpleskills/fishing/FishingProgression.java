@@ -73,6 +73,18 @@ public final class FishingProgression {
                 FishSizeModel.counterEffect(strength));
     }
 
+    /** Share of the minigame's reference XP that plain vanilla fishing (minigame off) pays. */
+    public static final double VANILLA_XP_SHARE = 0.5;
+
+    /**
+     * Fishing XP of a vanilla catch (minigame off): always 50% of the base catch XP, which is what
+     * the minigame pays for an average fish. Never below 1 while the base XP is above 0.
+     */
+    public static int vanillaCatchXp(int baseXp) {
+        if (baseXp <= 0) return 0;
+        return Math.max(1, (int) Math.round(baseXp * VANILLA_XP_SHARE));
+    }
+
     /** Fishing XP of a catch from the stored size of the fish (server side, computed once per catch). */
     public static int catchXp(int baseXp, FishSpecies species, @Nullable FishAttributes fish) {
         double weight = fish != null ? fish.weightKg() : species.sizeProfile().referenceWeightKg();

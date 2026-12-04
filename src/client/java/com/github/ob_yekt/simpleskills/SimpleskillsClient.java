@@ -97,6 +97,7 @@ public class SimpleskillsClient implements ClientModInitializer {
         KatanaClientRendering.register();
         SkillHudRenderer.register();
         ClientConfig.load();
+        MinigameSettingsSync.register();
         InvestigationHud.register();
         TranscendentVisionHud.register();
         FishingHud.register();
@@ -178,6 +179,12 @@ public class SimpleskillsClient implements ClientModInitializer {
                         context.client().player.sendSystemMessage(Component.translatable(styleKey));
                     }
                     return;
+                }
+                // Sem minigame o resultado chega direto: fecha a tela de preparação que ainda está aberta.
+                if ((payload.resultCode() == RuneInfusionResultPayload.SUCCEEDED
+                        || payload.resultCode() == RuneInfusionResultPayload.FAILED)
+                        && context.client().gui.screen() instanceof RuneInfusionPreparationScreen) {
+                    context.client().gui.setScreen(null);
                 }
                 String key = switch (payload.resultCode()) {
                     case RuneInfusionResultPayload.STARTED -> "message.simpleskills.rune_infusion.started";

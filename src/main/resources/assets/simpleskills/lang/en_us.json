@@ -767,5 +767,12 @@
   "gui.simpleskills.settings.state_off": "OFF",
   "gui.simpleskills.settings.hud.position": "HUD position",
   "gui.simpleskills.settings.hud.desc": "Also changeable with the HUD position key.",
-  "gui.simpleskills.settings.hint": "ESC closes · changes save instantly"
+  "gui.simpleskills.settings.hint": "ESC closes · changes save instantly",
+  "gui.simpleskills.settings.fishing.minigame": "Fishing minigame",
+  "gui.simpleskills.settings.fishing.minigame_desc": "On: fight the fish with tension and camera.",
+  "gui.simpleskills.settings.fishing.minigame_off": "Off: regular Minecraft fishing, no fight.",
+  "gui.simpleskills.settings.fishing.minigame_warning": "Warning: with the minigame off, fishing goes back to regular Minecraft and always gives 50% of the Fishing XP the minigame would give.",
+  "gui.simpleskills.settings.enchanting.minigame": "Enchanting minigame",
+  "gui.simpleskills.settings.enchanting.minigame_desc": "On: rune infusion minigame on every enchant.",
+  "gui.simpleskills.settings.enchanting.minigame_off": "Off: enchants resolve automatically, no bonus."
 }

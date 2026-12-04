@@ -767,5 +767,12 @@
   "message.simpleskills.katana.special_target_too_far": "العدو بعيد جدًا عن قطعة الهاوية (أقصى مدى للهدف: 13.15 كتلة).",
   "item.simpleskills.abyssal_samurai_helmet": "خوذة الساموراي الهاوي",
   "item.simpleskills.abyssal_samurai_leggings": "سروال الساموراي الهاوي",
-  "item.simpleskills.abyssal_samurai_boots": "حذاء الساموراي الهاوي"
+  "item.simpleskills.abyssal_samurai_boots": "حذاء الساموراي الهاوي",
+  "gui.simpleskills.settings.fishing.minigame": "اللعبة المصغّرة للصيد",
+  "gui.simpleskills.settings.fishing.minigame_desc": "مفعّلة: قاوم السمكة بالشد والكاميرا.",
+  "gui.simpleskills.settings.fishing.minigame_off": "معطّلة: صيد ماينكرافت العادي دون قتال.",
+  "gui.simpleskills.settings.fishing.minigame_warning": "تنبيه: عند تعطيل اللعبة المصغّرة يعود الصيد إلى الصيد العادي في ماينكرافت ويمنح دائمًا 50% من خبرة الصيد التي كانت اللعبة المصغّرة ستمنحها.",
+  "gui.simpleskills.settings.enchanting.minigame": "اللعبة المصغّرة لنقش الرون",
+  "gui.simpleskills.settings.enchanting.minigame_desc": "مفعّلة: لعبة نقش الرون مع كل تعويذة.",
+  "gui.simpleskills.settings.enchanting.minigame_off": "معطّلة: تُطبَّق التعويذة تلقائيًا دون مكافأة."
 }

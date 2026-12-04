@@ -1,4 +1,5 @@
 package com.github.ob_yekt.simpleskills.enchanting;
+import com.github.ob_yekt.simpleskills.settings.PlayerMinigamePrefs;
 
 import com.github.ob_yekt.simpleskills.Skills;
 import com.github.ob_yekt.simpleskills.managers.XPManager;
@@ -28,6 +29,9 @@ import java.util.UUID;
  */
 public final class RuneInfusionNetworking {
     private RuneInfusionNetworking() {}
+
+    /** Nota usada quando o minigame está desligado: sucesso sem bônus de nível e XP um pouco menor. */
+    private static final RuneInfusionMinigame.Grade AUTO_GRADE = RuneInfusionMinigame.Grade.FAIR;
 
     public static void registerPayloads() {
         PayloadTypeRegistry.serverboundPlay().register(
@@ -287,6 +291,16 @@ public final class RuneInfusionNetworking {
         int runeCost = session == null ? 0 : session.runeCost();
 
         boolean stateReady = sessionId != null && RuneInfusionService.markInProgress(player);
+
+        // Minigame desligado nas configurações (tecla O): resolve direto, sem minigame.
+        if (stateReady && !PlayerMinigamePrefs.isEnchantingMinigameOn(player.getUUID())) {
+            boolean applied = RuneInfusionService.applySuccessfulInfusion(player, AUTO_GRADE);
+            if (!applied) RuneInfusionService.fail(player);
+            RuneInfusionService.clearTerminalSession(player);
+            send(player, applied ? RuneInfusionResultPayload.SUCCEEDED : RuneInfusionResultPayload.FAILED,
+                    runeCost, AUTO_GRADE.ordinal());
+            return;
+        }
         RuneInfusionMinigameController.StartResult gameStart = stateReady
                 ? RuneInfusionMinigameController.start(player.getUUID(), sessionId,
                         player.getRandom().nextLong(), Math.max(1, difficulty))
