@@ -211,6 +211,7 @@ public class AttributeManager {
             }
 
             case SLAYING -> {
+                GatheringSpeed.setServerLevel(player, skill, skillLevel);
                 // Update Slaying cache for sword combat bonuses.
                 Slaying.setServerLevel(
                         player.getUUID(),
@@ -219,6 +220,7 @@ public class AttributeManager {
             }
 
             case RANGED -> {
+                GatheringSpeed.setServerLevel(player, skill, skillLevel);
                 // Update Ranged cache for projectile bonuses.
                 Ranged.setServerLevel(
                         player.getUUID(),
@@ -227,6 +229,7 @@ public class AttributeManager {
             }
 
             case DEFENSE -> {
+                GatheringSpeed.setServerLevel(player, skill, skillLevel);
                 // Update Defense cache for passive bonuses.
                 Defense.setServerLevel(
                         player.getUUID(),
@@ -259,9 +262,9 @@ public class AttributeManager {
                 }
             }
 
-            case FARMING, FISHING, SMITHING,
-                 ALCHEMY, COOKING, CRAFTING,
-                 ENCHANTING, PRAYER -> {
+            case FARMING, PRAYER -> GatheringSpeed.setServerLevel(player, skill, skillLevel);
+
+            case FISHING, SMITHING, ALCHEMY, COOKING, CRAFTING, ENCHANTING -> {
                 // No direct attribute modifiers for these skills.
             }
         }

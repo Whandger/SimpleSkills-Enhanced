@@ -53,7 +53,7 @@ public class BlockTransformerMixin {
         SkillRequirement requirement = ConfigManager.getToolRequirement(toolName);
         if (requirement != null && requirement.getSkill() == skill) {
             int playerLevel = XPManager.getSkillLevel(player.getStringUUID(), skill);
-            if (playerLevel < requirement.getLevel()) {
+            if (ConfigManager.isEquipmentLevelRestrictionMode() && playerLevel < requirement.getLevel()) {
                 player.sendSystemMessage(Component.literal(String.format("§6[simpleskills]§f You need %s level %d to use this tool!",
                         skill.getDisplayName(), requirement.getLevel())), true);
                 cir.setReturnValue(InteractionResult.FAIL);

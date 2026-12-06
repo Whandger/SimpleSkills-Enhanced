@@ -1,5 +1,6 @@
 package com.github.ob_yekt.simpleskills;
 
+import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -9,16 +10,15 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
+import java.util.Locale;
+
 /**
- * Tela de configurações do cliente (tecla O), dividida em abas.
- * Ordem: Criação, Pesca, Encantamento, HUD.
- *
- * Para adicionar uma aba: inclua uma constante em {@link Tab}, desenhe o conteúdo em
- * {@link #drawActiveTab} e trate o clique em {@link #clickActiveTab}.
+ * SimpleSkills settings opened with O. Client preferences remain local, while the Game and Level
+ * tabs edit the server-owned equipment progression config (operators only).
  */
 public final class ClientSettingsScreen extends Screen {
-    private static final int PANEL_WIDTH = 360;
-    private static final int PANEL_HEIGHT = 170;
+    private static final int PANEL_WIDTH = 480;
+    private static final int PANEL_HEIGHT = 320;
 
     private static final int SIDE = 14;
     private static final int CLOSE_SIZE = 18;
@@ -26,7 +26,7 @@ public final class ClientSettingsScreen extends Screen {
 
     private static final int TAB_Y = 30;
     private static final int TAB_H = 18;
-    private static final int TAB_GAP = 4;
+    private static final int TAB_GAP = 3;
 
     private static final int BUTTON_W = 96;
     private static final int BUTTON_H = 18;
@@ -34,7 +34,23 @@ public final class ClientSettingsScreen extends Screen {
     private static final int BUTTON_Y = 60;
     private static final int HUD_ROW2_Y = 106;
 
-    // Paleta alinhada à CraftingRevealScreen
+    private static final int STEP_W = 20;
+    private static final int STEP_H = 16;
+    private static final int LEVEL_PLUS_X = PANEL_WIDTH - SIDE - STEP_W;
+    private static final int LEVEL_VALUE_X = LEVEL_PLUS_X - 44;
+    private static final int LEVEL_MINUS_X = LEVEL_VALUE_X - 24;
+    private static final int LEVEL_VALUE_W = 38;
+
+    private static final int GAME_MODE_X = PANEL_WIDTH - SIDE - 132;
+    private static final int GAME_MODE_Y = 49;
+    private static final int GAME_MODE_W = 132;
+    private static final int GAME_MODE_H = 20;
+    private static final int GAME_MINUS_X = PANEL_WIDTH - SIDE - STEP_W * 2 - 48;
+    private static final int GAME_VALUE_X = GAME_MINUS_X + STEP_W + 4;
+    private static final int GAME_VALUE_W = 44;
+    private static final int GAME_PLUS_X = GAME_VALUE_X + GAME_VALUE_W + 4;
+
+    // Palette aligned with CraftingRevealScreen.
     private static final int GOLD = 0xFFE9CF7A;
     private static final int GOLD_BRIGHT = 0xFFFFE79E;
     private static final int GOLD_DARK = 0xFF7D5F28;
@@ -47,13 +63,15 @@ public final class ClientSettingsScreen extends Screen {
     private static final int ON_GREEN = 0xFF7CE89E;
     private static final int OFF_RED = 0xFFFF7A86;
     private static final int WARN = 0xFFFFC857;
+    private static final int DISABLED = 0xFF586171;
 
-    /** Ordem de exibição das abas. A primeira é a de Criação. */
     enum Tab {
         CRAFTING("gui.simpleskills.settings.tab.crafting"),
         FISHING("skill.simpleskills.name.fishing"),
         ENCHANTING("skill.simpleskills.name.enchanting"),
-        HUD("gui.simpleskills.settings.tab.hud");
+        HUD("gui.simpleskills.settings.tab.hud"),
+        LEVEL("gui.simpleskills.settings.tab.level"),
+        GAME("gui.simpleskills.settings.tab.game");
 
         final String key;
 
@@ -62,7 +80,33 @@ public final class ClientSettingsScreen extends Screen {
         }
     }
 
+    private enum LevelCategory {
+        TOOLS("tools", "gui.simpleskills.settings.level.category.tools",
+                new String[]{"wood", "gold", "stone", "copper", "iron", "diamond", "netherite", "crimson_crystal"}),
+        ARMOR("armor", "gui.simpleskills.settings.level.category.armor",
+                new String[]{"leather", "gold", "copper", "chainmail", "turtle", "iron", "diamond", "netherite", "crimson_crystal"}),
+        WEAPONS("weapons", "gui.simpleskills.settings.level.category.weapons",
+                new String[]{"wood", "gold", "stone", "copper", "iron", "diamond", "netherite", "crimson_crystal"}),
+        SPECIAL_WEAPONS("special_weapons", "gui.simpleskills.settings.level.category.special_weapons",
+                new String[]{"bow", "crossbow", "trident", "mace", "katana_ultimo_juramento"}),
+        SPECIAL_ARMOR("special_armor", "gui.simpleskills.settings.level.category.special_armor",
+                new String[]{"elytra"}),
+        SHIELDS("shields", "gui.simpleskills.settings.level.category.shields",
+                new String[]{"vanilla", "glowstone", "diamond_glowstone", "netherite_glowstone"});
+
+        final String jsonKey;
+        final String titleKey;
+        final String[] materials;
+
+        LevelCategory(String jsonKey, String titleKey, String[] materials) {
+            this.jsonKey = jsonKey;
+            this.titleKey = titleKey;
+            this.materials = materials;
+        }
+    }
+
     private Tab activeTab = Tab.CRAFTING;
+    private LevelCategory activeLevelCategory = LevelCategory.TOOLS;
     private float uiScale = 1.0F;
     private int panelLeft;
     private int panelTop;
@@ -77,6 +121,7 @@ public final class ClientSettingsScreen extends Screen {
         this.uiScale = Math.max(0.1F, Math.min(1.0F, fit));
         this.panelLeft = Math.round((this.width - PANEL_WIDTH * this.uiScale) / 2.0F);
         this.panelTop = Math.round((this.height - PANEL_HEIGHT * this.uiScale) / 2.0F);
+        EquipmentSettingsClientState.request();
     }
 
     @Override
@@ -97,7 +142,7 @@ public final class ClientSettingsScreen extends Screen {
         drawCloseButton(graphics, localX, localY);
         drawTabs(graphics, localX, localY);
         drawActiveTab(graphics, localX, localY);
-        centered(graphics, Component.translatable("gui.simpleskills.settings.hint"), PANEL_HEIGHT - 20, MUTED);
+        centered(graphics, Component.translatable("gui.simpleskills.settings.hint"), PANEL_HEIGHT - 17, MUTED);
 
         graphics.pose().popMatrix();
     }
@@ -113,9 +158,12 @@ public final class ClientSettingsScreen extends Screen {
     private void drawCloseButton(GuiGraphicsExtractor graphics, double localX, double localY) {
         int x = closeX();
         boolean hover = inside(localX, localY, x, CLOSE_Y, CLOSE_SIZE, CLOSE_SIZE);
-        graphics.fill(x, CLOSE_Y, x + CLOSE_SIZE, CLOSE_Y + CLOSE_SIZE, hover ? 0xFF3B1822 : 0xFF141924);
-        outline(graphics, x, CLOSE_Y, CLOSE_SIZE, CLOSE_SIZE, hover ? 0xFFFF6B7A : GOLD_DARK);
-        centeredIn(graphics, Component.literal("×"), x, CLOSE_Y + 5, CLOSE_SIZE, hover ? 0xFFFFD6DA : GOLD_BRIGHT);
+        graphics.fill(x, CLOSE_Y, x + CLOSE_SIZE, CLOSE_Y + CLOSE_SIZE,
+                hover ? 0xFF3B1822 : 0xFF141924);
+        outline(graphics, x, CLOSE_Y, CLOSE_SIZE, CLOSE_SIZE,
+                hover ? 0xFFFF6B7A : GOLD_DARK);
+        centeredIn(graphics, Component.literal("×"), x, CLOSE_Y + 5, CLOSE_SIZE,
+                hover ? 0xFFFFD6DA : GOLD_BRIGHT);
     }
 
     private void drawTabs(GuiGraphicsExtractor graphics, double localX, double localY) {
@@ -133,7 +181,8 @@ public final class ClientSettingsScreen extends Screen {
             graphics.fill(x, TAB_Y, x + tabWidth, TAB_Y + TAB_H, bg);
             outline(graphics, x, TAB_Y, tabWidth, TAB_H, border);
             if (active) {
-                graphics.fill(x + 2, TAB_Y + TAB_H - 2, x + tabWidth - 2, TAB_Y + TAB_H - 1, GOLD_BRIGHT);
+                graphics.fill(x + 2, TAB_Y + TAB_H - 2, x + tabWidth - 2,
+                        TAB_Y + TAB_H - 1, GOLD_BRIGHT);
             }
             centeredIn(graphics, Component.translatable(tab.key), x, TAB_Y + 5, tabWidth, text);
         }
@@ -160,10 +209,11 @@ public final class ClientSettingsScreen extends Screen {
                     "gui.simpleskills.settings.enchanting.minigame_off",
                     ClientConfig.isEnchantingMinigameEnabled());
             case HUD -> drawHudTab(graphics, localX, localY);
+            case GAME -> drawGameTab(graphics, localX, localY);
+            case LEVEL -> drawLevelTab(graphics, localX, localY);
         }
     }
 
-    /** Uma linha de título, duas linhas de descrição e um botão ATIVADA/DESATIVADA. */
     private void drawToggleTab(GuiGraphicsExtractor graphics, double localX, double localY,
                                String titleKey, String descKey, String offKey, boolean on) {
         graphics.text(this.font, Component.translatable(titleKey), SIDE + 2, BUTTON_Y + 5, TEXT, true);
@@ -178,25 +228,9 @@ public final class ClientSettingsScreen extends Screen {
         centeredIn(graphics, label, BUTTON_X, BUTTON_Y + 5, BUTTON_W, border);
     }
 
-    /** Aviso em destaque (âmbar), quebrado em linhas para caber no painel em qualquer idioma. */
     private void drawWarning(GuiGraphicsExtractor graphics, String key, int y) {
-        int maxWidth = PANEL_WIDTH - (SIDE + 2) * 2;
-        String[] words = Component.translatable(key).getString().split(" ");
-        StringBuilder line = new StringBuilder();
-        int lineY = y;
-        for (String word : words) {
-            String candidate = line.length() == 0 ? word : line + " " + word;
-            if (line.length() > 0 && this.font.width(candidate) > maxWidth) {
-                graphics.text(this.font, Component.literal(line.toString()), SIDE + 2, lineY, WARN, false);
-                lineY += 10;
-                line = new StringBuilder(word);
-            } else {
-                line = new StringBuilder(candidate);
-            }
-        }
-        if (line.length() > 0) {
-            graphics.text(this.font, Component.literal(line.toString()), SIDE + 2, lineY, WARN, false);
-        }
+        drawWrapped(graphics, Component.translatable(key), SIDE + 2, y,
+                PANEL_WIDTH - (SIDE + 2) * 2, WARN, 10);
     }
 
     private void drawHudTab(GuiGraphicsExtractor graphics, double localX, double localY) {
@@ -211,7 +245,6 @@ public final class ClientSettingsScreen extends Screen {
         centeredIn(graphics, Component.literal(ClientConfig.getHudPosition().name()),
                 BUTTON_X, BUTTON_Y + 5, BUTTON_W, GOLD_BRIGHT);
 
-        // Segunda linha: mostrar / esconder a HUD
         boolean on = ClientConfig.isHudEnabled();
         graphics.text(this.font, Component.translatable("gui.simpleskills.settings.hud.visible"),
                 SIDE + 2, HUD_ROW2_Y + 5, TEXT, true);
@@ -225,18 +258,171 @@ public final class ClientSettingsScreen extends Screen {
         centeredIn(graphics, label2, BUTTON_X, HUD_ROW2_Y + 5, BUTTON_W, border2);
     }
 
+    private void drawGameTab(GuiGraphicsExtractor graphics, double localX, double localY) {
+        JsonObject snapshot = EquipmentSettingsClientState.getSnapshot();
+        if (snapshot == null || !snapshot.has("game") || !snapshot.get("game").isJsonObject()) {
+            drawSettingsUnavailable(graphics);
+            return;
+        }
+
+        JsonObject game = snapshot.getAsJsonObject("game");
+        String mode = game.has("equipment_level_mode")
+                ? game.get("equipment_level_mode").getAsString() : "RESTRICT";
+        boolean debuff = "DEBUFF".equalsIgnoreCase(mode);
+        boolean editable = EquipmentSettingsClientState.canEdit();
+
+        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.game.mode"),
+                SIDE + 2, GAME_MODE_Y + 6, TEXT, true);
+        boolean hoverMode = inside(localX, localY, GAME_MODE_X, GAME_MODE_Y, GAME_MODE_W, GAME_MODE_H);
+        int modeColor = debuff ? OFF_RED : ON_GREEN;
+        drawCustomButton(graphics, GAME_MODE_X, GAME_MODE_Y, GAME_MODE_W, GAME_MODE_H,
+                editable ? (hoverMode ? GOLD_BRIGHT : modeColor) : DISABLED, hoverMode && editable);
+        centeredIn(graphics, Component.literal(mode), GAME_MODE_X, GAME_MODE_Y + 6,
+                GAME_MODE_W, editable ? modeColor : MUTED);
+
+        drawWrapped(graphics, Component.translatable(debuff
+                        ? "gui.simpleskills.settings.game.debuff_desc"
+                        : "gui.simpleskills.settings.game.restrict_desc"),
+                SIDE + 2, 76, PANEL_WIDTH - (SIDE + 2) * 2, MUTED, 10);
+
+        float perLevel = getFloat(game, "debuff_per_missing_level_percent", 1.5F);
+        float maxPenalty = getFloat(game, "maximum_equipment_debuff_percent", 60.0F);
+        int slownessGap = getInt(game, "armor_slowness_level_gap", 10);
+        int maxSlowness = getInt(game, "armor_slowness_max_amplifier", 2);
+
+        drawGameSetting(graphics, localX, localY, 112,
+                "gui.simpleskills.settings.game.per_level",
+                String.format(Locale.ROOT, "%.1f%%", perLevel), debuff && editable);
+        drawGameSetting(graphics, localX, localY, 148,
+                "gui.simpleskills.settings.game.max_penalty",
+                String.format(Locale.ROOT, "%.0f%%", maxPenalty), debuff && editable);
+        drawGameSetting(graphics, localX, localY, 184,
+                "gui.simpleskills.settings.game.slowness_gap",
+                slownessGap + " " + Component.translatable("gui.simpleskills.settings.game.levels_suffix").getString(), debuff && editable);
+        drawGameSetting(graphics, localX, localY, 220,
+                "gui.simpleskills.settings.game.max_slowness",
+                roman(maxSlowness + 1), debuff && editable);
+
+        if (!editable) {
+            graphics.text(this.font, Component.translatable("gui.simpleskills.settings.server.read_only"),
+                    SIDE + 2, 270, WARN, false);
+        } else if (!debuff) {
+            graphics.text(this.font, Component.translatable("gui.simpleskills.settings.game.debuff_options_inactive"),
+                    SIDE + 2, 270, DIM, false);
+        } else {
+            graphics.text(this.font, Component.translatable("gui.simpleskills.settings.server.changes_save"),
+                    SIDE + 2, 270, MUTED, false);
+        }
+    }
+
+    private void drawGameSetting(GuiGraphicsExtractor graphics, double localX, double localY, int y,
+                                 String labelKey, String value, boolean enabled) {
+        graphics.text(this.font, Component.translatable(labelKey), SIDE + 2, y + 5,
+                enabled ? TEXT : MUTED, false);
+        boolean minusHover = inside(localX, localY, GAME_MINUS_X, y, STEP_W, STEP_H);
+        boolean plusHover = inside(localX, localY, GAME_PLUS_X, y, STEP_W, STEP_H);
+        drawStepButton(graphics, GAME_MINUS_X, y, "−", enabled, minusHover);
+        drawCustomButton(graphics, GAME_VALUE_X, y, GAME_VALUE_W, STEP_H,
+                enabled ? GOLD_DARK : IRON_LIGHT, false);
+        centeredIn(graphics, Component.literal(value), GAME_VALUE_X, y + 4, GAME_VALUE_W,
+                enabled ? GOLD_BRIGHT : DIM);
+        drawStepButton(graphics, GAME_PLUS_X, y, "+", enabled, plusHover);
+    }
+
+    private void drawLevelTab(GuiGraphicsExtractor graphics, double localX, double localY) {
+        JsonObject snapshot = EquipmentSettingsClientState.getSnapshot();
+        if (snapshot == null || !snapshot.has("level") || !snapshot.get("level").isJsonObject()) {
+            drawSettingsUnavailable(graphics);
+            return;
+        }
+
+        JsonObject level = snapshot.getAsJsonObject("level");
+        boolean editable = EquipmentSettingsClientState.canEdit();
+        drawLevelCategories(graphics, localX, localY);
+        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.level.description"),
+                SIDE + 2, 77, MUTED, false);
+
+        JsonObject category = level.has(activeLevelCategory.jsonKey)
+                && level.get(activeLevelCategory.jsonKey).isJsonObject()
+                ? level.getAsJsonObject(activeLevelCategory.jsonKey) : new JsonObject();
+        int startY = 96;
+        int rowHeight = 20;
+        for (int i = 0; i < activeLevelCategory.materials.length; i++) {
+            String material = activeLevelCategory.materials[i];
+            int value = getInt(category, material, 0);
+            int y = startY + i * rowHeight;
+            boolean hovered = inside(localX, localY, SIDE, y, PANEL_WIDTH - SIDE * 2, rowHeight - 1);
+            graphics.fill(SIDE, y, PANEL_WIDTH - SIDE, y + rowHeight - 1,
+                    hovered ? 0xFF202838 : (i % 2 == 0 ? 0xFF151C29 : 0xFF192130));
+            graphics.text(this.font, Component.translatable(
+                    "gui.simpleskills.settings.level.material." + material),
+                    SIDE + 7, y + 5, TEXT, false);
+
+            boolean minusHover = inside(localX, localY, LEVEL_MINUS_X, y + 1, STEP_W, STEP_H);
+            boolean plusHover = inside(localX, localY, LEVEL_PLUS_X, y + 1, STEP_W, STEP_H);
+            drawStepButton(graphics, LEVEL_MINUS_X, y + 1, "−", editable, minusHover);
+            drawCustomButton(graphics, LEVEL_VALUE_X, y + 1, LEVEL_VALUE_W, STEP_H,
+                    editable ? GOLD_DARK : IRON_LIGHT, false);
+            centeredIn(graphics, Component.literal("Lv " + value), LEVEL_VALUE_X, y + 5,
+                    LEVEL_VALUE_W, editable ? GOLD_BRIGHT : DIM);
+            drawStepButton(graphics, LEVEL_PLUS_X, y + 1, "+", editable, plusHover);
+        }
+
+        if (!editable) {
+            graphics.text(this.font, Component.translatable("gui.simpleskills.settings.server.read_only"),
+                    SIDE + 2, 284, WARN, false);
+        } else {
+            graphics.text(this.font, Component.translatable("gui.simpleskills.settings.server.changes_save"),
+                    SIDE + 2, 284, MUTED, false);
+        }
+    }
+
+    private void drawLevelCategories(GuiGraphicsExtractor graphics, double localX, double localY) {
+        int width = 72;
+        int gap = 3;
+        for (int i = 0; i < LevelCategory.values().length; i++) {
+            LevelCategory category = LevelCategory.values()[i];
+            int x = SIDE + i * (width + gap);
+            boolean active = category == activeLevelCategory;
+            boolean hover = inside(localX, localY, x, 51, width, 18);
+            int border = active ? GOLD_BRIGHT : (hover ? GOLD_DARK : IRON_LIGHT);
+            drawCustomButton(graphics, x, 51, width, 18, border, hover);
+            centeredIn(graphics, Component.translatable(category.titleKey), x, 56,
+                    width, active ? GOLD_BRIGHT : MUTED);
+        }
+    }
+
+    private void drawSettingsUnavailable(GuiGraphicsExtractor graphics) {
+        String key = EquipmentSettingsClientState.isLoading()
+                ? "gui.simpleskills.settings.server.loading"
+                : "gui.simpleskills.settings.server.not_connected";
+        drawWrapped(graphics, Component.translatable(key), SIDE + 2, 78,
+                PANEL_WIDTH - (SIDE + 2) * 2, MUTED, 12);
+    }
+
+    private void drawStepButton(GuiGraphicsExtractor graphics, int x, int y, String label,
+                                boolean enabled, boolean hover) {
+        int border = !enabled ? DISABLED : (hover ? GOLD_BRIGHT : GOLD_DARK);
+        drawCustomButton(graphics, x, y, STEP_W, STEP_H, border, enabled && hover);
+        centeredIn(graphics, Component.literal(label), x, y + 3, STEP_W,
+                enabled ? (hover ? GOLD_BRIGHT : TEXT) : DIM);
+    }
+
     private void drawButton(GuiGraphicsExtractor graphics, int y, int border, boolean hover) {
-        graphics.fill(BUTTON_X, y, BUTTON_X + BUTTON_W, y + BUTTON_H,
-                hover ? 0xFF221B2B : 0xFF0D1018);
-        outline(graphics, BUTTON_X, y, BUTTON_W, BUTTON_H, border);
+        drawCustomButton(graphics, BUTTON_X, y, BUTTON_W, BUTTON_H, border, hover);
+    }
+
+    private void drawCustomButton(GuiGraphicsExtractor graphics, int x, int y, int width, int height,
+                                  int border, boolean hover) {
+        graphics.fill(x, y, x + width, y + height, hover ? 0xFF221B2B : 0xFF0D1018);
+        outline(graphics, x, y, width, height, border);
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        // Minecraft 26.3 usa valores SDL3 para botões: esquerdo = 1 (igual à CraftingRevealScreen).
-        if (event.button() != 1) {
-            return super.mouseClicked(event, doubleClick);
-        }
+        // Minecraft 26.3 uses SDL3 button values: left = 1.
+        if (event.button() != 1) return super.mouseClicked(event, doubleClick);
+
         double localX = (event.x() - panelLeft) / uiScale;
         double localY = (event.y() - panelTop) / uiScale;
 
@@ -251,6 +437,7 @@ public final class ClientSettingsScreen extends Screen {
             if (inside(localX, localY, tabX(i), TAB_Y, tabWidth(), TAB_H)) {
                 if (activeTab != tabs[i]) {
                     activeTab = tabs[i];
+                    if (activeTab == Tab.GAME || activeTab == Tab.LEVEL) EquipmentSettingsClientState.request();
                     playUiClick();
                 }
                 return true;
@@ -264,16 +451,17 @@ public final class ClientSettingsScreen extends Screen {
         return super.mouseClicked(event, doubleClick);
     }
 
-    /** Trata cliques no conteúdo da aba ativa. Retorna true se o clique foi consumido. */
     private boolean clickActiveTab(double localX, double localY) {
+        if (activeTab == Tab.GAME) return clickGameTab(localX, localY);
+        if (activeTab == Tab.LEVEL) return clickLevelTab(localX, localY);
+
         if (activeTab == Tab.HUD && inside(localX, localY, BUTTON_X, HUD_ROW2_Y, BUTTON_W, BUTTON_H)) {
             ClientConfig.setHudEnabled(!ClientConfig.isHudEnabled());
             SkillHudRenderer.refreshCache();
             return true;
         }
-        if (!inside(localX, localY, BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H)) {
-            return false;
-        }
+        if (!inside(localX, localY, BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H)) return false;
+
         switch (activeTab) {
             case CRAFTING -> ClientConfig.setCraftingRevealEnabled(!ClientConfig.isCraftingRevealEnabled());
             case FISHING -> {
@@ -285,8 +473,133 @@ public final class ClientSettingsScreen extends Screen {
                 MinigameSettingsSync.push();
             }
             case HUD -> ClientConfig.cycleHudPosition();
+            default -> { return false; }
         }
         return true;
+    }
+
+    private boolean clickGameTab(double mouseX, double mouseY) {
+        JsonObject snapshot = EquipmentSettingsClientState.getSnapshot();
+        if (snapshot == null || !EquipmentSettingsClientState.canEdit()) return false;
+        JsonObject game = snapshot.getAsJsonObject("game");
+
+        if (inside(mouseX, mouseY, GAME_MODE_X, GAME_MODE_Y, GAME_MODE_W, GAME_MODE_H)) {
+            String mode = getString(game, "equipment_level_mode", "RESTRICT");
+            game.addProperty("equipment_level_mode", "DEBUFF".equalsIgnoreCase(mode) ? "RESTRICT" : "DEBUFF");
+            EquipmentSettingsClientState.submit(snapshot);
+            return true;
+        }
+
+        if (!"DEBUFF".equalsIgnoreCase(getString(game, "equipment_level_mode", "RESTRICT"))) return false;
+        int[] rows = {112, 148, 184, 220};
+        for (int index = 0; index < rows.length; index++) {
+            int y = rows[index];
+            int delta = inside(mouseX, mouseY, GAME_MINUS_X, y, STEP_W, STEP_H) ? -1
+                    : inside(mouseX, mouseY, GAME_PLUS_X, y, STEP_W, STEP_H) ? 1 : 0;
+            if (delta == 0) continue;
+
+            switch (index) {
+                case 0 -> {
+                    float value = getFloat(game, "debuff_per_missing_level_percent", 1.5F);
+                    float updated = Math.max(0.1F, Math.min(10.0F, Math.round((value + delta * 0.1F) * 10.0F) / 10.0F));
+                    game.addProperty("debuff_per_missing_level_percent", updated);
+                }
+                case 1 -> {
+                    float value = getFloat(game, "maximum_equipment_debuff_percent", 60.0F);
+                    game.addProperty("maximum_equipment_debuff_percent", Math.max(0.0F, Math.min(100.0F, value + delta)));
+                }
+                case 2 -> {
+                    int value = getInt(game, "armor_slowness_level_gap", 10);
+                    game.addProperty("armor_slowness_level_gap", Math.max(1, Math.min(99, value + delta)));
+                }
+                case 3 -> {
+                    int value = getInt(game, "armor_slowness_max_amplifier", 2);
+                    game.addProperty("armor_slowness_max_amplifier", Math.max(0, Math.min(2, value + delta)));
+                }
+            }
+            EquipmentSettingsClientState.submit(snapshot);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean clickLevelTab(double mouseX, double mouseY) {
+        JsonObject snapshot = EquipmentSettingsClientState.getSnapshot();
+        if (snapshot == null) return false;
+
+        int categoryWidth = 72;
+        int categoryGap = 3;
+        for (int i = 0; i < LevelCategory.values().length; i++) {
+            int x = SIDE + i * (categoryWidth + categoryGap);
+            if (inside(mouseX, mouseY, x, 51, categoryWidth, 18)) {
+                activeLevelCategory = LevelCategory.values()[i];
+                return true;
+            }
+        }
+
+        if (!EquipmentSettingsClientState.canEdit()) return false;
+        JsonObject level = snapshot.getAsJsonObject("level");
+        JsonObject category = level.getAsJsonObject(activeLevelCategory.jsonKey);
+        int startY = 96;
+        int rowHeight = 20;
+        for (int i = 0; i < activeLevelCategory.materials.length; i++) {
+            String material = activeLevelCategory.materials[i];
+            int y = startY + i * rowHeight + 1;
+            int delta = inside(mouseX, mouseY, LEVEL_MINUS_X, y, STEP_W, STEP_H) ? -1
+                    : inside(mouseX, mouseY, LEVEL_PLUS_X, y, STEP_W, STEP_H) ? 1 : 0;
+            if (delta == 0) continue;
+
+            int current = getInt(category, material, 0);
+            int updated = Math.max(0, Math.min(99, current + delta));
+            if (updated != current) {
+                category.addProperty(material, updated);
+                EquipmentSettingsClientState.submit(snapshot);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static int getInt(JsonObject object, String key, int fallback) {
+        try { return object != null && object.has(key) ? object.get(key).getAsInt() : fallback; }
+        catch (RuntimeException ignored) { return fallback; }
+    }
+
+    private static float getFloat(JsonObject object, String key, float fallback) {
+        try { return object != null && object.has(key) ? object.get(key).getAsFloat() : fallback; }
+        catch (RuntimeException ignored) { return fallback; }
+    }
+
+    private static String getString(JsonObject object, String key, String fallback) {
+        try { return object != null && object.has(key) ? object.get(key).getAsString() : fallback; }
+        catch (RuntimeException ignored) { return fallback; }
+    }
+
+    private void drawWrapped(GuiGraphicsExtractor graphics, Component component, int x, int y,
+                             int maxWidth, int color, int lineHeight) {
+        String[] words = component.getString().split(" ");
+        StringBuilder line = new StringBuilder();
+        int lineY = y;
+        for (String word : words) {
+            String candidate = line.length() == 0 ? word : line + " " + word;
+            if (line.length() > 0 && this.font.width(candidate) > maxWidth) {
+                graphics.text(this.font, Component.literal(line.toString()), x, lineY, color, false);
+                lineY += lineHeight;
+                line = new StringBuilder(word);
+            } else {
+                line = new StringBuilder(candidate);
+            }
+        }
+        if (line.length() > 0) graphics.text(this.font, Component.literal(line.toString()), x, lineY, color, false);
+    }
+
+    private static String roman(int level) {
+        return switch (level) {
+            case 1 -> "I";
+            case 2 -> "II";
+            case 3 -> "III";
+            default -> Integer.toString(level);
+        };
     }
 
     @Override

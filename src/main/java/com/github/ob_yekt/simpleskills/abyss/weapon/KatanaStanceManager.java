@@ -639,6 +639,8 @@ public final class KatanaStanceManager {
         damage *= (float) CraftingEquipmentManager.getDamageMultiplier(weapon, target);
         damage *= CraftingEquipmentManager.getCriticalMultiplier(
                 weapon, player, player.getRandom(), true);
+        damage *= com.github.ob_yekt.simpleskills.managers.EquipmentLevelManager
+                .getWeaponDamageMultiplier(player, weapon);
 
         return Math.max(0.0F, damage);
     }

@@ -41,45 +41,47 @@ public class LoreManager {
             return;
         }
 
-        // Check if item requirements should be displayed in tooltips
         if (!isItemRequirementsInTooltipsEnabled()) {
             return;
         }
 
         String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        List<Component> newLore = new ArrayList<>();
-
-        // Handle item requirements (tools, armor, weapons, sacrifices)
-        SkillRequirement requirement = getItemRequirement(itemId);
-        if (requirement != null) {
-            String action = TO_USE;
-            String skillName = requirement.getSkill().getId().substring(0, 1).toUpperCase() +
-                    requirement.getSkill().getId().substring(1).toLowerCase();
-            String prestigePart = requirement.getRequiredPrestige() > 0 ? String.format(
-                    " and Prestige ★%d", requirement.getRequiredPrestige()) : "";
-            String loreText = String.format("Requires %d %s%s%s", requirement.getLevel(), skillName, prestigePart, action);
-
-            // Check existing lore to avoid duplicates
-            ItemLore currentLoreComponent = stack.getOrDefault(DataComponents.LORE, new ItemLore(List.of()));
-            boolean loreExists = currentLoreComponent.lines().stream()
-                    .anyMatch(text -> text.getString().equals(loreText));
-            if (loreExists) {
-                return;
-            }
-
-            newLore.add(Component.literal(loreText).withStyle(ChatFormatting.GRAY));
+        List<SkillRequirement> requirements = getItemRequirements(itemId);
+        if (requirements.isEmpty()) {
+            return;
         }
 
-        if (!newLore.isEmpty()) {
-            List<Component> currentLore = stack.getOrDefault(DataComponents.LORE, new ItemLore(List.of())).lines();
-            List<Component> filteredLore = currentLore.stream()
-                    .filter(text -> !text.getString().contains(LORE_PREFIX))
-                    .toList();
-            newLore.addAll(0, filteredLore);
+        ItemLore currentLoreComponent = stack.getOrDefault(DataComponents.LORE, new ItemLore(List.of()));
+        List<Component> currentLore = currentLoreComponent.lines();
+        List<Component> generatedRequirements = new ArrayList<>();
 
-            stack.set(DataComponents.LORE, new ItemLore(newLore));
-            Simpleskills.LOGGER.debug("Applied lore to item: {}", itemId);
+        // Some items serve two professions (for example, an axe is both a Woodcutting
+        // tool and a Slaying weapon), so preserve every relevant requirement in the lore.
+        for (SkillRequirement requirement : requirements) {
+            String skillName = requirement.getSkill().getId().substring(0, 1).toUpperCase()
+                    + requirement.getSkill().getId().substring(1).toLowerCase();
+            String prestigePart = requirement.getRequiredPrestige() > 0
+                    ? String.format(" and Prestige ★%d", requirement.getRequiredPrestige()) : "";
+            String loreText = String.format("Requires %d %s%s%s", requirement.getLevel(), skillName,
+                    prestigePart, TO_USE);
+            generatedRequirements.add(Component.literal(loreText).withStyle(ChatFormatting.GRAY));
         }
+
+        boolean requirementsAlreadyMatch = currentLore.stream()
+                .filter(line -> line.getString().startsWith(LORE_PREFIX))
+                .map(Component::getString)
+                .toList()
+                .equals(generatedRequirements.stream().map(Component::getString).toList());
+        if (requirementsAlreadyMatch) {
+            return;
+        }
+
+        List<Component> updatedLore = new ArrayList<>(generatedRequirements);
+        currentLore.stream()
+                .filter(line -> !line.getString().startsWith(LORE_PREFIX))
+                .forEach(updatedLore::add);
+        stack.set(DataComponents.LORE, new ItemLore(updatedLore));
+        Simpleskills.LOGGER.debug("Applied skill requirement lore to item: {}", itemId);
     }
 
     /**
@@ -96,19 +98,25 @@ public class LoreManager {
     }
 
     /**
-     * Helper method to retrieve the appropriate SkillRequirement for an item.
-     * Checks tools, armor, weapons, and prayer sacrifices in order.
+     * Gets every profession requirement associated with an item. Tools can also be weapons,
+     * and shields have their own Defense requirement rather than being treated as tools.
      */
-    private static SkillRequirement getItemRequirement(String itemId) {
-        SkillRequirement toolReq = ConfigManager.getToolRequirement(itemId);
-        if (toolReq != null) return toolReq;
+    private static List<SkillRequirement> getItemRequirements(String itemId) {
+        List<SkillRequirement> requirements = new ArrayList<>();
+        addRequirement(requirements, ConfigManager.getToolRequirement(itemId));
+        addRequirement(requirements, ConfigManager.getShieldRequirement(itemId));
+        addRequirement(requirements, ConfigManager.getArmorRequirement(itemId));
+        addRequirement(requirements, ConfigManager.getWeaponRequirement(itemId));
+        return requirements;
+    }
 
-        SkillRequirement armorReq = ConfigManager.getArmorRequirement(itemId);
-        if (armorReq != null) return armorReq;
-
-        SkillRequirement weaponReq = ConfigManager.getWeaponRequirement(itemId);
-        if (weaponReq != null) return weaponReq;
-        return null;
+    private static void addRequirement(List<SkillRequirement> requirements, SkillRequirement candidate) {
+        if (candidate == null) return;
+        boolean duplicate = requirements.stream().anyMatch(existing ->
+                existing.getSkill() == candidate.getSkill()
+                        && existing.getLevel() == candidate.getLevel()
+                        && existing.getRequiredPrestige() == candidate.getRequiredPrestige());
+        if (!duplicate) requirements.add(candidate);
     }
 
     /**

@@ -1,6 +1,8 @@
 package com.github.ob_yekt.simpleskills.mixin;
 
 import com.github.ob_yekt.simpleskills.crafting.TranscendentAbilities;
+import com.github.ob_yekt.simpleskills.managers.EquipmentLevelManager;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.HitResult;
 import org.spongepowered.asm.mixin.Mixin;
@@ -21,6 +23,9 @@ public abstract class TranscendentProjectileMixin {
         if (projectile instanceof net.minecraft.world.entity.projectile.arrow.ThrownTrident trident) {
             com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager
                     .registerThrownTridentDamageBonus(trident);
+            if (trident.getOwner() instanceof ServerPlayer player) {
+                EquipmentLevelManager.registerProjectilePenalty(trident, player, trident.getWeaponItem());
+            }
         }
     }
 

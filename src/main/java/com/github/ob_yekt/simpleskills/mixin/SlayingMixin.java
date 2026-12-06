@@ -2,6 +2,7 @@
 package com.github.ob_yekt.simpleskills.mixin;
 
 import com.github.ob_yekt.simpleskills.Slaying;
+import com.github.ob_yekt.simpleskills.managers.EquipmentLevelManager;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -33,6 +34,8 @@ public abstract class SlayingMixin {
                 && com.github.ob_yekt.simpleskills.DefenseCombat.hasCounterMastery(serverPlayer)) {
             result *= (float) com.github.ob_yekt.simpleskills.DefenseCombat.COUNTER_DAMAGE_MULTIPLIER;
         }
+        // Under-level weapons remain usable in DEBUFF mode, but deal reduced damage.
+        result *= EquipmentLevelManager.getWeaponDamageMultiplier(player, player.getMainHandItem());
         result *= (float) com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager
                 .getDamageMultiplier(player.getMainHandItem(), target);
         result *= com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager

@@ -13,7 +13,6 @@ import com.github.ob_yekt.simpleskills.prayer.PrayerManager;
 import com.github.ob_yekt.simpleskills.managers.*;
 import com.github.ob_yekt.simpleskills.requirements.SkillRequirement;
 import com.github.ob_yekt.simpleskills.utils.BlockSkillClassifier;
-import com.github.ob_yekt.simpleskills.Ranged;
 
 import com.google.gson.JsonObject;
 
@@ -21,6 +20,7 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -36,6 +36,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -65,6 +66,26 @@ public class EventHandlers {
         registerBlockHandlers();
         registerCombatHandlers();
         registerJoinLeaveHandlers();
+        registerEquipmentLevelDebuffs();
+    }
+
+    /** Applies the armor mobility penalty while the player wears armor far above Defense level. */
+    private static void registerEquipmentLevelDebuffs() {
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (!ConfigManager.isEquipmentDebuffMode()) return;
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (player.tickCount % 20 != 0) continue;
+                int amplifier = EquipmentLevelManager.getArmorSlownessAmplifier(player);
+                if (amplifier < 0) continue;
+
+                MobEffectInstance current = player.getEffect(MobEffects.SLOWNESS);
+                if (current == null
+                        || current.getAmplifier() < amplifier
+                        || (current.getAmplifier() == amplifier && current.getDuration() <= 20)) {
+                    player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 25, amplifier, false, false));
+                }
+            }
+        });
     }
 
     private static void registerBlockHandlers() {
@@ -93,7 +114,7 @@ public class EventHandlers {
                         serverPlayer.getStringUUID(),
                         requiredSkill);
 
-                if (playerLevel < requiredLevel) {
+                if (ConfigManager.isEquipmentLevelRestrictionMode() && playerLevel < requiredLevel) {
                     serverPlayer.sendSystemMessage(Component.literal(String.format(
                             "§6[simpleskills]§f You need %s level %d to use this tool!",
                             requiredSkill.getDisplayName(),
@@ -380,7 +401,7 @@ public class EventHandlers {
                     serverPlayer.getStringUUID(),
                     skill);
 
-            if (playerLevel < requirement.getLevel()) {
+            if (ConfigManager.isEquipmentLevelRestrictionMode() && playerLevel < requirement.getLevel()) {
                 serverPlayer.sendSystemMessage(Component.literal(String.format(
                         "§6[simpleskills]§f You need %s level %d to use this weapon!",
                         skill.getDisplayName(),
@@ -441,7 +462,7 @@ public class EventHandlers {
                     serverPlayer.getStringUUID(),
                     skill);
 
-            if (playerLevel < requirement.getLevel()) {
+            if (ConfigManager.isEquipmentLevelRestrictionMode() && playerLevel < requirement.getLevel()) {
                 serverPlayer.sendSystemMessage(Component.literal(String.format(
                         "§6[simpleskills]§f You need %s level %d to use this weapon!",
                         skill.getDisplayName(),

@@ -123,21 +123,21 @@ public class ConfigManager {
         try {
             JsonObject defaultConfig = getDefaultFeatureConfig();
             JsonObject loadedConfig = loadJsonFile(filePath, defaultConfig);
-            // Merge defaults into loaded config for any missing keys
-            for (Map.Entry<String, JsonElement> entry : defaultConfig.entrySet()) {
-                if (!loadedConfig.has(entry.getKey())) {
-                    loadedConfig.add(entry.getKey(), entry.getValue());
-                } else if (entry.getValue().isJsonObject()) {
-                    JsonObject defaults = entry.getValue().getAsJsonObject();
-                    JsonElement configured = loadedConfig.get(entry.getKey());
-                    JsonObject section = configured != null && configured.isJsonObject()
-                            ? configured.getAsJsonObject() : new JsonObject();
-                    for (Map.Entry<String, JsonElement> setting : defaults.entrySet()) {
-                        if (!section.has(setting.getKey())) section.add(setting.getKey(), setting.getValue());
-                    }
-                    loadedConfig.add(entry.getKey(), section);
+            // Recursively merge defaults so new nested level/game settings also appear
+            // in existing installations without overwriting values already configured.
+            mergeDefaultsRecursively(loadedConfig, defaultConfig);
+            // Keep the two equipment progression sections at the top of config.json:
+            // requirements first, then the enforcement mode.
+            JsonObject orderedConfig = new JsonObject();
+            for (String key : List.of("level", "game")) {
+                if (loadedConfig.has(key)) orderedConfig.add(key, loadedConfig.get(key).deepCopy());
+            }
+            for (Map.Entry<String, JsonElement> entry : loadedConfig.entrySet()) {
+                if (!orderedConfig.has(entry.getKey())) {
+                    orderedConfig.add(entry.getKey(), entry.getValue().deepCopy());
                 }
             }
+            loadedConfig = orderedConfig;
             featureConfig = loadedConfig;
             // Save the merged config back to disk
             try (FileWriter writer = new FileWriter(filePath.toFile())) {
@@ -162,11 +162,93 @@ public class ConfigManager {
         return json;
     }
 
+    /** Recursively adds missing defaults while preserving every user-configured value. */
+    private static void mergeDefaultsRecursively(JsonObject target, JsonObject defaults) {
+        for (Map.Entry<String, JsonElement> entry : defaults.entrySet()) {
+            String key = entry.getKey();
+            JsonElement defaultValue = entry.getValue();
+            if (!target.has(key) || target.get(key) == null || target.get(key).isJsonNull()) {
+                target.add(key, defaultValue.deepCopy());
+            } else if (defaultValue.isJsonObject() && target.get(key).isJsonObject()) {
+                mergeDefaultsRecursively(target.getAsJsonObject(key), defaultValue.getAsJsonObject());
+            }
+        }
+    }
+
     /**
      * Provides the default feature configuration for config.json.
      */
     private static JsonObject getDefaultFeatureConfig() {
         JsonObject json = new JsonObject();
+
+        // Global equipment level requirements. These values replace scattered per-item
+        // defaults for vanilla and SimpleSkills equipment tiers, while legacy JSON files
+        // remain available as fallbacks for third-party/custom items.
+        JsonObject level = new JsonObject();
+        JsonObject tools = new JsonObject();
+        tools.addProperty("wood", 0);
+        tools.addProperty("gold", 5);
+        tools.addProperty("stone", 10);
+        tools.addProperty("copper", 15);
+        tools.addProperty("iron", 25);
+        tools.addProperty("diamond", 30);
+        tools.addProperty("netherite", 35);
+        tools.addProperty("crimson_crystal", 40);
+        level.add("tools", tools);
+
+        JsonObject armor = new JsonObject();
+        armor.addProperty("leather", 0);
+        armor.addProperty("gold", 0);
+        armor.addProperty("copper", 5);
+        armor.addProperty("chainmail", 15);
+        armor.addProperty("turtle", 15);
+        armor.addProperty("iron", 20);
+        armor.addProperty("diamond", 25);
+        armor.addProperty("netherite", 30);
+        armor.addProperty("crimson_crystal", 35);
+        level.add("armor", armor);
+
+        JsonObject weapons = new JsonObject();
+        weapons.addProperty("wood", 0);
+        weapons.addProperty("gold", 5);
+        weapons.addProperty("stone", 10);
+        weapons.addProperty("copper", 15);
+        weapons.addProperty("iron", 20);
+        weapons.addProperty("diamond", 25);
+        weapons.addProperty("netherite", 35);
+        weapons.addProperty("crimson_crystal", 40);
+        level.add("weapons", weapons);
+
+        JsonObject specialWeapons = new JsonObject();
+        specialWeapons.addProperty("bow", 0);
+        specialWeapons.addProperty("crossbow", 10);
+        specialWeapons.addProperty("trident", 30);
+        specialWeapons.addProperty("mace", 35);
+        specialWeapons.addProperty("katana_ultimo_juramento", 40);
+        level.add("special_weapons", specialWeapons);
+
+        JsonObject specialArmor = new JsonObject();
+        specialArmor.addProperty("elytra", 25);
+        level.add("special_armor", specialArmor);
+
+        JsonObject shields = new JsonObject();
+        shields.addProperty("vanilla", 5);
+        shields.addProperty("glowstone", 10);
+        shields.addProperty("diamond_glowstone", 20);
+        shields.addProperty("netherite_glowstone", 25);
+        level.add("shields", shields);
+        json.add("level", level);
+
+        // The game setting selects how the global level requirements are enforced.
+        // RESTRICT preserves the original lock behaviour; DEBUFF allows use with penalties.
+        JsonObject game = new JsonObject();
+        game.addProperty("equipment_level_mode", "RESTRICT");
+        game.addProperty("debuff_per_missing_level_percent", 1.5);
+        game.addProperty("maximum_equipment_debuff_percent", 60.0);
+        game.addProperty("armor_slowness_level_gap", 10);
+        game.addProperty("armor_slowness_max_amplifier", 2);
+        json.add("game", game);
+
         json.addProperty("xp_notifications_enabled", true);
         json.addProperty("xp_notification_threshold", 10);
         json.addProperty("standard_xp_multiplier", 1.0);
@@ -1994,45 +2076,184 @@ private static JsonObject getDefaultArmorRequirements() {
      * Gets the requirement for a tool.
      */
     public static SkillRequirement getToolRequirement(String id) {
+        if (id == null || isShieldPath(itemPath(id))) return null;
         SkillRequirement configured = TOOL_REQUIREMENTS.get(id);
-        if (configured != null) return configured;
-        return switch (id) {
-            case "simpleskills:crimson_crystal_pickaxe" -> new SkillRequirement(Skills.MINING, 40, null, 0);
-            case "simpleskills:crimson_crystal_axe" -> new SkillRequirement(Skills.WOODCUTTING, 40, null, 0);
-            case "simpleskills:crimson_crystal_shovel" -> new SkillRequirement(Skills.EXCAVATING, 40, null, 0);
-            case "simpleskills:crimson_crystal_hoe" -> new SkillRequirement(Skills.FARMING, 40, null, 0);
-            default -> null;
-        };
+        SkillRequirement global = getGlobalToolRequirement(id, configured);
+        return global != null ? global : configured;
     }
 
-    /**
-     * Gets the requirement for an armor piece.
-     */
+    /** Gets the dedicated Defense requirement for vanilla and SimpleSkills shields. */
+    public static SkillRequirement getShieldRequirement(String id) {
+        if (id == null) return null;
+        String path = itemPath(id);
+        if (!isShieldPath(path)) return null;
+
+        SkillRequirement configured = TOOL_REQUIREMENTS.get(id);
+        String tier = path.equals("shield") ? "vanilla"
+                : path.equals("glowstone_shield") ? "glowstone"
+                : path.equals("diamond_glowstone_shield") ? "diamond_glowstone" : "netherite_glowstone";
+        int fallback = configured != null ? configured.getLevel()
+                : switch (tier) { case "vanilla" -> 5; case "glowstone" -> 10; case "diamond_glowstone" -> 20; default -> 25; };
+        int prestige = configured == null ? 0 : configured.getRequiredPrestige();
+        return new SkillRequirement(Skills.DEFENSE, getLevelRequirement("shields", tier, fallback), null, prestige);
+    }
+
+    private static boolean isShieldPath(String path) {
+        return path.equals("shield") || path.equals("glowstone_shield") || path.endsWith("_glowstone_shield");
+    }
+
+    private static SkillRequirement getGlobalToolRequirement(String id, SkillRequirement configured) {
+        String path = itemPath(id);
+        Skills skill;
+        if (path.endsWith("_pickaxe")) skill = Skills.MINING;
+        else if (path.endsWith("_axe")) skill = Skills.WOODCUTTING;
+        else if (path.endsWith("_shovel")) skill = Skills.EXCAVATING;
+        else if (path.endsWith("_hoe")) skill = Skills.FARMING;
+        else return null;
+
+        String tier = getToolArmorTier(path);
+        if (tier == null) return null;
+        int fallback = configured != null ? configured.getLevel() : defaultTierLevel("tools", tier);
+        if (fallback < 0) return null;
+        int prestige = configured == null ? 0 : configured.getRequiredPrestige();
+        return new SkillRequirement(skill, getLevelRequirement("tools", tier, fallback), null, prestige);
+    }
+
+    /** Gets the requirement for an armor piece. */
     public static SkillRequirement getArmorRequirement(String id) {
+        if (id == null) return null;
         SkillRequirement configured = ARMOR_REQUIREMENTS.get(id);
-        if (configured != null) return configured;
-        return switch (id) {
-            case "simpleskills:crimson_crystal_helmet",
-                 "simpleskills:crimson_crystal_chestplate",
-                 "simpleskills:crimson_crystal_leggings",
-                 "simpleskills:crimson_crystal_boots" ->
-                    new SkillRequirement(Skills.DEFENSE, 35, null, 0);
-            default -> null;
+        String path = itemPath(id);
+        int specialArmorLevel = getOptionalLevelRequirement("special_armor", path, -1);
+        if (specialArmorLevel >= 0) {
+            int fallback = configured != null ? configured.getLevel() : specialArmorLevel;
+            int prestige = configured == null ? 0 : configured.getRequiredPrestige();
+            Skills skill = configured != null ? configured.getSkill()
+                    : (path.equals("elytra") ? Skills.PRAYER : Skills.DEFENSE);
+            return new SkillRequirement(skill,
+                    getLevelRequirement("special_armor", path, fallback), null, prestige);
+        }
+
+        String tier = getArmorTier(path);
+        if (tier != null) {
+            int fallback = configured != null ? configured.getLevel() : defaultTierLevel("armor", tier);
+            if (fallback >= 0) {
+                int prestige = configured == null ? 0 : configured.getRequiredPrestige();
+                return new SkillRequirement(Skills.DEFENSE, getLevelRequirement("armor", tier, fallback), null, prestige);
+            }
+        }
+        return configured;
+    }
+
+    /** Gets the requirement for a melee or ranged weapon. */
+    public static SkillRequirement getWeaponRequirement(String id) {
+        if (id == null) return null;
+        SkillRequirement configured = WEAPON_REQUIREMENTS.get(id);
+        String path = itemPath(id);
+        int specialLevel = getOptionalLevelRequirement("special_weapons", path, -1);
+        if (specialLevel >= 0) {
+            int prestige = configured == null ? 0 : configured.getRequiredPrestige();
+            Skills skill = path.equals("bow") || path.equals("crossbow") || path.equals("trident")
+                    ? Skills.RANGED : Skills.SLAYING;
+            return new SkillRequirement(skill, specialLevel, null, prestige);
+        }
+
+        String tier = getWeaponTier(path);
+        if (tier != null) {
+            int fallback = configured != null ? configured.getLevel() : defaultTierLevel("weapons", tier);
+            if (fallback >= 0) {
+                int prestige = configured == null ? 0 : configured.getRequiredPrestige();
+                Skills skill = (path.endsWith("_bow") || path.endsWith("_crossbow"))
+                        ? Skills.RANGED : Skills.SLAYING;
+                return new SkillRequirement(skill, getLevelRequirement("weapons", tier, fallback), null, prestige);
+            }
+        }
+        return configured;
+    }
+
+    private static String itemPath(String id) {
+        int separator = id.indexOf(':');
+        return separator >= 0 ? id.substring(separator + 1) : id;
+    }
+
+    private static String getToolArmorTier(String path) {
+        if (path.startsWith("crimson_crystal_")) return "crimson_crystal";
+        if (path.startsWith("netherite_")) return "netherite";
+        if (path.startsWith("diamond_")) return "diamond";
+        if (path.startsWith("iron_")) return "iron";
+        if (path.startsWith("copper_")) return "copper";
+        if (path.startsWith("stone_")) return "stone";
+        if (path.startsWith("golden_")) return "gold";
+        if (path.startsWith("wooden_")) return "wood";
+        return null;
+    }
+
+    private static String getArmorTier(String path) {
+        if (path.startsWith("crimson_crystal_")) return "crimson_crystal";
+        if (path.startsWith("netherite_")) return "netherite";
+        if (path.startsWith("diamond_")) return "diamond";
+        if (path.startsWith("iron_")) return "iron";
+        if (path.startsWith("copper_")) return "copper";
+        if (path.startsWith("chainmail_")) return "chainmail";
+        if (path.equals("turtle_helmet")) return "turtle";
+        if (path.startsWith("golden_")) return "gold";
+        if (path.startsWith("leather_")) return "leather";
+        return null;
+    }
+
+    private static String getWeaponTier(String path) {
+        if (path.startsWith("crimson_crystal_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "crimson_crystal";
+        if (path.startsWith("netherite_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "netherite";
+        if (path.startsWith("diamond_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "diamond";
+        if (path.startsWith("iron_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "iron";
+        if (path.startsWith("copper_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "copper";
+        if (path.startsWith("stone_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "stone";
+        if (path.startsWith("golden_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "gold";
+        if ((path.startsWith("wooden_") || path.startsWith("wood_"))
+                && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "wood";
+        return null;
+    }
+
+    private static int defaultTierLevel(String category, String tier) {
+        return switch (category + "." + tier) {
+            case "tools.wood", "weapons.wood" -> 0;
+            case "tools.gold", "weapons.gold" -> 5;
+            case "tools.stone", "weapons.stone" -> 10;
+            case "tools.copper", "weapons.copper" -> 15;
+            case "tools.iron" -> 25;
+            case "weapons.iron" -> 20;
+            case "tools.diamond" -> 30;
+            case "weapons.diamond" -> 25;
+            case "tools.netherite" -> 35;
+            case "weapons.netherite" -> 35;
+            case "tools.crimson_crystal", "weapons.crimson_crystal" -> 40;
+            case "armor.leather", "armor.gold" -> 0;
+            case "armor.copper" -> 5;
+            case "armor.chainmail", "armor.turtle" -> 15;
+            case "armor.iron" -> 20;
+            case "armor.diamond" -> 25;
+            case "armor.netherite" -> 30;
+            case "armor.crimson_crystal" -> 35;
+            default -> -1;
         };
     }
 
-    /**
-     * Gets the requirement for a weapon.
-     */
-    public static SkillRequirement getWeaponRequirement(String id) {
-        SkillRequirement configured = WEAPON_REQUIREMENTS.get(id);
-        if (configured != null) return configured;
-        return switch (id) {
-            case "simpleskills:crimson_crystal_sword",
-                 "simpleskills:crimson_crystal_axe" ->
-                    new SkillRequirement(Skills.SLAYING, 40, null, 0);
-            default -> null;
-        };
+    private static int getLevelRequirement(String category, String key, int fallback) {
+        return Math.max(0, Math.min(99, getOptionalLevelRequirement(category, key, fallback)));
+    }
+
+    private static int getOptionalLevelRequirement(String category, String key, int fallback) {
+        try {
+            JsonObject level = featureConfig != null && featureConfig.has("level")
+                    ? featureConfig.getAsJsonObject("level") : null;
+            if (level != null && level.has(category) && level.get(category).isJsonObject()) {
+                JsonObject section = level.getAsJsonObject(category);
+                if (section.has(key)) return section.get(key).getAsInt();
+            }
+        } catch (RuntimeException e) {
+            Simpleskills.LOGGER.warn("Invalid level setting {}.{}; using default {}", category, key, fallback);
+        }
+        return fallback;
     }
 
     /**
@@ -2091,6 +2312,171 @@ private static JsonObject getDefaultArmorRequirements() {
             return FISHING_LOOT_TABLES.getOrDefault("25-49", Identifier.fromNamespaceAndPath("simpleskills", "fishing/simpleskills_fishing_journeyman"));
         } else {
             return FISHING_LOOT_TABLES.getOrDefault("1-24", Identifier.fromNamespaceAndPath("simpleskills", "fishing/simpleskills_fishing_novice"));
+        }
+    }
+
+    /** True when equipment below its skill requirement is usable with stat penalties. */
+    public static boolean isEquipmentDebuffMode() {
+        try {
+            JsonObject game = featureConfig.getAsJsonObject("game");
+            return game != null && "DEBUFF".equalsIgnoreCase(game.get("equipment_level_mode").getAsString());
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    /** True when equipment is still locked until the associated skill requirement is met. */
+    public static boolean isEquipmentLevelRestrictionMode() {
+        return !isEquipmentDebuffMode();
+    }
+
+    public static float getEquipmentDebuffPerMissingLevelPercent() {
+        return getGameFloat("debuff_per_missing_level_percent", 1.5f);
+    }
+
+    public static float getMaximumEquipmentDebuffPercent() {
+        // Keep the multiplier in the safe 0..1 range even if the config is edited incorrectly.
+        return Math.min(100.0F, getGameFloat("maximum_equipment_debuff_percent", 60.0f));
+    }
+
+    public static int getArmorSlownessLevelGap() {
+        return getGameInt("armor_slowness_level_gap", 10);
+    }
+
+    public static int getArmorSlownessMaxAmplifier() {
+        return getGameIntRange("armor_slowness_max_amplifier", 2, 0, 2);
+    }
+
+    private static float getGameFloat(String key, float fallback) {
+        try {
+            return Math.max(0.0f, featureConfig.getAsJsonObject("game").get(key).getAsFloat());
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
+    }
+
+    private static int getGameInt(String key, int fallback) {
+        try {
+            return Math.max(1, featureConfig.getAsJsonObject("game").get(key).getAsInt());
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
+    }
+
+    /** Applies the server-owned equipment settings to this client in memory for accurate tooltips. */
+    public static void applyEquipmentSettingsSnapshotFromServer(String json) {
+        try {
+            JsonObject incoming = JsonParser.parseString(json).getAsJsonObject();
+            if (featureConfig == null || featureConfig.size() == 0) {
+                featureConfig = getDefaultFeatureConfig();
+            }
+            if (incoming.has("level") && incoming.get("level").isJsonObject()) {
+                featureConfig.add("level", incoming.getAsJsonObject("level").deepCopy());
+            }
+            if (incoming.has("game") && incoming.get("game").isJsonObject()) {
+                featureConfig.add("game", incoming.getAsJsonObject("game").deepCopy());
+            }
+        } catch (RuntimeException exception) {
+            Simpleskills.LOGGER.warn("Could not apply server equipment settings on client: {}", exception.getMessage());
+        }
+    }
+
+    /** Returns only the two server-wide sections editable from the O settings screen. */
+    public static JsonObject getEquipmentSettingsSnapshot() {
+        JsonObject snapshot = new JsonObject();
+        JsonObject level = featureConfig != null && featureConfig.has("level")
+                && featureConfig.get("level").isJsonObject()
+                ? featureConfig.getAsJsonObject("level") : new JsonObject();
+        JsonObject game = featureConfig != null && featureConfig.has("game")
+                && featureConfig.get("game").isJsonObject()
+                ? featureConfig.getAsJsonObject("game") : new JsonObject();
+        snapshot.add("level", level.deepCopy());
+        snapshot.add("game", game.deepCopy());
+        return snapshot;
+    }
+
+    /**
+     * Applies a validated level/game-only update received from an operator through the O menu.
+     * Existing JSON keys are the allow-list, so a client cannot inject arbitrary config options.
+     */
+    public static boolean updateEquipmentSettingsFromJson(String json) {
+        try {
+            JsonObject incoming = JsonParser.parseString(json).getAsJsonObject();
+            if (featureConfig == null) return false;
+
+            JsonObject targetLevel = featureConfig.getAsJsonObject("level");
+            JsonObject incomingLevel = incoming.has("level") && incoming.get("level").isJsonObject()
+                    ? incoming.getAsJsonObject("level") : null;
+            if (targetLevel != null && incomingLevel != null) {
+                for (String category : List.of("tools", "armor", "weapons", "special_weapons", "special_armor", "shields")) {
+                    if (!targetLevel.has(category) || !targetLevel.get(category).isJsonObject()
+                            || !incomingLevel.has(category) || !incomingLevel.get(category).isJsonObject()) continue;
+                    JsonObject targetSection = targetLevel.getAsJsonObject(category);
+                    JsonObject incomingSection = incomingLevel.getAsJsonObject(category);
+                    for (Map.Entry<String, JsonElement> entry : targetSection.entrySet()) {
+                        String material = entry.getKey();
+                        if (!incomingSection.has(material) || !incomingSection.get(material).isJsonPrimitive()
+                                || !incomingSection.getAsJsonPrimitive(material).isNumber()) continue;
+                        double raw = incomingSection.get(material).getAsDouble();
+                        if (!Double.isFinite(raw) || raw != Math.rint(raw)) continue;
+                        targetSection.addProperty(material, Math.max(0, Math.min(99, (int) raw)));
+                    }
+                }
+            }
+
+            JsonObject targetGame = featureConfig.getAsJsonObject("game");
+            JsonObject incomingGame = incoming.has("game") && incoming.get("game").isJsonObject()
+                    ? incoming.getAsJsonObject("game") : null;
+            if (targetGame != null && incomingGame != null) {
+                if (incomingGame.has("equipment_level_mode")
+                        && incomingGame.get("equipment_level_mode").isJsonPrimitive()) {
+                    String mode = incomingGame.get("equipment_level_mode").getAsString();
+                    if ("RESTRICT".equalsIgnoreCase(mode) || "DEBUFF".equalsIgnoreCase(mode)) {
+                        targetGame.addProperty("equipment_level_mode", mode.toUpperCase(Locale.ROOT));
+                    }
+                }
+                updateBoundedFloat(targetGame, incomingGame, "debuff_per_missing_level_percent", 0.1F, 10.0F);
+                updateBoundedFloat(targetGame, incomingGame, "maximum_equipment_debuff_percent", 0.0F, 100.0F);
+                updateBoundedInt(targetGame, incomingGame, "armor_slowness_level_gap", 1, 99);
+                updateBoundedInt(targetGame, incomingGame, "armor_slowness_max_amplifier", 0, 2);
+            }
+
+            Path filePath = CONFIG_DIR.resolve("config.json");
+            Files.createDirectories(CONFIG_DIR);
+            try (FileWriter writer = new FileWriter(filePath.toFile())) {
+                GSON.toJson(featureConfig, writer);
+            }
+            return true;
+        } catch (RuntimeException | IOException exception) {
+            Simpleskills.LOGGER.warn("Rejected equipment settings update: {}", exception.getMessage());
+            return false;
+        }
+    }
+
+    private static void updateBoundedFloat(JsonObject target, JsonObject incoming, String key,
+                                           float minimum, float maximum) {
+        if (!incoming.has(key) || !incoming.get(key).isJsonPrimitive()
+                || !incoming.getAsJsonPrimitive(key).isNumber()) return;
+        float value = incoming.get(key).getAsFloat();
+        if (Float.isFinite(value)) target.addProperty(key, Math.max(minimum, Math.min(maximum, value)));
+    }
+
+    private static void updateBoundedInt(JsonObject target, JsonObject incoming, String key,
+                                         int minimum, int maximum) {
+        if (!incoming.has(key) || !incoming.get(key).isJsonPrimitive()
+                || !incoming.getAsJsonPrimitive(key).isNumber()) return;
+        double raw = incoming.get(key).getAsDouble();
+        if (Double.isFinite(raw) && raw == Math.rint(raw)) {
+            target.addProperty(key, Math.max(minimum, Math.min(maximum, (int) raw)));
+        }
+    }
+
+    private static int getGameIntRange(String key, int fallback, int minimum, int maximum) {
+        try {
+            int value = featureConfig.getAsJsonObject("game").get(key).getAsInt();
+            return Math.max(minimum, Math.min(maximum, value));
+        } catch (RuntimeException ignored) {
+            return fallback;
         }
     }
 
