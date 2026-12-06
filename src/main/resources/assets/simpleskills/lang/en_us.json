@@ -838,5 +838,9 @@
   "gui.simpleskills.settings.defense.walking_xp_desc": "Choose how much Defense XP each armor piece grants for every 100 meters walked on foot. Set to 0 to disable passive walking XP.",
   "gui.simpleskills.settings.defense.xp_per_piece": "XP per armor piece / 100 meters",
   "gui.simpleskills.settings.defense.full_set_preview": "Full armor set: %1$s XP per 100 meters",
-  "message.simpleskills.xp_gained": "Gained %1$s %2$s XP!"
+  "message.simpleskills.xp_gained": "Gained %1$s %2$s XP!",
+  "message.simpleskills.armor_requirement.reason_level": "requires %1$s level %2$d",
+  "message.simpleskills.armor_requirement.reason_prestige": "requires Prestige ★%d",
+  "message.simpleskills.armor_requirement.returned": "Your %1$s no longer meets its requirement (%2$s). It was moved to your inventory.",
+  "message.simpleskills.armor_requirement.dropped": "Your %1$s no longer meets its requirement (%2$s), and your inventory is full. It was dropped on the ground."
 }

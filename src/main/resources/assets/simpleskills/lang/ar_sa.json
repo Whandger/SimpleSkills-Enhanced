@@ -838,5 +838,9 @@
   "gui.simpleskills.settings.defense.walking_xp_desc": "حدد مقدار خبرة الدفاع التي تمنحها كل قطعة درع مقابل كل 100 متر تمشيها على قدميك. اضبط القيمة على 0 لتعطيل الخبرة السلبية.",
   "gui.simpleskills.settings.defense.xp_per_piece": "الخبرة لكل قطعة درع / 100 متر",
   "gui.simpleskills.settings.defense.full_set_preview": "طقم درع كامل: %1$s خبرة لكل 100 متر",
-  "message.simpleskills.xp_gained": "اكتسبت %1$s نقطة خبرة في %2$s!"
+  "message.simpleskills.xp_gained": "اكتسبت %1$s نقطة خبرة في %2$s!",
+  "message.simpleskills.armor_requirement.reason_level": "يتطلب %1$s المستوى %2$d",
+  "message.simpleskills.armor_requirement.reason_prestige": "يتطلب الهيبة ★%d",
+  "message.simpleskills.armor_requirement.returned": "لم تعد قطعة %1$s تستوفي المتطلب (%2$s). تم نقلها إلى مخزونك.",
+  "message.simpleskills.armor_requirement.dropped": "لم تعد قطعة %1$s تستوفي المتطلب (%2$s)، ومخزونك ممتلئ. تم إسقاطها على الأرض."
 }

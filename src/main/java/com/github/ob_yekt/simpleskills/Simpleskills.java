@@ -126,6 +126,7 @@ public class Simpleskills implements ModInitializer {
 		AttributeManager.registerPlayerEvents();
 		LoreManager.initialize();
 		ConfigManager.initialize();
+		EquipmentArmorEnforcement.register();
 		FishingNaturalSpawns.register();
 		EventHandlers.registerAll();
 		CrimsonCrystalCombat.register();
