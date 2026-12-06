@@ -6,6 +6,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.github.ob_yekt.simpleskills.prayer.PrayerLightingBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -55,6 +56,11 @@ public final class CrimsonColossusLighting {
      * e pontos sem ar livre por perto são ignorados. Uma lista vazia apaga a luz do chefe.
      */
     public static void update(UUID owner, ServerLevel level, List<Glow> glows) {
+        update(owner, level, glows, MAX_CELLS);
+    }
+
+    /** Same as {@link #update(UUID, ServerLevel, List)} with a custom cell budget (e.g. the crystal ring). */
+    public static void update(UUID owner, ServerLevel level, List<Glow> glows, int maxCells) {
         Source s = SOURCES.get(owner);
         if (s == null) {
             if (glows.isEmpty()) return;
@@ -64,7 +70,7 @@ public final class CrimsonColossusLighting {
 
         Map<BlockPos, Integer> wanted = new HashMap<>();
         for (Glow g : glows) {
-            if (wanted.size() >= MAX_CELLS) break;
+            if (wanted.size() >= maxCells) break;
             int lv = Math.max(0, Math.min(LightBlock.MAX_LEVEL, g.level()));
             if (lv < 1) continue;
             BlockPos cell = freeCell(level, BlockPos.containing(g.pos().x, g.pos().y, g.pos().z), s);
@@ -89,7 +95,7 @@ public final class CrimsonColossusLighting {
                 s.cells.put(pos, c);
             }
             if (lv != c.level) {
-                level.setBlock(pos, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, lv),
+                level.setBlock(pos, lightBlock().defaultBlockState().setValue(LightBlock.LEVEL, lv),
                         Block.UPDATE_CLIENTS);
                 c.level = lv;
             }
@@ -118,12 +124,21 @@ public final class CrimsonColossusLighting {
     }
 
     private static void restore(ServerLevel level, BlockPos pos, Cell c) {
-        if (level.isLoaded(pos) && level.getBlockState(pos).is(Blocks.LIGHT)) {
+        if (level.isLoaded(pos) && isOurLight(level.getBlockState(pos))) {
             level.setBlock(pos, c.original, Block.UPDATE_CLIENTS);
         }
     }
 
     /** Escolhe uma célula de ar perto do ponto: a própria, se já for luz deste chefe, ou um vizinho livre. */
+    /** Red ColorLight emitter (invisible LightBlock); vanilla light if it is not registered yet. */
+    private static Block lightBlock() {
+        return PrayerLightingBlocks.CRIMSON != null ? PrayerLightingBlocks.CRIMSON : Blocks.LIGHT;
+    }
+
+    private static boolean isOurLight(BlockState state) {
+        return state.is(Blocks.LIGHT) || (PrayerLightingBlocks.CRIMSON != null && state.is(PrayerLightingBlocks.CRIMSON));
+    }
+
     private static BlockPos freeCell(ServerLevel level, BlockPos center, Source s) {
         if (accept(level, center, s)) return center;
         for (Direction d : Direction.values()) {
@@ -136,7 +151,7 @@ public final class CrimsonColossusLighting {
     private static boolean accept(ServerLevel level, BlockPos pos, Source s) {
         if (!level.isLoaded(pos)) return false;
         BlockState state = level.getBlockState(pos);
-        if (s.cells.containsKey(pos) && state.is(Blocks.LIGHT)) return true;
+        if (s.cells.containsKey(pos) && isOurLight(state)) return true;
         return state.isAir();
     }
 }

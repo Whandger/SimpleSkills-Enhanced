@@ -1,4 +1,8 @@
 {
+  "title.simpleskills.throne_hall_locked": "محتجز",
+  "subtitle.simpleskills.throne_hall_locked": "لقد ختم الملك الهاوي القاعة. انتصر أو اسقط.",
+  "message.simpleskills.samurai_final_lankai": "لانكاي الأخير: قطع الألف قمر!",
+  "message.simpleskills.throne_hall_sealed": "لقد ختم الملك الساقط القاعة. لا شيء ينكسر حتى يسقط.",
   "itemGroup.simpleskills.items": "SimpleSkills",
   "gui.simpleskills.tab.glowstone_shield": "درع حجر التوهج",
   "item.simpleskills.glowstone_shield": "درع حجر التوهج",

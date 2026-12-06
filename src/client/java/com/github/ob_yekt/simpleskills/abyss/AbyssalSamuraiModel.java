@@ -228,7 +228,8 @@ public class AbyssalSamuraiModel extends EntityModel<AbyssalSamuraiRenderState> 
         super.setupAnim(state);
 
         this.petrifiedPoseAnimation.apply(state.petrifiedAnimationState, state.ageInTicks);
-        this.awakeningAnimation.apply(state.awakeningAnimationState, state.ageInTicks);
+        this.awakeningAnimation.apply(state.awakeningAnimationState, state.ageInTicks,
+                AbyssalSamuraiEntity.ANIMATION_SPEED);
         this.idleAnimation.apply(state.idleAnimationState, state.ageInTicks);
         this.walkAnimation.apply(state.walkAnimationState, state.ageInTicks);
         this.deathAnimation.apply(state.deathAnimationState, state.ageInTicks);
@@ -240,7 +241,8 @@ public class AbyssalSamuraiModel extends EntityModel<AbyssalSamuraiRenderState> 
             this.head.yRot += state.yRot * Mth.DEG_TO_RAD * 0.70F;
             this.head.xRot += state.xRot * Mth.DEG_TO_RAD * 0.55F;
         } else {
-            this.attackAnimation.apply(state.attackAnimationState, state.ageInTicks);
+            this.attackAnimation.apply(state.attackAnimationState, state.ageInTicks,
+                    AbyssalSamuraiEntity.ANIMATION_SPEED);
         }
     }
 

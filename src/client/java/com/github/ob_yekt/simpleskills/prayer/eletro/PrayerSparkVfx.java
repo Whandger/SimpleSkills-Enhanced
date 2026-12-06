@@ -13,11 +13,37 @@ import org.joml.Matrix4fc;
 public final class PrayerSparkVfx {
     private static final float VISUAL_TICKS = 5.0f;
 
+    /** Cores do raio: halo externo, corpo e núcleo. */
+    private record Palette(float[] outer, float[] mid, float[] core) {}
+
+    /** Spark original (azul elétrico). */
+    private static final Palette ELECTRIC = new Palette(
+            new float[] { 0.12f, 0.48f, 1.00f },
+            new float[] { 0.38f, 0.84f, 1.00f },
+            new float[] { 0.96f, 1.00f, 1.00f });
+
+    /** Mesmo Spark em cristal carmesim, usado pela barreira do Colosso Carmesim. */
+    private static final Palette CRIMSON = new Palette(
+            new float[] { 0.55f, 0.04f, 0.09f },
+            new float[] { 0.96f, 0.22f, 0.30f },
+            new float[] { 1.00f, 0.80f, 0.80f });
+
     private PrayerSparkVfx() {}
 
     // 21. SPARK — Relâmpago instantâneo da mão ao alvo com 3 ramificações e aterramento no chão.
     public static void draw(Matrix4fc m, VertexConsumer out, Vec3 hand, Vec3 destination,
                             float age, int duration) {
+        draw(m, out, hand, destination, age, duration, ELECTRIC);
+    }
+
+    /** Mesmo desenho do Spark, apenas recolorido para o vermelho dos cristais carmesins. */
+    public static void drawCrimson(Matrix4fc m, VertexConsumer out, Vec3 hand, Vec3 destination,
+                                   float age, int duration) {
+        draw(m, out, hand, destination, age, duration, CRIMSON);
+    }
+
+    private static void draw(Matrix4fc m, VertexConsumer out, Vec3 hand, Vec3 destination,
+                             float age, int duration, Palette palette) {
         float maxLife = Math.min(duration, VISUAL_TICKS);
         if (age < 0.0f || age >= maxLife) return;
 
@@ -43,7 +69,7 @@ public final class PrayerSparkVfx {
         int segments = Math.max(8, Math.min(16, (int) (dist * 2.0)));
         double amp = Math.min(0.28, 0.09 + dist * 0.025);
         List<Vec3> mainBolt = buildBolt(hand, target, segments, seed, amp);
-        drawBolt(m, out, mainBolt, 0.090, 0.034, 0.012, fade);
+        drawBolt(m, out, mainBolt, 0.090, 0.034, 0.012, fade, palette);
 
         // 2. Três ramificações distribuídas ao longo do canal principal (25%, 52% e 78%)
         if (mainBolt.size() >= 6) {
@@ -62,7 +88,7 @@ public final class PrayerSparkVfx {
                         .add(frame[0].scale(Math.cos(theta) * forkLen))
                         .add(frame[1].scale(Math.sin(theta) * forkLen));
                 List<Vec3> fork = buildBolt(root, forkEnd, 3, seed + b * 97L, 0.048);
-                drawBolt(m, out, fork, 0.038, 0.014, 0.004, fade * 0.78f);
+                drawBolt(m, out, fork, 0.038, 0.014, 0.004, fade * 0.78f, palette);
             }
         }
 
@@ -76,9 +102,9 @@ public final class PrayerSparkVfx {
                         .add(frame[0].scale(Math.cos(a) * r))
                         .add(frame[1].scale(Math.sin(a) * r));
                 PrayerVfxGeometry.taperedTube(m, out, hand, tip, 0.016, 0.001,
-                        0.45f, 0.86f, 1.0f, 0.85f * handAlpha);
+                        palette.mid()[0], palette.mid()[1], palette.mid()[2], 0.85f * handAlpha);
                 PrayerVfxGeometry.taperedTube(m, out, hand, tip, 0.006, 0.001,
-                        0.96f, 1.0f, 1.0f, handAlpha);
+                        palette.core()[0], palette.core()[1], palette.core()[2], handAlpha);
             }
         }
 
@@ -86,19 +112,20 @@ public final class PrayerSparkVfx {
         double hitBurst = Math.min(1.0, age / 1.5);
         PrayerVfxPrimitives.ringPlane(m, out, target.subtract(dir.scale(0.08)), dir.scale(-1.0),
                 0.14 + hitBurst * 0.48, 0.030 * (1.0 - progress * 0.6), age * 0.15,
-                0.45f, 0.88f, 1.0f, 0.85f * fade);
+                palette.mid()[0], palette.mid()[1], palette.mid()[2], 0.85f * fade);
 
         for (int g = 0; g < 3; g++) {
             double ang = g * (Math.PI * 2.0 / 3.0) + 0.5;
             double reach = 0.35 + hitBurst * 0.22;
             Vec3 end = target.add(Math.cos(ang) * reach, -0.75, Math.sin(ang) * reach);
             List<Vec3> groundBolt = buildBolt(target, end, 4, seed + g * 199L, 0.05);
-            drawBolt(m, out, groundBolt, 0.034, 0.013, 0.004, fade * 0.80f);
+            drawBolt(m, out, groundBolt, 0.034, 0.013, 0.004, fade * 0.80f, palette);
         }
     }
 
     private static void drawBolt(Matrix4fc m, VertexConsumer out, List<Vec3> pts,
-                                 double outerR, double midR, double coreR, float alpha) {
+                                 double outerR, double midR, double coreR, float alpha,
+                                 Palette palette) {
         if (alpha <= 0.005f || pts.size() < 2) return;
         int last = pts.size() - 1;
         for (int i = 0; i < last; i++) {
@@ -107,11 +134,11 @@ public final class PrayerSparkVfx {
             Vec3 a = pts.get(i);
             Vec3 b = pts.get(i + 1);
             PrayerVfxGeometry.taperedTube(m, out, a, b, outerR * t0, outerR * t1,
-                    0.12f, 0.48f, 1.0f, 0.18f * alpha);
+                    palette.outer()[0], palette.outer()[1], palette.outer()[2], 0.18f * alpha);
             PrayerVfxGeometry.taperedTube(m, out, a, b, midR * t0, midR * t1,
-                    0.38f, 0.84f, 1.0f, 0.85f * alpha);
+                    palette.mid()[0], palette.mid()[1], palette.mid()[2], 0.85f * alpha);
             PrayerVfxGeometry.taperedTube(m, out, a, b, coreR * t0, coreR * t1,
-                    0.96f, 1.0f, 1.0f, alpha);
+                    palette.core()[0], palette.core()[1], palette.core()[2], alpha);
         }
     }
 

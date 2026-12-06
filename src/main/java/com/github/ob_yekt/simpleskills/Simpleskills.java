@@ -136,6 +136,7 @@ public class Simpleskills implements ModInitializer {
 		AgilityManager.register();
 		CraftingEquipmentManager.register();
 		KatanaStanceManager.register();
+		com.github.ob_yekt.simpleskills.abyss.weapon.KatanaBladeWaveAbility.register();
 		CelestialAltarManager.register();
 		RankTitleManager.registerReceivers();
 		SkillOverviewManager.registerReceivers();

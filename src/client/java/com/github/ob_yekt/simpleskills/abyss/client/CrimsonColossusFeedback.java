@@ -35,6 +35,9 @@ public final class CrimsonColossusFeedback {
         CrimsonColossusEntity.AttackType type = CrimsonColossusEntity.AttackType.NONE;
         int tick;
         int impact = -1;
+        int barrier = 0;
+        /** Ticks left of the earthquake while the barrier crystals tear out of the ground. */
+        int quakeTicks = 0;
     }
 
     private CrimsonColossusFeedback() {}
@@ -76,6 +79,24 @@ public final class CrimsonColossusFeedback {
             }
             if (impact >= 0 && (newAttack || t.impact < 0)) {
                 onLanding(type, pos);
+            }
+        }
+
+        // Barrier crystals: a long rumbling earthquake while they rise, a short one when they sink.
+        int barrier = boss.getBarrierState();
+        if (t.known && barrier != t.barrier) {
+            if (barrier == 1) t.quakeTicks = 44;
+            else if (barrier == 3) t.quakeTicks = 16;
+        }
+        t.barrier = barrier;
+        if (t.quakeTicks > 0) {
+            t.quakeTicks--;
+            if (t.quakeTicks % 3 == 0) {
+                Minecraft mc = Minecraft.getInstance();
+                // Felt anywhere inside the arena: cue at the player, not at the distant boss.
+                Vec3 at = mc.player != null && mc.player.distanceTo(boss) < 40.0F ? mc.player.position() : boss.position();
+                float strength = barrier == 3 ? 1.2F : 1.4F + 2.2F * (1.0F - t.quakeTicks / 44.0F);
+                cue(at, strength, 260L);
             }
         }
 

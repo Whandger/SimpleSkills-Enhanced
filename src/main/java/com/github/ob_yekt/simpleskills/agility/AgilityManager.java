@@ -197,6 +197,23 @@ public final class AgilityManager {
                 - 99 * doubleValue("dash_cooldown_reduction_per_level", 0.5)));
     }
 
+    /**
+     * Config-aware vertical velocity of the existing Double Jump at Agility level 99
+     * (same terms as doubleJump() at full strength). Bosses such as the Abyssal Fallen King
+     * reuse it to reach players standing above them.
+     */
+    public static double doubleJumpVerticalVelocityAtLevel99() {
+        double dashVertical = doubleValue("dash_vertical_impulse", 0.35);
+        return Math.max(doubleValue("double_jump_vertical_velocity", 0.9),
+                Math.max(dashVertical + 0.1, 0.9));
+    }
+
+    /** Config-aware horizontal impulse of the existing Double Jump at Agility level 99. */
+    public static double doubleJumpForwardImpulseAtLevel99() {
+        double dashImpulse = doubleValue("dash_impulse", 1.2) * (1.0 + 99 * 0.005);
+        return dashImpulse / 3.0;
+    }
+
     public static boolean hasDashIFrames(ServerPlayer player) {
         return DASH_IFRAMES_UNTIL.getOrDefault(player.getUUID(), 0L) > player.level().getGameTime();
     }

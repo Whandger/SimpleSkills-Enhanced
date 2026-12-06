@@ -21,6 +21,8 @@ public final class PrayerLightingBlocks {
     public static Block FIRE;
     public static Block HOLY;
     public static Block UNHOLY;
+    /** Crimson Colossus: crystal barrier and attacks. */
+    public static Block CRIMSON;
 
     private static boolean registered;
 
@@ -35,8 +37,9 @@ public final class PrayerLightingBlocks {
         FIRE = register("prayer_light_fire");
         HOLY = register("prayer_light_holy");
         UNHOLY = register("prayer_light_unholy");
+        CRIMSON = register("crimson_light");
 
-        Simpleskills.LOGGER.info("Registered five ColorLight-compatible Prayer light emitters.");
+        Simpleskills.LOGGER.info("Registered six ColorLight-compatible Prayer light emitters.");
     }
 
     private static Block register(String path) {

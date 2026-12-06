@@ -136,6 +136,8 @@ public class CrimsonColossusEntity extends Monster {
     /** Attack tick at which the leap touched the ground, or -1 while still airborne. */
     private static final EntityDataAccessor<Integer> DATA_IMPACT_TICK =
             SynchedEntityData.defineId(CrimsonColossusEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_BARRIER_STATE =
+            SynchedEntityData.defineId(CrimsonColossusEntity.class, EntityDataSerializers.INT);
 
     private static final DustParticleOptions CRIMSON_ENERGY =
             new DustParticleOptions(0xF6384C, 1.45F);
@@ -153,6 +155,8 @@ public class CrimsonColossusEntity extends Monster {
     private int returningTicks;
     private int returnNavigationRefreshTicks;
     private boolean returningHome;
+
+    private final CrimsonColossusBarrier barrier = new CrimsonColossusBarrier(this);
 
     private int globalAttackCooldown = 30;
     private int laserCooldown = 0;
@@ -206,6 +210,7 @@ public class CrimsonColossusEntity extends Monster {
         builder.define(DATA_TARGET_Y, 0.0F);
         builder.define(DATA_TARGET_Z, 0.0F);
         builder.define(DATA_IMPACT_TICK, -1);
+        builder.define(DATA_BARRIER_STATE, CrimsonColossusBarrier.STATE_DOWN);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -298,6 +303,8 @@ public class CrimsonColossusEntity extends Monster {
             }
         }
 
+        tickArenaBarrier(level);
+
         if (this.returningHome) {
             updateReturningHome(level);
             return;
@@ -335,6 +342,34 @@ public class CrimsonColossusEntity extends Monster {
         if (globalAttackCooldown <= 0 && this.random.nextFloat() < (enraged ? 0.55F : 0.32F)) {
             chooseAttack(target);
         }
+    }
+
+    /** Drives the crimson crystal seal around the arena (see {@link CrimsonColossusBarrier}). */
+    private void tickArenaBarrier(ServerLevel level) {
+        boolean fightActive = !this.isDeadOrDying() && !this.returningHome && this.hasHome();
+        Vec3 center = Vec3.ZERO;
+        if (this.hasHome()) {
+            BlockPos home = this.getHomePosition();
+            center = new Vec3(home.getX() + 0.5D, home.getY() + 1.0D, home.getZ() + 0.5D);
+        }
+        this.barrier.tick(level, center, fightActive);
+        if (this.entityData.get(DATA_BARRIER_STATE) != this.barrier.state()) {
+            this.entityData.set(DATA_BARRIER_STATE, this.barrier.state());
+        }
+    }
+
+    /** Synced barrier state: 0 down, 1 rising, 2 up, 3 sinking. The client shakes the camera on rise. */
+    public int getBarrierState() {
+        return this.entityData.get(DATA_BARRIER_STATE);
+    }
+
+    @Override
+    public void die(DamageSource damageSource) {
+        if (this.level() instanceof ServerLevel serverLevel) {
+            this.barrier.shatter(serverLevel);
+            this.entityData.set(DATA_BARRIER_STATE, CrimsonColossusBarrier.STATE_DOWN);
+        }
+        super.die(damageSource);
     }
 
     /** Finds the nearest living, non-creative, non-spectator player the Colossus can currently see. */
@@ -902,6 +937,7 @@ public class CrimsonColossusEntity extends Monster {
         }
         this.bossBarPlayers.clear();
         CrimsonColossusLighting.release(this.getUUID());
+        this.barrier.discardAll();
         super.remove(reason);
     }
 

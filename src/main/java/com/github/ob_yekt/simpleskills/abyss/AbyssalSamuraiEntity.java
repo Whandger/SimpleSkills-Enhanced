@@ -113,10 +113,16 @@ public class AbyssalSamuraiEntity extends Monster {
     /** The Samurai is returning to its spawn position after losing all nearby players. */
     public static final int STATE_RETURNING = 3;
 
-    public static final int AWAKENING_DURATION_TICKS = 40; // 2.0s @ 20 TPS
+    /**
+     * Every Samurai animation plays this many times faster than the player's Katana clips. The
+     * synchronized clip clock advances by this many ticks per server tick, so stance transitions
+     * (draw, combo cuts, guard, sheathe) and the rendered poses speed up together.
+     */
+    public static final int ANIMATION_SPEED = 2;
+    public static final int AWAKENING_DURATION_TICKS = 40 / ANIMATION_SPEED;
     private static final double AWAKEN_TRIGGER_RANGE = 8.0D;
     private static final double BASE_MOVEMENT_SPEED = 0.28D;
-    private static final double BASE_ATTACK_DAMAGE = 12.0D;
+    private static final double BASE_ATTACK_DAMAGE = 17.0D;
     /** Players within the Samurai's follow range count as maintaining contact. */
     private static final double DEFAULT_PLAYER_CONTACT_RANGE = 28.0D;
     /** Return to the initial position after 20 seconds without a nearby valid player. */
@@ -126,25 +132,68 @@ public class AbyssalSamuraiEntity extends Monster {
     private static final int RETURN_HOME_MAX_TICKS = 20 * 30;
 
     // The Samurai uses the same six-cut Lankai sequence as the player's katana special.
-    private static final int LANKAI_COOLDOWN_TICKS = 20 * 10;
-    private static final int LANKAI_DASH_TICKS = 5;
+    private static final int LANKAI_COOLDOWN_TICKS = 20 * 8;
+    /** Ticks the SPECIAL_DASH pose is held after the instant Lankai teleport. */
+    private static final int LANKAI_DASH_TICKS = 3;
+    /** Below this health fraction every Lankai becomes a chain of three, anime style. */
+    private static final float LANKAI_CHAIN_HEALTH = 0.30F;
+    private static final int LANKAI_CHAIN_LENGTH = 3;
+    private static final int LANKAI_CHAIN_LOCK_TICKS = 5;
+    /** Each of the three chained cuts hits a little softer than a single Lankai. */
+    private static final double LANKAI_CHAIN_DAMAGE_SCALE = 0.6D;
+    /** Ticks between consecutive crossings through the player. */
+    private static final int LANKAI_CROSS_INTERVAL_TICKS = 3;
+    /** Lankai needs the player on (nearly) the same level, so the cut visibly passes through. */
+    private static final double LANKAI_MAX_HEIGHT_DIFFERENCE = 1.25D;
+
+    // Ranged blade waves (crescents of light) when the player keeps his distance.
+    private static final double BLADE_WAVE_MIN_DISTANCE = 7.0D;
+    private static final double BLADE_WAVE_MAX_DISTANCE = 30.0D;
+    private static final int BLADE_WAVE_COOLDOWN_TICKS = 20 * 3;
+    private static final int BLADE_WAVE_LOW_HEALTH_COOLDOWN_TICKS = 20 * 2;
+    private static final double BLADE_WAVE_DAMAGE_SCALE = 0.55D;
+
+    // Final technique at 10% health: launch the player 7 blocks up, lock them there and cut
+    // through them with six consecutive Lankai before letting them fall.
+    private static final float ULTIMATE_HEALTH = 0.10F;
+    private static final double ULTIMATE_LAUNCH_VELOCITY = 1.15D;
+    private static final double ULTIMATE_LAUNCH_HEIGHT = 7.0D;
+    private static final int ULTIMATE_MAX_LAUNCH_TICKS = 16;
+    private static final int ULTIMATE_CROSSINGS = 6;
+    private static final int ULTIMATE_CROSS_INTERVAL_TICKS = 3;
+    private static final int ULTIMATE_SLASH_DELAY_TICKS = 4;
+    private static final int ULTIMATE_RELEASE_TICKS = 12;
+    private static final double ULTIMATE_RING_RADIUS = 1.7D;
+    /** Total damage of each aerial Lankai, as a fraction of attack damage (six of them follow). */
+    private static final double ULTIMATE_LANKAI_DAMAGE_SCALE = 0.55D;
+    private static final int ULTIMATE_PHASE_NONE = -1;
+    private static final int ULTIMATE_PHASE_LAUNCH = 0;
+    private static final int ULTIMATE_PHASE_LOCK = 1;
+    private static final int ULTIMATE_PHASE_RELEASE = 2;
     private static final int LANKAI_LOCK_TICKS = 20;
     private static final int LANKAI_SLASH_COUNT = 6;
     private static final int LANKAI_SLASH_INTERVAL_TICKS = 2;
     private static final int LANKAI_SLASH_PHASE_TICKS = LANKAI_SLASH_COUNT * LANKAI_SLASH_INTERVAL_TICKS;
-    private static final int LANKAI_RECOVERY_TICKS = 6;
-    private static final double LANKAI_MIN_TARGET_DISTANCE = 3.25D;
+    private static final int LANKAI_RECOVERY_TICKS = 6 / ANIMATION_SPEED;
+    private static final double LANKAI_MIN_TARGET_DISTANCE = 4.5D;
     private static final double LANKAI_MAX_TARGET_DISTANCE = 13.15D;
     private static final double LANKAI_MAX_DASH_DISTANCE = 15.5D;
     private static final double LANKAI_BEHIND_TARGET_OFFSET = 0.85D;
+
+    // As the stone shell shatters the Samurai fights harder: Lankai and Dash come back faster.
+    // Index = petrification stage (0 intact ... 3 fully golden).
+    private static final double[] STAGE_LANKAI_COOLDOWN_SCALE = { 1.0D, 0.72D, 0.52D, 0.34D };
+    private static final double[] STAGE_DASH_COOLDOWN_SCALE = { 1.0D, 0.80D, 0.62D, 0.45D };
+    private static final int LANKAI_MIN_COOLDOWN_TICKS = 20 * 3;
 
     private static final int AGILITY_DASH_COOLDOWN_MIN_TICKS = 100;
     private static final double AGILITY_DASH_MIN_RANGE = 8.5D;
     private static final double AGILITY_DASH_MAX_RANGE = 25.0D;
 
-    private static final int LANKAI_PREP_SHEATH_TICKS = KatanaStanceManager.SHEATH_TICKS;
+    private static final int LANKAI_PREP_SHEATH_TICKS =
+            (KatanaStanceManager.SHEATH_TICKS + ANIMATION_SPEED - 1) / ANIMATION_SPEED;
     /** Brief two-handed hold in the player's dedicated pre-Lankai stance. */
-    private static final int LANKAI_PREP_HOLD_TICKS = 20;
+    private static final int LANKAI_PREP_HOLD_TICKS = 20 / ANIMATION_SPEED;
 
     private static final int LANKAI_PHASE_NONE = -1;
     private static final int LANKAI_PHASE_PREP_SHEATH = 0;
@@ -183,6 +232,17 @@ public class AbyssalSamuraiEntity extends Monster {
     private float lankaiDamagePerSlash = 0.0F;
     private Vec3 lankaiStart = Vec3.ZERO;
     private Vec3 lankaiEnd = Vec3.ZERO;
+    /** Lankai still to follow the current one in a low-health chain. */
+    /** Crossings in the current Lankai (1, or 3 below 30% health) and how many are done. */
+    private int lankaiCrossings = 1;
+    private int lankaiCrossIndex = 0;
+    private int bladeWaveCooldownTicks = 40;
+
+    private boolean ultimateUsed = false;
+    private int ultimatePhase = ULTIMATE_PHASE_NONE;
+    private int ultimateTicks = 0;
+    private int ultimateTargetId = -1;
+    private Vec3 ultimateAnchor = Vec3.ZERO;
     private boolean relicsDropped = false;
     private boolean katanaDropped = false;
 
@@ -204,13 +264,13 @@ public class AbyssalSamuraiEntity extends Monster {
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, 180.0D)
+                .add(Attributes.MAX_HEALTH, 260.0D)
                 .add(Attributes.MOVEMENT_SPEED, BASE_MOVEMENT_SPEED)
                 .add(Attributes.ATTACK_DAMAGE, BASE_ATTACK_DAMAGE)
                 .add(Attributes.ATTACK_KNOCKBACK, 1.1D)
                 .add(Attributes.ARMOR, 14.0D)
                 .add(Attributes.ARMOR_TOUGHNESS, 5.0D)
-                .add(Attributes.KNOCKBACK_RESISTANCE, 0.75D)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 0.85D)
                 .add(Attributes.FOLLOW_RANGE, 28.0D);
     }
 
@@ -316,10 +376,11 @@ public class AbyssalSamuraiEntity extends Monster {
     /** Advance the synchronized clip clocks once per authoritative server tick. */
     private void advanceKatanaAnimationClocks() {
         this.entityData.set(DATA_KATANA_STANCE_AGE_TICKS,
-                Math.min(Integer.MAX_VALUE - 1, getKatanaStanceAgeTicks() + 1));
+                Math.min(Integer.MAX_VALUE - ANIMATION_SPEED, getKatanaStanceAgeTicks() + ANIMATION_SPEED));
         int blendDuration = getKatanaBlendDurationTicks();
         if (blendDuration > 0 && getKatanaBlendAgeTicks() < blendDuration) {
-            this.entityData.set(DATA_KATANA_BLEND_AGE_TICKS, getKatanaBlendAgeTicks() + 1);
+            this.entityData.set(DATA_KATANA_BLEND_AGE_TICKS,
+                    Math.min(blendDuration, getKatanaBlendAgeTicks() + ANIMATION_SPEED));
         }
     }
 
@@ -587,6 +648,10 @@ public class AbyssalSamuraiEntity extends Monster {
         var damageAttribute = this.getAttribute(Attributes.ATTACK_DAMAGE);
         if (damageAttribute != null) damageAttribute.setBaseValue(BASE_ATTACK_DAMAGE);
 
+        this.ultimateUsed = false;
+        this.ultimatePhase = ULTIMATE_PHASE_NONE;
+        this.lankaiCrossings = 1;
+        this.setNoGravity(false);
         this.lastObservedPetrificationStage = 0;
         this.lastClientAttackTick = -1;
         setSamuraiState(STATE_PETRIFIED);
@@ -596,9 +661,29 @@ public class AbyssalSamuraiEntity extends Monster {
     private void updateActiveCombat(ServerLevel serverLevel) {
         if (this.lankaiCooldownTicks > 0) this.lankaiCooldownTicks--;
         if (this.agilityDashCooldownTicks > 0) this.agilityDashCooldownTicks--;
+        if (this.bladeWaveCooldownTicks > 0) this.bladeWaveCooldownTicks--;
         if (this.agilityDashTicksRemaining > 0) {
             this.agilityDashTicksRemaining--;
             this.getNavigation().stop();
+            return;
+        }
+
+        if (this.ultimatePhase != ULTIMATE_PHASE_NONE) {
+            tickUltimate(serverLevel);
+            return;
+        }
+
+        Player target = this.getTarget() instanceof Player player && player.isAlive()
+                && !player.isCreative() && !player.isSpectator()
+                ? player : null;
+
+        if (target != null && !this.ultimateUsed
+                && this.getHealth() <= this.getMaxHealth() * ULTIMATE_HEALTH
+                && this.distanceTo(target) <= LANKAI_MAX_DASH_DISTANCE) {
+            if (this.lankaiPhase != LANKAI_PHASE_NONE) {
+                finishLankai();
+            }
+            startUltimate(serverLevel, target);
             return;
         }
 
@@ -606,10 +691,6 @@ public class AbyssalSamuraiEntity extends Monster {
             tickLankai(serverLevel);
             return;
         }
-
-        Player target = this.getTarget() instanceof Player player && player.isAlive()
-                && !player.isCreative() && !player.isSpectator()
-                ? player : null;
 
         // Lankai has priority over ordinary drawing/sheathing transitions. It deliberately
         // returns the blade to the saya, holds the dedicated pre-Lankai pose, then dashes.
@@ -621,6 +702,13 @@ public class AbyssalSamuraiEntity extends Monster {
                     && this.hasLineOfSight(target)
                     && startLankai(serverLevel, target)) {
                 return;
+            }
+            // Out of Lankai reach (or it cannot cross, e.g. the player is up on a ledge):
+            // he answers with crescents of light from his blade.
+            if (this.bladeWaveCooldownTicks <= 0
+                    && distance >= BLADE_WAVE_MIN_DISTANCE && distance <= BLADE_WAVE_MAX_DISTANCE
+                    && this.hasLineOfSight(target)) {
+                fireBladeWaves(serverLevel, target);
             }
         }
 
@@ -684,25 +772,24 @@ public class AbyssalSamuraiEntity extends Monster {
         }
     }
 
-    /** Starts the same lightning displacement and six rapid cuts used by the player's Lankai. */
+    /**
+     * Starts the Samurai's Lankai. The blade is sheathed, he holds the ready pose, then cuts
+     * through the target: once normally, three times below 30% health. Every crossing is an
+     * instant teleport to the far side of the player; the cuts (damage) only land after the last
+     * crossing, so the whole sequence reads as one anime-style flash.
+     */
     private boolean startLankai(ServerLevel serverLevel, Player target) {
-        Vec3 towardTarget = new Vec3(target.getX() - this.getX(), 0.0D, target.getZ() - this.getZ());
-        if (towardTarget.lengthSqr() < 1.0E-5D) return false;
-        Vec3 direction = towardTarget.normalize();
-
-        double behindOffset = Math.max(LANKAI_BEHIND_TARGET_OFFSET,
-                target.getBbWidth() * 0.5D + this.getBbWidth() * 0.5D + 0.20D);
-        Vec3 end = new Vec3(target.getX() + direction.x * behindOffset,
-                this.getY(), target.getZ() + direction.z * behindOffset);
-        if (end.distanceTo(this.position()) > LANKAI_MAX_DASH_DISTANCE) return false;
+        if (!canLankaiCross(serverLevel, target, true)) return false;
 
         this.lankaiStart = this.position();
-        this.lankaiEnd = end;
         this.lankaiTargetEntityId = target.getId();
         this.lankaiSlashIndex = 0;
         this.lankaiLastSlashTick = this.tickCount;
         this.lankaiDamagePerSlash = 0.0F;
-        this.lankaiCooldownTicks = LANKAI_COOLDOWN_TICKS;
+        this.lankaiCooldownTicks = scaledLankaiCooldownTicks();
+        this.lankaiCrossings = this.getHealth() <= this.getMaxHealth() * LANKAI_CHAIN_HEALTH
+                ? LANKAI_CHAIN_LENGTH : 1;
+        this.lankaiCrossIndex = 0;
 
         // Play the player's actual sheath animation first. Once the blade is away, hold
         // idle_lakai_sheathed for a short anticipation window before the special dash begins.
@@ -717,20 +804,85 @@ public class AbyssalSamuraiEntity extends Monster {
 
         this.getNavigation().stop();
         this.stopHorizontalMovementPreservingFall();
-        Vec3 dashVfxStart = this.position().add(0.0D, this.getBbHeight() * 0.62D, 0.0D);
-        Vec3 dashVfxEnd = target.position().add(0.0D, target.getBbHeight() * 0.55D, 0.0D);
-        PrayerVisualEffects.playConnection(serverLevel, dashVfxStart, dashVfxEnd, PrayerAbility.SPARK);
+        this.getLookControl().setLookAt(target, 45.0F, 45.0F);
         serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                 this.getX(), this.getY() + this.getBbHeight() * 0.55D, this.getZ(),
                 18, 0.28D, 0.42D, 0.28D, 0.12D);
-        serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(),
-                SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 0.9F, 1.65F);
         return true;
+    }
+
+    /**
+     * Lankai is only allowed when the Samurai can visibly cut through the player: same ground
+     * level, clear line of sight, not already in his face, and a free spot on the far side.
+     * A player standing on a ledge above him is never hit by a Lankai that could not pass through.
+     */
+    private boolean canLankaiCross(ServerLevel serverLevel, Player target, boolean checkRange) {
+        double dy = target.getY() - this.getY();
+        if (Math.abs(dy) > LANKAI_MAX_HEIGHT_DIFFERENCE) return false;
+        if (!target.onGround() && dy > 0.6D) return false;
+        Vec3 toward = new Vec3(target.getX() - this.getX(), 0.0D, target.getZ() - this.getZ());
+        double distance = toward.length();
+        if (distance < 1.0E-3D) return false;
+        if (checkRange && (distance < LANKAI_MIN_TARGET_DISTANCE || distance > LANKAI_MAX_TARGET_DISTANCE)) {
+            return false;
+        }
+        if (!this.hasLineOfSight(target)) return false;
+        return findSafeLankaiPosition(serverLevel, target, toward.scale(1.0D / distance), this.position()) != null;
+    }
+
+    /**
+     * One Lankai crossing: in one tick the Samurai appears on the far side of the target, with
+     * the lightning trail drawn straight through the player. Returns false if there is no free
+     * spot behind the player, in which case nothing happens (he never cuts without crossing).
+     */
+    private boolean performLankaiTeleport(ServerLevel serverLevel, Player target) {
+        Vec3 from = this.position();
+        Vec3 direction = new Vec3(target.getX() - from.x, 0.0D, target.getZ() - from.z);
+        if (direction.lengthSqr() < 1.0E-4D) {
+            direction = Vec3.directionFromRotation(0.0F, this.getYRot());
+            direction = new Vec3(direction.x, 0.0D, direction.z);
+        }
+        direction = direction.normalize();
+        Vec3 behind = findSafeLankaiPosition(serverLevel, target, direction, from);
+        if (behind == null) return false;
+
+        this.lankaiStart = from;
+        this.lankaiEnd = behind;
+        this.teleportTo(behind.x, behind.y, behind.z);
+        faceTowards(target);
+        setKatanaStance(KatanaStanceManager.SPECIAL_DASH);
+
+        Vec3 trailStart = from.add(0.0D, this.getBbHeight() * 0.62D, 0.0D);
+        Vec3 trailEnd = behind.add(0.0D, this.getBbHeight() * 0.62D, 0.0D);
+        PrayerVisualEffects.playConnection(serverLevel, trailStart, trailEnd, PrayerAbility.SPARK);
+        serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, from.x, from.y + 1.0D, from.z,
+                16, 0.3D, 0.5D, 0.3D, 0.12D);
+        serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, behind.x, behind.y + 1.0D, behind.z,
+                16, 0.3D, 0.5D, 0.3D, 0.12D);
+        serverLevel.sendParticles(ParticleTypes.ENCHANTED_HIT,
+                target.getX(), target.getY() + target.getBbHeight() * 0.55D, target.getZ(),
+                8, 0.3D, 0.4D, 0.3D, 0.08D);
+        serverLevel.playSound(null, from.x, from.y, from.z,
+                SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.0F, 1.65F);
+        serverLevel.playSound(null, behind.x, behind.y, behind.z,
+                SoundEvents.TRIDENT_THUNDER.value(), SoundSource.HOSTILE, 0.35F, 1.9F);
+        return true;
+    }
+
+    private void faceTowards(Entity target) {
+        double dx = target.getX() - this.getX();
+        double dz = target.getZ() - this.getZ();
+        float yaw = (float) (Math.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+        this.setYRot(yaw);
+        this.yBodyRot = yaw;
+        this.yHeadRot = yaw;
+        this.getLookControl().setLookAt(target, 90.0F, 90.0F);
     }
 
     private void tickLankai(ServerLevel serverLevel) {
         Player nearestPlayer = findNearestValidPlayer(serverLevel, getPlayerContactRange());
-        if (nearestPlayer != null && nearestPlayer.getId() != this.lankaiTargetEntityId) {
+        if (nearestPlayer != null && nearestPlayer.getId() != this.lankaiTargetEntityId
+                && this.lankaiPhase <= LANKAI_PHASE_PREP_READY) {
             // Do not finish a special sequence on a farther player if another player has become closer.
             this.setTarget(nearestPlayer);
             finishLankai();
@@ -757,47 +909,60 @@ public class AbyssalSamuraiEntity extends Monster {
         }
 
         if (this.lankaiPhase == LANKAI_PHASE_PREP_READY) {
+            this.getLookControl().setLookAt(target, 45.0F, 45.0F);
             if (elapsed >= LANKAI_PREP_HOLD_TICKS) {
+                // The player may have jumped onto a ledge during the wind-up: no crossing, no Lankai.
+                if (!canLankaiCross(serverLevel, target, false) || !performLankaiTeleport(serverLevel, target)) {
+                    abortLankai();
+                    return;
+                }
+                this.lankaiCrossIndex = 1;
                 this.lankaiPhase = LANKAI_PHASE_DASH;
                 this.lankaiPhaseStartedTick = this.tickCount;
-                setKatanaStance(KatanaStanceManager.SPECIAL_DASH);
                 this.stopHorizontalMovementPreservingFall();
+                DefenseCombat.applyStun(target, LANKAI_CROSS_INTERVAL_TICKS * this.lankaiCrossings + 4);
             }
             return;
         }
 
         if (this.lankaiPhase == LANKAI_PHASE_DASH) {
-            double progress = Math.min(1.0D, elapsed / (double) LANKAI_DASH_TICKS);
-            Vec3 desired = this.lankaiStart.lerp(this.lankaiEnd, progress);
             this.stopHorizontalMovementPreservingFall();
-            Vec3 horizontalDelta = desired.subtract(this.position());
-            this.move(MoverType.SELF, new Vec3(horizontalDelta.x, 0.0D, horizontalDelta.z));
-
-            if (elapsed >= LANKAI_DASH_TICKS) {
-                Vec3 travel = this.lankaiEnd.subtract(this.lankaiStart);
-                Vec3 direction = new Vec3(travel.x, 0.0D, travel.z).normalize();
-                if (direction.lengthSqr() > 1.0E-5D) {
-                    Vec3 behind = findSafeLankaiPosition(serverLevel, target, direction);
-                    this.setPos(behind.x, behind.y, behind.z);
+            faceTowards(target);
+            DefenseCombat.applyStun(target, 3);
+            if (elapsed > 0 && elapsed % LANKAI_CROSS_INTERVAL_TICKS == 0) {
+                if (this.lankaiCrossIndex < this.lankaiCrossings) {
+                    // Next crossing back through the player, from the side he just reached.
+                    if (performLankaiTeleport(serverLevel, target)) {
+                        this.lankaiCrossIndex++;
+                    } else {
+                        this.lankaiCrossings = this.lankaiCrossIndex;
+                    }
                 }
-                this.stopHorizontalMovementPreservingFall();
-                this.getLookControl().setLookAt(target, 45.0F, 45.0F);
-                this.lankaiPhase = LANKAI_PHASE_LOCK;
-                this.lankaiPhaseStartedTick = this.tickCount;
-                DefenseCombat.applyStun(target, LANKAI_LOCK_TICKS);
-                serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                        target.getX(), target.getY() + target.getBbHeight() * 0.55D, target.getZ(),
-                        20, 0.4D, 0.5D, 0.4D, 0.12D);
-                serverLevel.sendParticles(ParticleTypes.ENCHANTED_HIT,
-                        target.getX(), target.getY() + target.getBbHeight() * 0.55D, target.getZ(),
-                        14, 0.35D, 0.45D, 0.35D, 0.08D);
+                if (this.lankaiCrossIndex >= this.lankaiCrossings) {
+                    this.lankaiPhase = LANKAI_PHASE_LOCK;
+                    this.lankaiPhaseStartedTick = this.tickCount;
+                    DefenseCombat.applyStun(target, LANKAI_LOCK_TICKS);
+                    serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                            target.getX(), target.getY() + target.getBbHeight() * 0.55D, target.getZ(),
+                            20, 0.4D, 0.5D, 0.4D, 0.12D);
+                    serverLevel.sendParticles(ParticleTypes.ENCHANTED_HIT,
+                            target.getX(), target.getY() + target.getBbHeight() * 0.55D, target.getZ(),
+                            14, 0.35D, 0.45D, 0.35D, 0.08D);
+                }
             }
             return;
         }
 
         if (this.lankaiPhase == LANKAI_PHASE_LOCK) {
             DefenseCombat.applyStun(target, 2);
-            if (elapsed >= LANKAI_LOCK_TICKS) {
+            int lock = this.lankaiCrossings > 1 ? LANKAI_CHAIN_LOCK_TICKS : LANKAI_LOCK_TICKS;
+            if (elapsed >= lock) {
+                // Only now do the cuts land: every crossing's six slashes arrive together.
+                var attackDamageAttribute = this.getAttribute(Attributes.ATTACK_DAMAGE);
+                double attackDamage = attackDamageAttribute == null
+                        ? BASE_ATTACK_DAMAGE : attackDamageAttribute.getValue();
+                double scale = this.lankaiCrossings > 1 ? LANKAI_CHAIN_DAMAGE_SCALE : 1.0D;
+                this.lankaiDamagePerSlash = (float) (attackDamage * 2.0D * scale / LANKAI_SLASH_COUNT);
                 this.lankaiPhase = LANKAI_PHASE_SLASHES;
                 this.lankaiPhaseStartedTick = this.tickCount;
                 this.lankaiSlashIndex = 0;
@@ -808,13 +973,15 @@ public class AbyssalSamuraiEntity extends Monster {
         }
 
         if (this.lankaiPhase == LANKAI_PHASE_SLASHES) {
-            int slashElapsed = this.tickCount - this.lankaiPhaseStartedTick;
-            if (this.lankaiSlashIndex < LANKAI_SLASH_COUNT
-                    && this.tickCount - this.lankaiLastSlashTick >= LANKAI_SLASH_INTERVAL_TICKS) {
+            int totalSlashes = LANKAI_SLASH_COUNT * this.lankaiCrossings;
+            int interval = this.lankaiCrossings > 1 ? 1 : LANKAI_SLASH_INTERVAL_TICKS;
+            DefenseCombat.applyStun(target, 2);
+            if (this.lankaiSlashIndex < totalSlashes
+                    && this.tickCount - this.lankaiLastSlashTick >= interval) {
                 applyLankaiSlash(serverLevel, target, this.lankaiSlashIndex++);
                 this.lankaiLastSlashTick = this.tickCount;
             }
-            if (this.lankaiSlashIndex >= LANKAI_SLASH_COUNT && slashElapsed >= LANKAI_SLASH_PHASE_TICKS) {
+            if (this.lankaiSlashIndex >= totalSlashes) {
                 this.lankaiPhase = LANKAI_PHASE_RECOVERY;
                 this.lankaiPhaseStartedTick = this.tickCount;
                 setKatanaStance(KatanaStanceManager.SPECIAL_RECOVERY);
@@ -827,22 +994,29 @@ public class AbyssalSamuraiEntity extends Monster {
         }
     }
 
-    private Vec3 findSafeLankaiPosition(ServerLevel serverLevel, Player target, Vec3 direction) {
+    /** The wind-up ended without a valid crossing: no damage, try again shortly. */
+    private void abortLankai() {
+        finishLankai();
+        this.lankaiCooldownTicks = Math.min(this.lankaiCooldownTicks, 30);
+    }
+
+    /**
+     * A free spot on the far side of the target, on the target's ground level and within the
+     * dash range from {@code from}; null when there is none.
+     */
+    @Nullable
+    private Vec3 findSafeLankaiPosition(ServerLevel serverLevel, Player target, Vec3 direction, Vec3 from) {
         double requiredOffset = Math.max(LANKAI_BEHIND_TARGET_OFFSET,
                 target.getBbWidth() * 0.5D + this.getBbWidth() * 0.5D + 0.20D);
-        Vec3 best = new Vec3(target.getX() + direction.x * requiredOffset,
-                this.getY(), target.getZ() + direction.z * requiredOffset);
-
         for (int step = 0; step <= 6; step++) {
             double offset = requiredOffset + step * 0.20D;
             Vec3 candidate = new Vec3(target.getX() + direction.x * offset,
-                    this.getY(), target.getZ() + direction.z * offset);
-            if (candidate.distanceTo(this.lankaiStart) > LANKAI_MAX_DASH_DISTANCE) break;
+                    target.getY(), target.getZ() + direction.z * offset);
+            if (candidate.distanceTo(from) > LANKAI_MAX_DASH_DISTANCE) break;
             AABB candidateBox = this.getBoundingBox().move(candidate.subtract(this.position()));
-            best = candidate;
             if (serverLevel.noCollision(this, candidateBox)) return candidate;
         }
-        return best;
+        return null;
     }
 
     private void applyLankaiSlash(ServerLevel serverLevel, Player target, int slashIndex) {
@@ -882,8 +1056,203 @@ public class AbyssalSamuraiEntity extends Monster {
                 0.82F + slashIndex * 0.055F);
     }
 
+    // ------------------------------------------------------------------------------------------
+    // Final technique (10% health): aerial lock and six consecutive Lankai
+    // ------------------------------------------------------------------------------------------
+
+    private void startUltimate(ServerLevel serverLevel, Player target) {
+        this.ultimateUsed = true;
+        this.ultimatePhase = ULTIMATE_PHASE_LAUNCH;
+        this.ultimateTicks = 0;
+        this.ultimateTargetId = target.getId();
+        this.getNavigation().stop();
+
+        // Appear right in front of the player and cut upward.
+        performLankaiTeleport(serverLevel, target);
+        setKatanaStance(KatanaStanceManager.SPECIAL_DASH);
+        this.setNoGravity(true);
+
+        target.setDeltaMovement(0.0D, ULTIMATE_LAUNCH_VELOCITY, 0.0D);
+        target.fallDistance = 0.0F;
+        target.needsSync = true;
+        if (target instanceof ServerPlayer serverPlayer) serverPlayer.syncVelocity = true;
+        this.setDeltaMovement(0.0D, ULTIMATE_LAUNCH_VELOCITY, 0.0D);
+        DefenseCombat.applyStun(target, ULTIMATE_MAX_LAUNCH_TICKS + 4);
+
+        if (target instanceof ServerPlayer serverPlayer) {
+            serverPlayer.sendOverlayMessage(Component.translatable("message.simpleskills.samurai_final_lankai")
+                    .withStyle(net.minecraft.ChatFormatting.GOLD, net.minecraft.ChatFormatting.BOLD));
+        }
+        serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.TRIDENT_THUNDER.value(), SoundSource.HOSTILE, 1.4F, 0.7F);
+        serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY() + 1.0D, target.getZ(),
+                3, 0.3D, 0.6D, 0.3D, 0.0D);
+        serverLevel.sendParticles(ParticleTypes.EXPLOSION, target.getX(), target.getY() + 0.2D, target.getZ(),
+                2, 0.3D, 0.1D, 0.3D, 0.0D);
+    }
+
+    private void tickUltimate(ServerLevel serverLevel) {
+        this.ultimateTicks++;
+        this.getNavigation().stop();
+        Entity found = serverLevel.getEntity(this.ultimateTargetId);
+        if (!(found instanceof Player target) || !target.isAlive() || target.isSpectator()
+                || target.isCreative() || target.level() != this.level() || this.isDeadOrDying()) {
+            endUltimate(serverLevel, null);
+            return;
+        }
+
+        if (this.ultimatePhase == ULTIMATE_PHASE_LAUNCH) {
+            DefenseCombat.applyStun(target, 3);
+            // Follow the player up, a little below them.
+            this.setDeltaMovement(0.0D, Math.max(0.0D, target.getDeltaMovement().y), 0.0D);
+            serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY(), target.getZ(),
+                    3, 0.2D, 0.2D, 0.2D, 0.05D);
+            boolean apex = target.getDeltaMovement().y <= 0.05D
+                    || target.getY() >= this.ultimateAnchorStartY() + ULTIMATE_LAUNCH_HEIGHT;
+            if (this.ultimateTicks >= ULTIMATE_MAX_LAUNCH_TICKS || (this.ultimateTicks > 3 && apex)) {
+                this.ultimatePhase = ULTIMATE_PHASE_LOCK;
+                this.ultimateTicks = 0;
+                this.ultimateAnchor = target.position();
+                serverLevel.playSound(null, target.getX(), target.getY(), target.getZ(),
+                        SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 2.0F, 1.6F);
+            }
+            return;
+        }
+
+        if (this.ultimatePhase == ULTIMATE_PHASE_LOCK) {
+            lockInAir(target);
+            this.setDeltaMovement(Vec3.ZERO);
+            int crossingTicks = ULTIMATE_CROSSINGS * ULTIMATE_CROSS_INTERVAL_TICKS;
+            int totalSlashes = LANKAI_SLASH_COUNT * 3;
+
+            if (this.ultimateTicks < crossingTicks) {
+                // Phase 1: six crossings straight through the player, each from the side he
+                // just reached, slightly rotated so the trails form a star around the player.
+                if (this.ultimateTicks % ULTIMATE_CROSS_INTERVAL_TICKS == 0) {
+                    int index = this.ultimateTicks / ULTIMATE_CROSS_INTERVAL_TICKS;
+                    Vec3 center = this.ultimateAnchor.add(0.0D, 0.0D, 0.0D);
+                    Vec3 fromOffset = new Vec3(this.getX() - center.x, 0.0D, this.getZ() - center.z);
+                    double fromAngle = fromOffset.lengthSqr() < 1.0E-3D
+                            ? 0.0D : Math.atan2(fromOffset.z, fromOffset.x);
+                    double angle = fromAngle + Math.PI + 0.42D;
+                    Vec3 spot = center.add(Math.cos(angle) * ULTIMATE_RING_RADIUS,
+                            (index % 2 == 0 ? -0.3D : 0.2D), Math.sin(angle) * ULTIMATE_RING_RADIUS);
+                    Vec3 from = this.position();
+                    this.teleportTo(spot.x, spot.y, spot.z);
+                    faceTowards(target);
+                    setKatanaStance(KatanaStanceManager.SPECIAL_DASH);
+                    Vec3 h = new Vec3(0.0D, this.getBbHeight() * 0.62D, 0.0D);
+                    PrayerVisualEffects.playConnection(serverLevel, from.add(h), spot.add(h), PrayerAbility.SPARK);
+                    serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, spot.x, spot.y + 1.0D, spot.z,
+                            18, 0.3D, 0.5D, 0.3D, 0.14D);
+                    serverLevel.sendParticles(ParticleTypes.END_ROD, center.x, center.y + 1.0D, center.z,
+                            10, 0.4D, 0.5D, 0.4D, 0.1D);
+                    serverLevel.playSound(null, spot.x, spot.y, spot.z, SoundEvents.TRIDENT_THUNDER.value(),
+                            SoundSource.HOSTILE, 0.5F, 1.5F + index * 0.08F);
+                }
+                return;
+            }
+
+            int slashTick = this.ultimateTicks - crossingTicks - ULTIMATE_SLASH_DELAY_TICKS;
+            if (slashTick == 0) {
+                // Phase 2: only now every crossing's cut lands, in one rapid burst.
+                var attackDamageAttribute = this.getAttribute(Attributes.ATTACK_DAMAGE);
+                double attackDamage = attackDamageAttribute == null
+                        ? BASE_ATTACK_DAMAGE : attackDamageAttribute.getValue();
+                this.lankaiDamagePerSlash = (float) (attackDamage * ULTIMATE_LANKAI_DAMAGE_SCALE
+                        * ULTIMATE_CROSSINGS / totalSlashes);
+                serverLevel.sendParticles(ParticleTypes.END_ROD, this.ultimateAnchor.x,
+                        this.ultimateAnchor.y + 1.0D, this.ultimateAnchor.z, 40, 0.6D, 0.8D, 0.6D, 0.25D);
+                serverLevel.playSound(null, this.ultimateAnchor.x, this.ultimateAnchor.y, this.ultimateAnchor.z,
+                        SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.HOSTILE, 2.0F, 0.5F);
+            }
+            if (slashTick >= 0 && slashTick < totalSlashes) {
+                applyLankaiSlash(serverLevel, target, slashTick);
+            }
+            if (slashTick >= totalSlashes) {
+                this.ultimatePhase = ULTIMATE_PHASE_RELEASE;
+                this.ultimateTicks = 0;
+                setKatanaStance(KatanaStanceManager.SPECIAL_RECOVERY);
+            }
+            return;
+        }
+
+        // Release: one last downward cut, the player drops and the fight goes on.
+        lockInAir(target);
+        if (this.ultimateTicks >= ULTIMATE_RELEASE_TICKS) {
+            serverLevel.playSound(null, target.getX(), target.getY(), target.getZ(),
+                    SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.HOSTILE, 1.6F, 0.6F);
+            serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY() + 1.0D,
+                    target.getZ(), 4, 0.4D, 0.6D, 0.4D, 0.0D);
+            endUltimate(serverLevel, target);
+        }
+    }
+
+    /** Ground height the launch started from, kept in the anchor until the lock begins. */
+    private double ultimateAnchorStartY() {
+        return this.lankaiStart.y;
+    }
+
+    private void lockInAir(Player target) {
+        target.teleportTo(this.ultimateAnchor.x, this.ultimateAnchor.y, this.ultimateAnchor.z);
+        target.setDeltaMovement(Vec3.ZERO);
+        target.fallDistance = 0.0F;
+        target.needsSync = true;
+        if (target instanceof ServerPlayer serverPlayer) serverPlayer.syncVelocity = true;
+        DefenseCombat.applyStun(target, 3);
+    }
+
+    private void endUltimate(ServerLevel serverLevel, @Nullable Player target) {
+        this.ultimatePhase = ULTIMATE_PHASE_NONE;
+        this.ultimateTicks = 0;
+        this.ultimateTargetId = -1;
+        this.setNoGravity(false);
+        this.setDeltaMovement(0.0D, -0.4D, 0.0D);
+        if (target != null) {
+            target.setDeltaMovement(0.0D, -0.5D, 0.0D);
+            target.fallDistance = 0.0F;
+            target.needsSync = true;
+            if (target instanceof ServerPlayer serverPlayer) serverPlayer.syncVelocity = true;
+        }
+        this.lankaiDamagePerSlash = 0.0F;
+        this.lankaiCooldownTicks = Math.max(this.lankaiCooldownTicks, LANKAI_MIN_COOLDOWN_TICKS);
+        finishLankai();
+    }
+
+    /** Draws and swings: one crescent of light, a fan of three below 30% health. */
+    private void fireBladeWaves(ServerLevel serverLevel, Player target) {
+        boolean lowHealth = this.getHealth() <= this.getMaxHealth() * LANKAI_CHAIN_HEALTH;
+        this.bladeWaveCooldownTicks = lowHealth ? BLADE_WAVE_LOW_HEALTH_COOLDOWN_TICKS : BLADE_WAVE_COOLDOWN_TICKS;
+        this.getNavigation().stop();
+        faceTowards(target);
+
+        int attackType = (this.entityData.get(DATA_KATANA_ATTACK_TYPE) % 3) + 1;
+        this.entityData.set(DATA_KATANA_ATTACK_TYPE, attackType);
+        this.entityData.set(DATA_ATTACK_TICK, (int) serverLevel.getGameTime());
+        this.entityData.set(DATA_KATANA_ATTACK_FAST, false);
+        setKatanaStance(KatanaStanceManager.attackStanceForStep(attackType));
+
+        var attackDamageAttribute = this.getAttribute(Attributes.ATTACK_DAMAGE);
+        double attackDamage = attackDamageAttribute == null ? BASE_ATTACK_DAMAGE : attackDamageAttribute.getValue();
+        float damage = (float) (attackDamage * BLADE_WAVE_DAMAGE_SCALE);
+
+        Vec3 origin = this.position().add(0.0D, this.getBbHeight() * 0.6D, 0.0D);
+        Vec3 aim = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D).subtract(origin).normalize();
+        float roll = (attackType == 2 ? -1.0F : 1.0F) * (0.35F + this.random.nextFloat() * 0.3F);
+        if (lowHealth) {
+            for (int k = -1; k <= 1; k++) {
+                Vec3 dir = aim.yRot((float) (k * 0.22D));
+                KatanaBladeWaveEntity.fire(serverLevel, this, origin, dir, damage, roll + k * 0.25F, true);
+            }
+        } else {
+            KatanaBladeWaveEntity.fire(serverLevel, this, origin, aim, damage, roll, true);
+        }
+    }
+
     private void finishLankai() {
         this.lankaiPhase = LANKAI_PHASE_NONE;
+        this.lankaiCrossings = 1;
+        this.lankaiCrossIndex = 0;
         this.lankaiTargetEntityId = -1;
         this.lankaiSlashIndex = 0;
         this.lankaiDamagePerSlash = 0.0F;
@@ -898,6 +1267,29 @@ public class AbyssalSamuraiEntity extends Monster {
      * Stops horizontal drift without cancelling gravity. Positive vertical velocity is removed so
      * the Samurai's special moves cannot keep him hovering after an Agility dash or knock-up.
      */
+    /** Lankai cooldown for the current petrification stage: lower health means more Lankai. */
+    private int scaledLankaiCooldownTicks() {
+        int stage = Math.max(0, Math.min(STAGE_LANKAI_COOLDOWN_SCALE.length - 1, getPetrificationStage()));
+        return Math.max(LANKAI_MIN_COOLDOWN_TICKS,
+                (int) Math.round(LANKAI_COOLDOWN_TICKS * STAGE_LANKAI_COOLDOWN_SCALE[stage]));
+    }
+
+    /** Dash cooldown for the current petrification stage, from the same level-99 Agility value. */
+    private int scaledAgilityDashCooldownTicks() {
+        int stage = Math.max(0, Math.min(STAGE_DASH_COOLDOWN_SCALE.length - 1, getPetrificationStage()));
+        int base = Math.max(AGILITY_DASH_COOLDOWN_MIN_TICKS, AgilityManager.dashCooldownAtLevel99() * 2);
+        return Math.max(20, (int) Math.round(base * STAGE_DASH_COOLDOWN_SCALE[stage]));
+    }
+
+    /**
+     * The Samurai never takes fall damage: his Lankai displacement and his dash can drop him
+     * from ledges inside the ruined kingdom, and a self-inflicted fall must not end the fight.
+     */
+    @Override
+    public boolean causeFallDamage(double fallDistance, float damageMultiplier, DamageSource source) {
+        return false;
+    }
+
     private void stopHorizontalMovementPreservingFall() {
         Vec3 velocity = this.getDeltaMovement();
         this.setDeltaMovement(0.0D, Math.min(velocity.y, 0.0D), 0.0D);
@@ -928,8 +1320,7 @@ public class AbyssalSamuraiEntity extends Monster {
                 Math.min(velocity.y, 0.0D),
                 direction.z * impulse);
         this.agilityDashTicksRemaining = 8;
-        this.agilityDashCooldownTicks = Math.max(AGILITY_DASH_COOLDOWN_MIN_TICKS,
-                AgilityManager.dashCooldownAtLevel99() * 2);
+        this.agilityDashCooldownTicks = scaledAgilityDashCooldownTicks();
         this.getLookControl().setLookAt(target, 45.0F, 45.0F);
 
         this.playSound(SoundEvents.ENDER_DRAGON_FLAP, 0.95F, 1.35F);
@@ -965,6 +1356,12 @@ public class AbyssalSamuraiEntity extends Monster {
         if (speedAttr != null) {
             speedAttr.setBaseValue(BASE_MOVEMENT_SPEED * (1.0D + newStage * 0.12D));
         }
+
+        // Shedding stone also unlocks the faster Lankai/Dash pace immediately instead of only on
+        // the next cast: any cooldown still running is clamped to the new stage's shorter value.
+        this.lankaiCooldownTicks = Math.min(this.lankaiCooldownTicks, scaledLankaiCooldownTicks());
+        this.agilityDashCooldownTicks = Math.min(this.agilityDashCooldownTicks,
+                scaledAgilityDashCooldownTicks());
         var dmgAttr = this.getAttribute(Attributes.ATTACK_DAMAGE);
         if (dmgAttr != null) {
             dmgAttr.setBaseValue(BASE_ATTACK_DAMAGE * (1.0D + newStage * 0.10D));
@@ -983,6 +1380,11 @@ public class AbyssalSamuraiEntity extends Monster {
         if (serverLevel != null) {
             this.bossEvent.setProgress(0.0F);
             this.bossEvent.setVisible(false);
+        }
+        if (this.ultimatePhase != ULTIMATE_PHASE_NONE) {
+            // Dying mid-technique releases the player and lets the body fall.
+            this.ultimatePhase = ULTIMATE_PHASE_NONE;
+            this.setNoGravity(false);
         }
 
         if (serverLevel != null && !this.katanaDropped) {
@@ -1261,6 +1663,12 @@ public class AbyssalSamuraiEntity extends Monster {
             return this.samurai.getSamuraiState() == STATE_ACTIVE
                     && this.samurai.lankaiPhase == LANKAI_PHASE_NONE
                     && this.samurai.agilityDashTicksRemaining <= 0;
+        }
+
+        /** Combo clips play {@link #ANIMATION_SPEED}x faster, so the swings come that much faster too. */
+        @Override
+        protected int getAttackInterval() {
+            return this.adjustedTickDelay(20 / ANIMATION_SPEED);
         }
 
         @Override

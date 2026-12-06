@@ -1,4 +1,8 @@
 {
+  "title.simpleskills.throne_hall_locked": "Locked In",
+  "subtitle.simpleskills.throne_hall_locked": "The Abyssal King has sealed the hall. Win or fall.",
+  "message.simpleskills.samurai_final_lankai": "Final Lankai: Thousand-Moon Severance!",
+  "message.simpleskills.throne_hall_sealed": "The Fallen King has sealed the hall. Nothing breaks until he falls.",
   "itemGroup.simpleskills.items": "SimpleSkills",
   "gui.simpleskills.tab.glowstone_shield": "Glowstone Shield",
   "item.simpleskills.glowstone_shield": "Glowstone Shield",

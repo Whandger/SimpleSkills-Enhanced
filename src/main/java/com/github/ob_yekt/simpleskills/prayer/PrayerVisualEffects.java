@@ -78,6 +78,19 @@ public final class PrayerVisualEffects {
         level.addFreshEntity(connection);
     }
 
+    /**
+     * Estilo reservado (fora da faixa de abilityForStyle) para o Spark recolorido de carmesim,
+     * usado pela barreira de cristais do Colosso Carmesim. Puramente cosmético: sem dano e sem luz.
+     */
+    public static final int STYLE_CRIMSON_SPARK = 2000;
+
+    /** Mesmo arco do Spark, em vermelho, entre dois pontos. */
+    public static void playCrimsonConnection(ServerLevel level, Vec3 start, Vec3 end, int durationTicks) {
+        PrayerVfxEntity connection = new PrayerVfxEntity(
+                level, STYLE_CRIMSON_SPARK, start, end, -1, Math.max(4, durationTicks)).lightless();
+        level.addFreshEntity(connection);
+    }
+
     public static int styleFor(PrayerAbility ability) {
         return switch (ability) {
             case LIGHTNING_BOLT -> 0;
