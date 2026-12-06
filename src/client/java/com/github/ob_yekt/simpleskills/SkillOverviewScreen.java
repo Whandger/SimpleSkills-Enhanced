@@ -1,5 +1,6 @@
 package com.github.ob_yekt.simpleskills;
 
+import com.github.ob_yekt.simpleskills.managers.ConfigManager;
 import com.github.ob_yekt.simpleskills.agility.AgilityRank;
 import com.github.ob_yekt.simpleskills.enchanting.EnchantingRank;
 import com.github.ob_yekt.simpleskills.excavating.ExcavatingRank;
@@ -25,6 +26,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -334,6 +336,20 @@ public final class SkillOverviewScreen extends Screen {
                     } else {
                         out.append(String.format("   §8↳ §7%s: %s\n",
                                 SkillOverviewText.get("gui.simpleskills.tab.shift_tree_feller"), lockedAt(TREE_UNLOCK_LEVEL)));
+                    }
+
+                    Minecraft minecraft = Minecraft.getInstance();
+                    ItemStack heldAxe = minecraft.player == null
+                            ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
+                    if (!heldAxe.isEmpty() && heldAxe.is(ItemTags.AXES)) {
+                        if (ConfigManager.isTreeFellerCountingAllTreeBlocksEnabled()) {
+                            float treeSpeed = TreeFeller.getSpeedBonusPercent(safe, heldAxe);
+                            out.append(String.format(Locale.US, "   §8↳ §7%s: §a+%.0f%%\n",
+                                    SkillOverviewText.get("gui.simpleskills.tab.tree_feller_speed"), treeSpeed));
+                        }
+                        float treeDurability = TreeFeller.getDurabilityProtectionPercent(safe, heldAxe);
+                        out.append(String.format(Locale.US, "   §8↳ §7%s: §a%.0f%%\n",
+                                SkillOverviewText.get("gui.simpleskills.tab.tree_feller_durability"), treeDurability));
                     }
                 }
                 if (id.equals("excavating")) {

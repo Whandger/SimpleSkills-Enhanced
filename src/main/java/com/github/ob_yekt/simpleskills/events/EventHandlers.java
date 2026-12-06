@@ -2,6 +2,7 @@ package com.github.ob_yekt.simpleskills.events;
 
 import com.github.ob_yekt.simpleskills.Defense;
 import com.github.ob_yekt.simpleskills.abyss.item.CrimsonRuneItem;
+import com.github.ob_yekt.simpleskills.abyss.AbyssWorldgen;
 import com.github.ob_yekt.simpleskills.GatheringSpeed;
 import com.github.ob_yekt.simpleskills.Ranged;
 import com.github.ob_yekt.simpleskills.Simpleskills;
@@ -13,7 +14,6 @@ import com.github.ob_yekt.simpleskills.prayer.PrayerManager;
 import com.github.ob_yekt.simpleskills.managers.*;
 import com.github.ob_yekt.simpleskills.requirements.SkillRequirement;
 import com.github.ob_yekt.simpleskills.utils.BlockSkillClassifier;
-import com.github.ob_yekt.simpleskills.Ranged;
 
 import com.google.gson.JsonObject;
 
@@ -21,6 +21,7 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -32,10 +33,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -65,6 +66,26 @@ public class EventHandlers {
         registerBlockHandlers();
         registerCombatHandlers();
         registerJoinLeaveHandlers();
+        registerEquipmentLevelDebuffs();
+    }
+
+    /** Applies the armor mobility penalty while the player wears armor far above Defense level. */
+    private static void registerEquipmentLevelDebuffs() {
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (!ConfigManager.isEquipmentDebuffMode()) return;
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (player.tickCount % 20 != 0) continue;
+                int amplifier = EquipmentLevelManager.getArmorSlownessAmplifier(player);
+                if (amplifier < 0) continue;
+
+                MobEffectInstance current = player.getEffect(MobEffects.SLOWNESS);
+                if (current == null
+                        || current.getAmplifier() < amplifier
+                        || (current.getAmplifier() == amplifier && current.getDuration() <= 20)) {
+                    player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 25, amplifier, false, false));
+                }
+            }
+        });
     }
 
     private static void registerBlockHandlers() {
@@ -82,6 +103,16 @@ public class EventHandlers {
                 toolId = BuiltInRegistries.ITEM.getKey(mainHandStack.getItem()).toString();
             }
 
+            // The Abyss is a hard progression gate in both RESTRICT and DEBUFF modes:
+            // its natural pickaxe-mineable layer and explicit biome rocks/ores/crystals
+            // require a Netherite or Crimson Crystal pickaxe.
+            if (AbyssWorldgen.isAbyssMiningTarget(world, pos, state)
+                    && !AbyssWorldgen.isAllowedAbyssPickaxe(mainHandStack)) {
+                serverPlayer.sendSystemMessage(
+                        Component.translatable("message.simpleskills.abyss.netherite_pickaxe_required"), true);
+                return false;
+            }
+
             // --- 1) Check tool requirement first ---
             SkillRequirement requirement = ConfigManager.getToolRequirement(toolId);
             if (requirement != null) {
@@ -93,7 +124,7 @@ public class EventHandlers {
                         serverPlayer.getStringUUID(),
                         requiredSkill);
 
-                if (playerLevel < requiredLevel) {
+                if (ConfigManager.isEquipmentLevelRestrictionMode() && playerLevel < requiredLevel) {
                     serverPlayer.sendSystemMessage(Component.literal(String.format(
                             "§6[simpleskills]§f You need %s level %d to use this tool!",
                             requiredSkill.getDisplayName(),
@@ -380,7 +411,7 @@ public class EventHandlers {
                     serverPlayer.getStringUUID(),
                     skill);
 
-            if (playerLevel < requirement.getLevel()) {
+            if (ConfigManager.isEquipmentLevelRestrictionMode() && playerLevel < requirement.getLevel()) {
                 serverPlayer.sendSystemMessage(Component.literal(String.format(
                         "§6[simpleskills]§f You need %s level %d to use this weapon!",
                         skill.getDisplayName(),
@@ -441,7 +472,7 @@ public class EventHandlers {
                     serverPlayer.getStringUUID(),
                     skill);
 
-            if (playerLevel < requirement.getLevel()) {
+            if (ConfigManager.isEquipmentLevelRestrictionMode() && playerLevel < requirement.getLevel()) {
                 serverPlayer.sendSystemMessage(Component.literal(String.format(
                         "§6[simpleskills]§f You need %s level %d to use this weapon!",
                         skill.getDisplayName(),
@@ -560,20 +591,23 @@ public class EventHandlers {
 
                     SkillRequirement requirement = ConfigManager.getWeaponRequirement(weaponId);
 
-                    skill = (requirement != null
-                            && requirement.getSkill() == Skills.RANGED)
-                                    ? Skills.RANGED
-                                    : Skills.SLAYING;
-
-                    xpMultiplier = skill == Skills.RANGED
-                            ? xpPerDamageRanged
-                            : xpPerDamageSlaying;
-
-                    minDamage = skill == Skills.RANGED
-                            ? minDamageRanged
-                            : minDamageSlaying;
-
-                    xp = (int) (amount * xpMultiplier);
+                    // Combat profession XP follows the item's actual profession requirement.
+                    // Slaying is reserved for swords (including the custom katana); axes
+                    // remain Woodcutting tools and unqualified melee items grant no Slaying XP.
+                    if (requirement != null
+                            && (requirement.getSkill() == Skills.SLAYING
+                            || requirement.getSkill() == Skills.RANGED)) {
+                        skill = requirement.getSkill();
+                        xpMultiplier = skill == Skills.RANGED
+                                ? xpPerDamageRanged
+                                : xpPerDamageSlaying;
+                        minDamage = skill == Skills.RANGED
+                                ? minDamageRanged
+                                : minDamageSlaying;
+                        xp = (int) (amount * xpMultiplier);
+                    } else {
+                        attacker = null;
+                    }
                 }
 
                 if (attacker != null && amount >= minDamage) {

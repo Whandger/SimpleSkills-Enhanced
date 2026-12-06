@@ -5,6 +5,7 @@ import com.github.ob_yekt.simpleskills.Simpleskills;
 import com.github.ob_yekt.simpleskills.Skills;
 import com.github.ob_yekt.simpleskills.excavating.ExcavatingLoot.Reward;
 import com.github.ob_yekt.simpleskills.managers.ConfigManager;
+import com.github.ob_yekt.simpleskills.managers.EquipmentLevelManager;
 import com.github.ob_yekt.simpleskills.managers.DatabaseManager;
 import com.github.ob_yekt.simpleskills.managers.XPManager;
 import com.github.ob_yekt.simpleskills.requirements.SkillRequirement;
@@ -253,7 +254,10 @@ public final class ExcavatingManager {
         double equipmentReduction = com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager
                 .getExcavationTimeReduction(serverPlayer.getMainHandItem());
         // Keep at least a quarter-second of server-side investigation time to avoid instant completion.
-        int durationTicks = Math.max(5, (int) Math.ceil(baseDurationTicks * (1.0 - equipmentReduction)));
+        float levelToolMultiplier = EquipmentLevelManager.getToolSpeedMultiplier(
+                serverPlayer, serverPlayer.getMainHandItem());
+        int durationTicks = Math.max(5, (int) Math.ceil(
+                baseDurationTicks * (1.0 - equipmentReduction) / Math.max(0.10F, levelToolMultiplier)));
         Session session = new Session(
                 playerId,
                 dimension,
@@ -280,7 +284,7 @@ public final class ExcavatingManager {
         }
 
         int playerLevel = XPManager.getSkillLevel(player.getStringUUID(), requirement.getSkill());
-        if (playerLevel < requirement.getLevel()) {
+        if (ConfigManager.isEquipmentLevelRestrictionMode() && playerLevel < requirement.getLevel()) {
             player.sendSystemMessage(Component.literal(String.format(
                     "§6[simpleskills]§f You need %s level %d to use this tool!",
                     requirement.getSkill().getDisplayName(),

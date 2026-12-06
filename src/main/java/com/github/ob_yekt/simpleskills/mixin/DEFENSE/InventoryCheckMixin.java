@@ -56,7 +56,7 @@ public abstract class InventoryCheckMixin {
                 }
 
                 int playerLevel = XPManager.getSkillLevel(serverPlayer.getStringUUID(), requirement.getSkill());
-                if (playerLevel < requirement.getLevel()) {
+                if (ConfigManager.isEquipmentLevelRestrictionMode() && playerLevel < requirement.getLevel()) {
                     String removalReason = String.format("(requires %s level %d)", requirement.getSkill().getDisplayName(), requirement.getLevel());
                     serverPlayer.sendSystemMessage(Component.literal(String.format("§6[simpleskills]§f Removed invalid armor: %s %s",
                             equippedItem.getHoverName().getString(), removalReason)), true);

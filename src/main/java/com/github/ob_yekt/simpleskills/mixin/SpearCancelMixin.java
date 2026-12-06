@@ -4,6 +4,7 @@ package com.github.ob_yekt.simpleskills.mixin;
 import com.github.ob_yekt.simpleskills.managers.ConfigManager;
 import com.github.ob_yekt.simpleskills.managers.DatabaseManager;
 import com.github.ob_yekt.simpleskills.managers.XPManager;
+import com.github.ob_yekt.simpleskills.managers.EquipmentLevelManager;
 import com.github.ob_yekt.simpleskills.requirements.SkillRequirement;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -15,6 +16,8 @@ import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import com.llamalad7.mixinextras.sugar.Local;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Player.class)
@@ -44,7 +47,8 @@ public class SpearCancelMixin {
         int level = XPManager.getSkillLevel(player.getStringUUID(), req.getSkill());
         int prestige = DatabaseManager.getInstance().getPrestige(player.getStringUUID());
 
-        if (level < req.getLevel() || (req.getRequiredPrestige() > 0 && prestige < req.getRequiredPrestige())) {
+        if ((ConfigManager.isEquipmentLevelRestrictionMode() && level < req.getLevel())
+                || (req.getRequiredPrestige() > 0 && prestige < req.getRequiredPrestige())) {
             if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
                 serverPlayer.sendSystemMessage(
                         Component.literal(String.format(
@@ -58,4 +62,14 @@ public class SpearCancelMixin {
             cir.setReturnValue(false);
         }
     }
+    @ModifyVariable(method = "stabAttack", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private float simpleskills$applySpearLevelPenalty(
+            float damage,
+            @Local(argsOnly = true) EquipmentSlot slot) {
+        Player player = (Player) (Object) this;
+        if (player.level().isClientSide()) return damage;
+        ItemStack weapon = player.getItemBySlot(slot);
+        return damage * EquipmentLevelManager.getWeaponDamageMultiplier(player, weapon);
+    }
+
 }

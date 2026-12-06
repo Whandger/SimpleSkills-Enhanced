@@ -2,6 +2,7 @@
 package com.github.ob_yekt.simpleskills.mixin;
 
 import com.github.ob_yekt.simpleskills.Ranged;
+import com.github.ob_yekt.simpleskills.managers.EquipmentLevelManager;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -63,6 +64,9 @@ public abstract class ProjectileWeaponItemMixin {
         );
         com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager
                 .registerProjectileDamageBonus(spawnedProjectile, weapon);
+        if (shooter instanceof ServerPlayer serverShooter) {
+            EquipmentLevelManager.registerProjectilePenalty(spawnedProjectile, serverShooter, weapon);
+        }
 
         // Only server players can receive the Ranged duplication perk.
         if (!(shooter instanceof ServerPlayer player)) {
@@ -149,6 +153,9 @@ public abstract class ProjectileWeaponItemMixin {
         );
         com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager
                 .registerProjectileDamageBonus(duplicate, weapon);
+        if (shooter instanceof ServerPlayer serverShooter) {
+            EquipmentLevelManager.registerProjectilePenalty(duplicate, serverShooter, weapon);
+        }
 
         Vec3 originalMovement = originalProjectile.getDeltaMovement();
 

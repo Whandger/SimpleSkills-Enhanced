@@ -19,8 +19,13 @@ import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,8 +33,10 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.WeakHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -54,11 +61,289 @@ public final class TreeFeller {
     private static final int BLOCKS_PER_TICK = 20;
     private static final int MAX_SCANNED_BLOCKS = 100_000;
 
+    // Efficiency receives an additional tier-aware bonus only while Tree Feller is active.
+    // A 0.25 scaling factor restores some of the gap between tool materials without
+    // making Efficiency IV scale linearly with the full material multiplier.
+    private static final float TREE_FELLER_EFFICIENCY_TIER_SCALING = 0.25f;
+
     private static final Map<UUID, TreeJob> ACTIVE_JOBS = new ConcurrentHashMap<>();
     private static final Map<UUID, FallingBlockTask> FALLING_BLOCKS = new ConcurrentHashMap<>();
 
+    // Mining progress is queried every client/server tick. Cache the connected-tree
+    // hardness briefly so a large tree is not rescanned for every progress update.
+    private static final long BREAK_SCAN_CACHE_TTL_TICKS = 100L;
+    private static final Map<Level, Map<Long, CachedTreeBreakScan>> BREAK_SCAN_CACHE =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
     public static boolean isUnlocked(int woodcuttingLevel) {
         return woodcuttingLevel >= UNLOCK_LEVEL;
+    }
+
+    /**
+     * Total effective Tree Feller speed shown in the axe tooltip and the K skill screen.
+     * It compares the current axe plus profession/equipment bonuses against a plain wooden axe.
+     */
+    public static float getSpeedBonusPercent(int woodcuttingLevel, ItemStack axe) {
+        if (axe == null || axe.isEmpty() || !axe.is(ItemTags.AXES)) return 0.0f;
+
+        float referenceSpeed = Items.WOODEN_AXE.getDefaultInstance()
+                .getDestroySpeed(Blocks.OAK_LOG.defaultBlockState());
+        float axeSpeed = axe.getDestroySpeed(Blocks.OAK_LOG.defaultBlockState());
+
+        // The tooltip must show the same tier-aware Efficiency bonus that Tree Feller
+        // applies while chopping a tree (ordinary block mining remains vanilla).
+        axeSpeed += getTreeFellerEfficiencyBonus(axeSpeed, referenceSpeed, getEfficiencyLevel(axe));
+
+        float professionBonus = Math.max(0, Math.min(99, woodcuttingLevel))
+                * GatheringSpeed.BONUS_PER_LEVEL;
+        float equipmentBonus = CraftingEquipmentManager.getBreakSpeedBonus(axe);
+        float effectiveSpeed = axeSpeed * (1.0f + professionBonus + equipmentBonus);
+
+        if (referenceSpeed <= 0.0f) return 0.0f;
+        return Math.max(0.0f, (effectiveSpeed / referenceSpeed - 1.0f) * 100.0f);
+    }
+
+    /**
+     * Returns the Efficiency bonus used by Tree Feller.
+     * Vanilla contributes level^2 + 1. Tree Feller adds 25% of the tool's tier
+     * advantage on top of that bonus, based on its speed relative to a wooden axe.
+     * This is intentionally local to Tree Feller; normal mining is not modified.
+     */
+    private static float getTreeFellerEfficiencyBonus(
+            float axeSpeed,
+            float referenceSpeed,
+            int efficiencyLevel
+    ) {
+        if (axeSpeed <= 1.0f || efficiencyLevel <= 0) return 0.0f;
+
+        float vanillaBonus = (float) efficiencyLevel * efficiencyLevel + 1.0f;
+        float tierMultiplier = referenceSpeed > 0.0f
+                ? Math.max(1.0f, axeSpeed / referenceSpeed)
+                : 1.0f;
+        float tierAwareMultiplier = 1.0f
+                + (tierMultiplier - 1.0f) * TREE_FELLER_EFFICIENCY_TIER_SCALING;
+
+        return vanillaBonus * tierAwareMultiplier;
+    }
+
+    /**
+     * Extra progress ratio required to turn vanilla Efficiency into Tree Feller's
+     * tier-aware Efficiency. BlockState#getDestroyProgress already includes the
+     * vanilla enchantment bonus, so only the difference is applied here.
+     */
+    private static float getTreeFellerEfficiencyProgressMultiplier(ItemStack axe) {
+        if (axe == null || axe.isEmpty() || !axe.is(ItemTags.AXES)) return 1.0f;
+
+        float referenceSpeed = Items.WOODEN_AXE.getDefaultInstance()
+                .getDestroySpeed(Blocks.OAK_LOG.defaultBlockState());
+        float axeSpeed = axe.getDestroySpeed(Blocks.OAK_LOG.defaultBlockState());
+        int efficiencyLevel = getEfficiencyLevel(axe);
+        if (axeSpeed <= 1.0f || efficiencyLevel <= 0) return 1.0f;
+
+        float vanillaBonus = (float) efficiencyLevel * efficiencyLevel + 1.0f;
+        float vanillaEffectiveSpeed = axeSpeed + vanillaBonus;
+        float treeFellerEffectiveSpeed = axeSpeed
+                + getTreeFellerEfficiencyBonus(axeSpeed, referenceSpeed, efficiencyLevel);
+
+        if (vanillaEffectiveSpeed <= 0.0f) return 1.0f;
+        return treeFellerEffectiveSpeed / vanillaEffectiveSpeed;
+    }
+
+    /** Reads the vanilla Efficiency enchantment directly from the axe's enchantment component. */
+    private static int getEfficiencyLevel(ItemStack axe) {
+        var enchantments = axe.getEnchantments();
+        for (var enchantment : enchantments.keySet()) {
+            if (enchantment.is(Enchantments.EFFICIENCY)) {
+                return enchantments.getLevel(enchantment);
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Chance to save one durability point for each trunk log processed by Tree Feller.
+     * This is the same additive profession + Indestructible roll used by the durability mixins.
+     */
+    public static float getDurabilityProtectionPercent(int woodcuttingLevel, ItemStack axe) {
+        if (axe == null || axe.isEmpty() || !axe.is(ItemTags.AXES)) return 0.0f;
+
+        double professionChance = Math.min(0.99,
+                Math.max(0, Math.min(99, woodcuttingLevel)) * GatheringSpeed.BONUS_PER_LEVEL);
+        double equipmentChance = CraftingEquipmentManager.getIndestructibleChance(axe);
+        return (float) (Math.min(0.99, professionChance + equipmentChance) * 100.0);
+    }
+
+    /**
+     * Returns the fraction of normal mining progress to apply to the starting log while
+     * Tree Feller is active. The scan sums the mining hardness of every connected log and natural leaf,
+     * so the starting block represents the work for the complete tree and canopy.
+     * Axe tier, Woodcutting level and the axe's Break Speed affix still speed up that work
+     * through the existing Player#getDestroySpeed path.
+     */
+    public static float getBreakProgressMultiplier(
+            Player player,
+            BlockGetter level,
+            BlockPos origin,
+            BlockState originState
+    ) {
+        if (!ConfigManager.isTreeFellerCountingAllTreeBlocksEnabled()) return 1.0f;
+        if (player == null || level == null || origin == null || originState == null
+                || !player.isShiftKeyDown()
+                || !player.getMainHandItem().is(ItemTags.AXES)
+                || !isWoodcuttingLog(originState)) {
+            return 1.0f;
+        }
+
+        int woodcuttingLevel = GatheringSpeed.getSkillLevel(player, Skills.WOODCUTTING);
+        if (!isUnlocked(woodcuttingLevel)) return 1.0f;
+
+        TreeBreakScan scan = getCachedBreakScan(level, origin);
+        if (scan == null || scan.logCount() == 0 || scan.blockCount() <= 1 || !scan.hasNaturalLeaves()) return 1.0f;
+
+        float totalHardness = scan.totalHardness();
+        float originHardness = originState.getDestroySpeed(level, origin);
+        if (totalHardness <= originHardness || originHardness <= 0.0f) return 1.0f;
+
+        // The original break-progress value already contains vanilla Efficiency.
+        // Apply only the extra tier-aware portion while Tree Feller is processing a tree.
+        float efficiencyMultiplier = getTreeFellerEfficiencyProgressMultiplier(player.getMainHandItem());
+        return Math.max(0.001f, Math.min(1.0f,
+                (originHardness / totalHardness) * efficiencyMultiplier));
+    }
+
+    private static TreeBreakScan getCachedBreakScan(BlockGetter level, BlockPos origin) {
+        if (!(level instanceof Level world)) {
+            return scanConnectedTree(level, origin);
+        }
+
+        long gameTime = world.getGameTime();
+        long packedPos = origin.asLong();
+        synchronized (BREAK_SCAN_CACHE) {
+            Map<Long, CachedTreeBreakScan> worldCache = BREAK_SCAN_CACHE.computeIfAbsent(
+                    world, ignored -> new java.util.HashMap<>());
+            CachedTreeBreakScan cached = worldCache.get(packedPos);
+            if (cached != null && gameTime >= cached.gameTime()
+                    && gameTime - cached.gameTime() <= BREAK_SCAN_CACHE_TTL_TICKS) {
+                return cached.scan();
+            }
+        }
+
+        TreeBreakScan scan = scanConnectedTree(level, origin);
+        synchronized (BREAK_SCAN_CACHE) {
+            Map<Long, CachedTreeBreakScan> worldCache = BREAK_SCAN_CACHE.computeIfAbsent(
+                    world, ignored -> new java.util.HashMap<>());
+            worldCache.put(packedPos, new CachedTreeBreakScan(gameTime, scan));
+            if (worldCache.size() > 4096) {
+                worldCache.entrySet().removeIf(entry -> gameTime - entry.getValue().gameTime() > 20L);
+                if (worldCache.size() > 8192) worldCache.clear();
+            }
+        }
+        return scan;
+    }
+
+    private static TreeBreakScan scanConnectedTree(BlockGetter level, BlockPos origin) {
+        if (!(level instanceof LevelReader reader) || !reader.hasChunkAt(origin)) {
+            return new TreeBreakScan(0.0f, 0, 0, false);
+        }
+
+        ArrayDeque<BlockPos> logQueue = new ArrayDeque<>();
+        ArrayDeque<BlockPos> leafQueue = new ArrayDeque<>();
+        Set<Long> visitedLogs = new HashSet<>();
+        Set<Long> visitedLeaves = new HashSet<>();
+        BlockPos start = origin.immutable();
+        logQueue.add(start);
+        visitedLogs.add(start.asLong());
+
+        float totalHardness = 0.0f;
+        int logCount = 0;
+        int blockCount = 0;
+        boolean hasNaturalLeaves = false;
+
+        // Discover the complete connected log structure first, just like Tree Feller.
+        while (!logQueue.isEmpty()) {
+            if (visitedLogs.size() + visitedLeaves.size() > MAX_SCANNED_BLOCKS) {
+                return new TreeBreakScan(0.0f, 0, 0, false);
+            }
+
+            BlockPos current = logQueue.removeFirst();
+            if (!reader.hasChunkAt(current)) continue;
+
+            BlockState state = level.getBlockState(current);
+            if (!isWoodcuttingLog(state) || state.hasBlockEntity()) continue;
+
+            float hardness = state.getDestroySpeed(level, current);
+            if (hardness > 0.0f) totalHardness += hardness;
+            logCount++;
+            blockCount++;
+
+            // Match the actual Tree Feller scan: branches may connect diagonally.
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        if (dx == 0 && dy == 0 && dz == 0) continue;
+
+                        BlockPos neighbor = current.offset(dx, dy, dz);
+                        if (!reader.hasChunkAt(neighbor)) continue;
+
+                        BlockState neighborState = level.getBlockState(neighbor);
+                        if (!isWoodcuttingLog(neighborState) || neighborState.hasBlockEntity()) continue;
+                        if (visitedLogs.add(neighbor.asLong())) logQueue.addLast(neighbor.immutable());
+                    }
+                }
+            }
+
+            // Natural leaves are seeded from face-adjacent logs with vanilla distance 1.
+            for (Direction direction : Direction.values()) {
+                BlockPos leafPos = current.relative(direction);
+                if (!reader.hasChunkAt(leafPos)) continue;
+
+                BlockState leafState = level.getBlockState(leafPos);
+                if (!isNaturalLeaf(leafState) || leafState.hasBlockEntity()) continue;
+                if (leafState.hasProperty(BlockStateProperties.DISTANCE)
+                        && leafState.getValue(BlockStateProperties.DISTANCE) != 1) {
+                    continue;
+                }
+                if (visitedLeaves.add(leafPos.asLong())) leafQueue.addLast(leafPos.immutable());
+            }
+        }
+
+        // Count the natural canopy too: Tree Feller removes these blocks as part of the same action.
+        while (!leafQueue.isEmpty()) {
+            if (visitedLogs.size() + visitedLeaves.size() > MAX_SCANNED_BLOCKS) {
+                return new TreeBreakScan(0.0f, 0, 0, false);
+            }
+
+            BlockPos current = leafQueue.removeFirst();
+            if (!reader.hasChunkAt(current)) continue;
+
+            BlockState state = level.getBlockState(current);
+            if (!isNaturalLeaf(state) || state.hasBlockEntity()) continue;
+
+            float hardness = state.getDestroySpeed(level, current);
+            if (hardness > 0.0f) totalHardness += hardness;
+            blockCount++;
+
+            if (current.getY() >= origin.getY() - 1) hasNaturalLeaves = true;
+
+            int distance = state.hasProperty(BlockStateProperties.DISTANCE)
+                    ? state.getValue(BlockStateProperties.DISTANCE)
+                    : 0;
+            for (Direction direction : Direction.values()) {
+                BlockPos neighbor = current.relative(direction);
+                if (!reader.hasChunkAt(neighbor)) continue;
+                if (visitedLeaves.contains(neighbor.asLong())) continue;
+
+                BlockState neighborState = level.getBlockState(neighbor);
+                if (!isNaturalLeaf(neighborState) || neighborState.hasBlockEntity()) continue;
+                if (neighborState.hasProperty(BlockStateProperties.DISTANCE)) {
+                    int neighborDistance = neighborState.getValue(BlockStateProperties.DISTANCE);
+                    if (neighborDistance != distance + 1 || neighborDistance > 6) continue;
+                }
+                if (visitedLeaves.add(neighbor.asLong())) leafQueue.addLast(neighbor.immutable());
+            }
+        }
+
+        return new TreeBreakScan(totalHardness, logCount, blockCount, hasNaturalLeaves);
     }
 
     public static void register() {
@@ -788,6 +1073,10 @@ public final class TreeFeller {
             );
         }
     }
+
+    private record CachedTreeBreakScan(long gameTime, TreeBreakScan scan) {}
+
+    private record TreeBreakScan(float totalHardness, int logCount, int blockCount, boolean hasNaturalLeaves) {}
 
     private record TreeBlock(
             BlockPos pos,

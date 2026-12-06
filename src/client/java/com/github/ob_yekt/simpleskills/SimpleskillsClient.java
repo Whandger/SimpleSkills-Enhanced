@@ -94,6 +94,8 @@ public class SimpleskillsClient implements ClientModInitializer {
         BlockEntityRenderers.register(OreGrinderContent.BLOCK_ENTITY_TYPE, OreGrinderRenderer::new);
         EntityRendererRegistry.register(PrayerVfxEntity.TYPE, PrayerVfxRenderer::new);
         Keybinds.register();
+        TreeFellerItemTooltip.register();
+        EquipmentLevelTooltip.register();
         KatanaClientRendering.register();
         SkillHudRenderer.register();
         ClientConfig.load();
@@ -104,6 +106,12 @@ public class SimpleskillsClient implements ClientModInitializer {
         AgilityDashHud.register();
         PrayerCooldownHud.register();
         PrayerImpactFeedback.registerClientHooks();
+
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.github.ob_yekt.simpleskills.settings.EquipmentSettingsDataPayload.TYPE,
+                (payload, context) -> context.client().execute(() -> EquipmentSettingsClientState.accept(payload)));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+                client.execute(EquipmentSettingsClientState::clear));
 
         ClientPlayNetworking.registerGlobalReceiver(KatanaStancePayload.TYPE, (payload, context) ->
                 context.client().execute(() -> KatanaClientStanceState.accept(payload)));
@@ -137,7 +145,8 @@ public class SimpleskillsClient implements ClientModInitializer {
         // Gathering Speed: levels pushed by the server (applied in GatheringSpeedMixin)
         ClientPlayNetworking.registerGlobalReceiver(GatheringSpeed.LevelsPayload.TYPE, (payload, context) ->
             context.client().execute(() ->
-                GatheringSpeed.setClientLevels(payload.mining(), payload.woodcutting(), payload.excavating())
+                GatheringSpeed.setClientLevels(payload.mining(), payload.woodcutting(), payload.excavating(),
+                        payload.farming(), payload.defense(), payload.slaying(), payload.ranged(), payload.prayer())
             )
         );
 

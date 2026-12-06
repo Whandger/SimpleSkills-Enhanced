@@ -61,7 +61,7 @@ public abstract class ArmorRestrictionMixin {
 
         Simpleskills.LOGGER.debug("Player {} level for skill {}: {}, required: {}", playerUuid, skill, playerLevel, requiredLevel);
 
-        if (playerLevel < requiredLevel) {
+        if (ConfigManager.isEquipmentLevelRestrictionMode() && playerLevel < requiredLevel) {
             String preventReason = String.format("§6[simpleskills]§f You need %s level %d to equip this item!",
                     requirement.getSkill().getDisplayName(), requiredLevel);
             player.sendSystemMessage(Component.literal(preventReason), true);

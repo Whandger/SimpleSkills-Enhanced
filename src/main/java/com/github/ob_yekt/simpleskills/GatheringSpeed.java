@@ -36,13 +36,15 @@ public final class GatheringSpeed {
 
     public static final float BONUS_PER_LEVEL = 0.01f;
 
-    // Index order inside the level arrays: [MINING, WOODCUTTING, EXCAVATING]
+    // Index order: [MINING, WOODCUTTING, EXCAVATING, FARMING, DEFENSE, SLAYING, RANGED, PRAYER].
+    // This small synchronized cache also feeds the equipment-level penalty calculations.
     private static final Map<UUID, int[]> SERVER_LEVELS = new ConcurrentHashMap<>();
-    private static volatile int[] clientLevels = new int[3];
+    private static volatile int[] clientLevels = new int[8];
 
     // ---------------------------------------------------------------- networking
 
-    public record LevelsPayload(int mining, int woodcutting, int excavating)
+    public record LevelsPayload(int mining, int woodcutting, int excavating,
+                                int farming, int defense, int slaying, int ranged, int prayer)
             implements CustomPacketPayload {
 
         public static final CustomPacketPayload.Type<LevelsPayload> TYPE =
@@ -58,6 +60,11 @@ public final class GatheringSpeed {
                         ByteBufCodecs.VAR_INT, LevelsPayload::mining,
                         ByteBufCodecs.VAR_INT, LevelsPayload::woodcutting,
                         ByteBufCodecs.VAR_INT, LevelsPayload::excavating,
+                        ByteBufCodecs.VAR_INT, LevelsPayload::farming,
+                        ByteBufCodecs.VAR_INT, LevelsPayload::defense,
+                        ByteBufCodecs.VAR_INT, LevelsPayload::slaying,
+                        ByteBufCodecs.VAR_INT, LevelsPayload::ranged,
+                        ByteBufCodecs.VAR_INT, LevelsPayload::prayer,
                         LevelsPayload::new
                 );
 
@@ -82,13 +89,23 @@ public final class GatheringSpeed {
     public static void setClientLevels(
             int mining,
             int woodcutting,
-            int excavating
+            int excavating,
+            int farming,
+            int defense,
+            int slaying,
+            int ranged,
+            int prayer
     ) {
-        clientLevels = new int[]{mining, woodcutting, excavating};
+        clientLevels = new int[]{mining, woodcutting, excavating, farming, defense, slaying, ranged, prayer};
     }
 
     public static void resetClientLevels() {
-        clientLevels = new int[3];
+        clientLevels = new int[8];
+    }
+
+    /** Current client's synchronized Woodcutting level, used by Tree Feller previews. */
+    public static int getClientWoodcuttingLevel() {
+        return Math.max(0, clientLevels[1]);
     }
 
     // ---------------------------------------------------------------- server cache
@@ -105,33 +122,35 @@ public final class GatheringSpeed {
 
         Map<String, DatabaseManager.SkillData> skills = db.getAllSkills(uuid);
 
-        int mining = skills.getOrDefault(
-                Skills.MINING.getId(),
-                new DatabaseManager.SkillData(0, 1)
-        ).level();
-
-        int woodcutting = skills.getOrDefault(
-                Skills.WOODCUTTING.getId(),
-                new DatabaseManager.SkillData(0, 1)
-        ).level();
-
-        int excavating = skills.getOrDefault(
-                Skills.EXCAVATING.getId(),
-                new DatabaseManager.SkillData(0, 1)
-        ).level();
+        int mining = cachedLevel(skills, Skills.MINING);
+        int woodcutting = cachedLevel(skills, Skills.WOODCUTTING);
+        int excavating = cachedLevel(skills, Skills.EXCAVATING);
+        int farming = cachedLevel(skills, Skills.FARMING);
+        int defense = cachedLevel(skills, Skills.DEFENSE);
+        int slaying = cachedLevel(skills, Skills.SLAYING);
+        int ranged = cachedLevel(skills, Skills.RANGED);
+        int prayer = cachedLevel(skills, Skills.PRAYER);
 
         int[] levels = SERVER_LEVELS.computeIfAbsent(
                 player.getUUID(),
-                id -> new int[3]
+                id -> new int[8]
         );
 
         synchronized (levels) {
             levels[0] = mining;
             levels[1] = woodcutting;
             levels[2] = excavating;
+            levels[3] = farming;
+            levels[4] = defense;
+            levels[5] = slaying;
+            levels[6] = ranged;
+            levels[7] = prayer;
         }
-
         sync(player, levels);
+    }
+
+    private static int cachedLevel(Map<String, DatabaseManager.SkillData> skills, Skills skill) {
+        return skills.getOrDefault(skill.getId(), new DatabaseManager.SkillData(0, 1)).level();
     }
 
     private static int indexOf(Skills skill) {
@@ -139,6 +158,11 @@ public final class GatheringSpeed {
             case MINING -> 0;
             case WOODCUTTING -> 1;
             case EXCAVATING -> 2;
+            case FARMING -> 3;
+            case DEFENSE -> 4;
+            case SLAYING -> 5;
+            case RANGED -> 6;
+            case PRAYER -> 7;
             default -> -1;
         };
     }
@@ -155,7 +179,7 @@ public final class GatheringSpeed {
 
         int[] levels = SERVER_LEVELS.computeIfAbsent(
                 player.getUUID(),
-                id -> new int[3]
+                id -> new int[8]
         );
 
         boolean changed;
@@ -180,16 +204,26 @@ public final class GatheringSpeed {
         int mining;
         int woodcutting;
         int excavating;
+        int farming;
+        int defense;
+        int slaying;
+        int ranged;
+        int prayer;
 
         synchronized (levels) {
             mining = levels[0];
             woodcutting = levels[1];
             excavating = levels[2];
+            farming = levels[3];
+            defense = levels[4];
+            slaying = levels[5];
+            ranged = levels[6];
+            prayer = levels[7];
         }
 
         ServerPlayNetworking.send(
                 player,
-                new LevelsPayload(mining, woodcutting, excavating)
+                new LevelsPayload(mining, woodcutting, excavating, farming, defense, slaying, ranged, prayer)
         );
     }
 
@@ -225,22 +259,32 @@ public final class GatheringSpeed {
 
     // ---------------------------------------------------------------- calculation
 
+    /** Returns the already-cached skill level on either logical side. */
+    public static int getSkillLevel(Player player, Skills skill) {
+        return getLevel(player, skill);
+    }
+
     private static int getLevel(Player player, Skills skill) {
         int index = indexOf(skill);
-
-        if (index < 0) return 0;
+        if (index < 0 || player == null) return 0;
 
         if (player.level().isClientSide()) {
-            return clientLevels[index];
+            int[] levels = clientLevels;
+            return index < levels.length ? levels[index] : 0;
         }
 
         int[] levels = SERVER_LEVELS.get(player.getUUID());
-
         if (levels == null) return 0;
-
         synchronized (levels) {
-            return levels[index];
+            return index < levels.length ? levels[index] : 0;
         }
+    }
+
+    /** Current synchronized client level for item tooltips. */
+    public static int getClientSkillLevel(Skills skill) {
+        int index = indexOf(skill);
+        int[] levels = clientLevels;
+        return index < 0 || index >= levels.length ? 0 : levels[index];
     }
 
     private static boolean isCorrectTool(Skills skill, ItemStack stack) {
@@ -250,6 +294,7 @@ public final class GatheringSpeed {
             case MINING -> stack.is(ItemTags.PICKAXES);
             case WOODCUTTING -> stack.is(ItemTags.AXES);
             case EXCAVATING -> stack.is(ItemTags.SHOVELS);
+            case FARMING -> stack.is(ItemTags.HOES);
             default -> false;
         };
     }
@@ -259,14 +304,19 @@ public final class GatheringSpeed {
      *         Mining/Woodcutting/Excavating and the main-hand tool matches it; otherwise 1.0f.
      */
     public static float getMultiplier(Player player, BlockState state) {
-        Skills skill = BlockSkillClassifier.classify(state);
+        ItemStack heldTool = player.getMainHandItem();
+        // Equipment penalties apply to the held tiered tool even on blocks that are not
+        // assigned to that tool's profession (for example, a low-level hoe breaking hay).
+        float equipmentLevelMultiplier = com.github.ob_yekt.simpleskills.managers.EquipmentLevelManager
+                .getToolSpeedMultiplier(player, heldTool);
 
+        Skills skill = BlockSkillClassifier.classify(state);
         if (skill == null || indexOf(skill) < 0) {
-            return 1.0f;
+            return equipmentLevelMultiplier;
         }
 
-        if (!isCorrectTool(skill, player.getMainHandItem())) {
-            return 1.0f;
+        if (!isCorrectTool(skill, heldTool)) {
+            return equipmentLevelMultiplier;
         }
 
         int level = Math.max(
@@ -274,9 +324,13 @@ public final class GatheringSpeed {
                 Math.min(getLevel(player, skill), XPManager.getMaxLevel())
         );
 
-        float professionBonus = level * BONUS_PER_LEVEL;
-        float equipmentBonus = CraftingEquipmentManager.getBreakSpeedBonus(player.getMainHandItem());
-        return 1.0f + professionBonus + equipmentBonus;
+        // Farming keeps its existing harvest progression; it does not gain the gathering
+        // speed-per-level bonus. Its hoe can still receive the under-level equipment penalty.
+        float professionBonus = skill == Skills.FARMING ? 0.0f : level * BONUS_PER_LEVEL;
+        float equipmentBonus = skill == Skills.FARMING
+                ? 0.0f : CraftingEquipmentManager.getBreakSpeedBonus(heldTool);
+        float normalMultiplier = 1.0f + professionBonus + equipmentBonus;
+        return normalMultiplier * equipmentLevelMultiplier;
     }
 
     /**

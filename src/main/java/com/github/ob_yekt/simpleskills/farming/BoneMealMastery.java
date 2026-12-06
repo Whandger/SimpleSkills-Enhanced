@@ -122,7 +122,7 @@ public final class BoneMealMastery {
         }
 
         int level = XPManager.getSkillLevel(player.getStringUUID(), requirement.getSkill());
-        if (level < requirement.getLevel()) {
+        if (ConfigManager.isEquipmentLevelRestrictionMode() && level < requirement.getLevel()) {
             player.sendSystemMessage(Component.literal(String.format(
                     "§6[simpleskills]§f You need %s level %d to use this tool!",
                     requirement.getSkill().getDisplayName(), requirement.getLevel())), true);
