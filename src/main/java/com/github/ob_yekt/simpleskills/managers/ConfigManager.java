@@ -223,7 +223,6 @@ public class ConfigManager {
         specialWeapons.addProperty("bow", 0);
         specialWeapons.addProperty("crossbow", 10);
         specialWeapons.addProperty("trident", 30);
-        specialWeapons.addProperty("mace", 35);
         specialWeapons.addProperty("katana_ultimo_juramento", 40);
         level.add("special_weapons", specialWeapons);
 
@@ -1727,45 +1726,29 @@ private static JsonObject getDefaultArmorRequirements() {
         WeaponRequirement[] defaults = {
                 // Wooden Weapons
                 new WeaponRequirement("minecraft:wooden_sword", "SLAYING", 0),
-                new WeaponRequirement("minecraft:wooden_axe", "SLAYING", 0),
-                new WeaponRequirement("minecraft:wooden_spear", "SLAYING", 0),
 
                 // Golden Weapons
                 new WeaponRequirement("minecraft:golden_sword", "SLAYING", 5),
-                new WeaponRequirement("minecraft:golden_axe", "SLAYING", 5),
-                new WeaponRequirement("minecraft:golden_spear", "SLAYING", 5),
 
                 // Stone Weapons
                 new WeaponRequirement("minecraft:stone_sword", "SLAYING", 10),
-                new WeaponRequirement("minecraft:stone_axe", "SLAYING", 10),
-                new WeaponRequirement("minecraft:stone_spear", "SLAYING", 10),
 
                 // Copper Weapons
                 new WeaponRequirement("minecraft:copper_sword", "SLAYING", 15),
-                new WeaponRequirement("minecraft:copper_axe", "SLAYING", 15),
-                new WeaponRequirement("minecraft:copper_spear", "SLAYING", 15),
 
                 // Iron Weapons
                 new WeaponRequirement("minecraft:iron_sword", "SLAYING", 20),
-                new WeaponRequirement("minecraft:iron_axe", "SLAYING", 20),
-                new WeaponRequirement("minecraft:iron_spear", "SLAYING", 20),
 
                 // Diamond Weapons
                 new WeaponRequirement("minecraft:diamond_sword", "SLAYING", 25),
-                new WeaponRequirement("minecraft:diamond_axe", "SLAYING", 25),
-                new WeaponRequirement("minecraft:diamond_spear", "SLAYING", 25),
 
                 // Netherite Weapons
                 new WeaponRequirement("minecraft:netherite_sword", "SLAYING", 35),
-                new WeaponRequirement("minecraft:netherite_axe", "SLAYING", 35),
-                new WeaponRequirement("minecraft:netherite_spear", "SLAYING", 35),
 
                 // Crimson Crystal weapons: five levels above Netherite.
                 new WeaponRequirement("simpleskills:crimson_crystal_sword", "SLAYING", 40),
-                new WeaponRequirement("simpleskills:crimson_crystal_axe", "SLAYING", 40),
 
                 // Unique / Misc Weapons
-                new WeaponRequirement("minecraft:mace", "SLAYING", 35),
 
                 // Ranged Weapons (grouped separately)
                 new WeaponRequirement("minecraft:bow", "RANGED", 0),
@@ -2145,17 +2128,36 @@ private static JsonObject getDefaultArmorRequirements() {
         return configured;
     }
 
-    /** Gets the requirement for a melee or ranged weapon. */
+    /** Gets the requirement for a sword or ranged weapon. Slaying is sword-only;
+     * axes use their Woodcutting requirement instead of receiving a second combat gate.
+     */
     public static SkillRequirement getWeaponRequirement(String id) {
         if (id == null) return null;
-        SkillRequirement configured = WEAPON_REQUIREMENTS.get(id);
         String path = itemPath(id);
+        SkillRequirement configured = WEAPON_REQUIREMENTS.get(id);
+
+        // Axes are profession tools in this mod. Their requirement and DEBUFF are
+        // handled exclusively by Woodcutting, even though vanilla also allows them to attack.
+        if (path.endsWith("_axe")) return null;
+
+        boolean slayingWeapon = isSlayingWeaponPath(path);
+        boolean rangedWeapon = isRangedWeaponPath(path);
+
+        // Never expose a legacy/custom Slaying requirement on non-sword items.
+        if (configured != null && configured.getSkill() == Skills.SLAYING && !slayingWeapon) {
+            configured = null;
+        }
+
         int specialLevel = getOptionalLevelRequirement("special_weapons", path, -1);
         if (specialLevel >= 0) {
             int prestige = configured == null ? 0 : configured.getRequiredPrestige();
-            Skills skill = path.equals("bow") || path.equals("crossbow") || path.equals("trident")
-                    ? Skills.RANGED : Skills.SLAYING;
-            return new SkillRequirement(skill, specialLevel, null, prestige);
+            if (rangedWeapon) {
+                return new SkillRequirement(Skills.RANGED, specialLevel, null, prestige);
+            }
+            if (slayingWeapon) {
+                return new SkillRequirement(Skills.SLAYING, specialLevel, null, prestige);
+            }
+            return configured;
         }
 
         String tier = getWeaponTier(path);
@@ -2163,12 +2165,29 @@ private static JsonObject getDefaultArmorRequirements() {
             int fallback = configured != null ? configured.getLevel() : defaultTierLevel("weapons", tier);
             if (fallback >= 0) {
                 int prestige = configured == null ? 0 : configured.getRequiredPrestige();
-                Skills skill = (path.endsWith("_bow") || path.endsWith("_crossbow"))
-                        ? Skills.RANGED : Skills.SLAYING;
-                return new SkillRequirement(skill, getLevelRequirement("weapons", tier, fallback), null, prestige);
+                if (rangedWeapon) {
+                    return new SkillRequirement(Skills.RANGED,
+                            getLevelRequirement("weapons", tier, fallback), null, prestige);
+                }
+                if (slayingWeapon) {
+                    return new SkillRequirement(Skills.SLAYING,
+                            getLevelRequirement("weapons", tier, fallback), null, prestige);
+                }
+                return configured;
             }
         }
+
         return configured;
+    }
+
+    private static boolean isSlayingWeaponPath(String path) {
+        return path.equals("sword") || path.endsWith("_sword") || path.contains("katana");
+    }
+
+    private static boolean isRangedWeaponPath(String path) {
+        return path.equals("bow") || path.endsWith("_bow")
+                || path.equals("crossbow") || path.endsWith("_crossbow")
+                || path.equals("trident") || path.endsWith("_trident");
     }
 
     private static String itemPath(String id) {
@@ -2201,16 +2220,16 @@ private static JsonObject getDefaultArmorRequirements() {
         return null;
     }
 
+    /** Global weapon tiers apply to swords only; axes use tools and spears need an explicit custom rule. */
     private static String getWeaponTier(String path) {
-        if (path.startsWith("crimson_crystal_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "crimson_crystal";
-        if (path.startsWith("netherite_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "netherite";
-        if (path.startsWith("diamond_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "diamond";
-        if (path.startsWith("iron_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "iron";
-        if (path.startsWith("copper_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "copper";
-        if (path.startsWith("stone_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "stone";
-        if (path.startsWith("golden_") && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "gold";
-        if ((path.startsWith("wooden_") || path.startsWith("wood_"))
-                && (path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear"))) return "wood";
+        if (path.startsWith("crimson_crystal_") && path.endsWith("_sword")) return "crimson_crystal";
+        if (path.startsWith("netherite_") && path.endsWith("_sword")) return "netherite";
+        if (path.startsWith("diamond_") && path.endsWith("_sword")) return "diamond";
+        if (path.startsWith("iron_") && path.endsWith("_sword")) return "iron";
+        if (path.startsWith("copper_") && path.endsWith("_sword")) return "copper";
+        if (path.startsWith("stone_") && path.endsWith("_sword")) return "stone";
+        if (path.startsWith("golden_") && path.endsWith("_sword")) return "gold";
+        if ((path.startsWith("wooden_") || path.startsWith("wood_")) && path.endsWith("_sword")) return "wood";
         return null;
     }
 

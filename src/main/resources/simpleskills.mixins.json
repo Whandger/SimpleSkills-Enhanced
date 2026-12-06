@@ -21,6 +21,7 @@
     "CraftingTenacityMixin",
     "CraftingFreezeTenacityMixin",
     "CraftingArmorPenetrationMixin",
+    "EquipmentArmorAttributeMixin",
     "GatheringDurabilityMixin",
     "CraftingIndestructibleMixin",
     "LivingEntityDamageCooldownAccessor",

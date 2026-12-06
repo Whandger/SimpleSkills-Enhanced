@@ -581,20 +581,23 @@ public class EventHandlers {
 
                     SkillRequirement requirement = ConfigManager.getWeaponRequirement(weaponId);
 
-                    skill = (requirement != null
-                            && requirement.getSkill() == Skills.RANGED)
-                                    ? Skills.RANGED
-                                    : Skills.SLAYING;
-
-                    xpMultiplier = skill == Skills.RANGED
-                            ? xpPerDamageRanged
-                            : xpPerDamageSlaying;
-
-                    minDamage = skill == Skills.RANGED
-                            ? minDamageRanged
-                            : minDamageSlaying;
-
-                    xp = (int) (amount * xpMultiplier);
+                    // Combat profession XP follows the item's actual profession requirement.
+                    // Slaying is reserved for swords (including the custom katana); axes
+                    // remain Woodcutting tools and unqualified melee items grant no Slaying XP.
+                    if (requirement != null
+                            && (requirement.getSkill() == Skills.SLAYING
+                            || requirement.getSkill() == Skills.RANGED)) {
+                        skill = requirement.getSkill();
+                        xpMultiplier = skill == Skills.RANGED
+                                ? xpPerDamageRanged
+                                : xpPerDamageSlaying;
+                        minDamage = skill == Skills.RANGED
+                                ? minDamageRanged
+                                : minDamageSlaying;
+                        xp = (int) (amount * xpMultiplier);
+                    } else {
+                        attacker = null;
+                    }
                 }
 
                 if (attacker != null && amount >= minDamage) {

@@ -72,15 +72,17 @@ public final class EquipmentLevelManager {
     }
 
     /**
-     * Returns the weighted effectiveness of currently worn armor for a given attribute.
-     * Each piece contributes its own fraction of the total, so a low-level helmet does not
-     * impose the same penalty as an under-level chestplate with much more armor value.
+     * Returns the amount to subtract from the entity's live armor attribute because of
+     * under-level armor pieces. The adjustment is applied at attribute-read time, so the
+     * HUD armor icons and vanilla damage calculation both see the reduced Armor value.
+     *
+     * Only contributions coming from worn armor pieces are reduced; unrelated Armor
+     * bonuses granted by skills or other systems remain intact.
      */
-    public static double getArmorAttributeMultiplier(LivingEntity entity, Holder<Attribute> attribute) {
-        if (!(entity instanceof Player player) || !ConfigManager.isEquipmentDebuffMode()) return 1.0D;
+    public static double getArmorAttributeAdjustment(LivingEntity entity, Holder<Attribute> attribute) {
+        if (!(entity instanceof Player player) || !ConfigManager.isEquipmentDebuffMode()) return 0.0D;
 
-        double total = 0.0D;
-        double effective = 0.0D;
+        double reduction = 0.0D;
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             if (!slot.isArmor()) continue;
             ItemStack stack = player.getItemBySlot(slot);
@@ -94,11 +96,10 @@ public final class EquipmentLevelManager {
             String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
             SkillRequirement requirement = ConfigManager.getArmorRequirement(itemId);
             float penalty = getPenaltyPercent(player, requirement);
-            total += contribution;
-            effective += contribution * (1.0D - penalty / 100.0D);
+            reduction += contribution * (penalty / 100.0D);
         }
 
-        return total > 0.0D ? Math.max(0.0D, Math.min(1.0D, effective / total)) : 1.0D;
+        return -Math.max(0.0D, reduction);
     }
 
     /** Returns the Slowness amplifier, or -1 when equipped armor is not far enough above its profession requirement. */

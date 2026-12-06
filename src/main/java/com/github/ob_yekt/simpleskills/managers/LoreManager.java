@@ -55,8 +55,8 @@ public class LoreManager {
         List<Component> currentLore = currentLoreComponent.lines();
         List<Component> generatedRequirements = new ArrayList<>();
 
-        // Some items serve two professions (for example, an axe is both a Woodcutting
-        // tool and a Slaying weapon), so preserve every relevant requirement in the lore.
+        // Keep each item's profession requirement accurate. Axes are handled as
+        // Woodcutting tools; Slaying requirements are reserved for swords.
         for (SkillRequirement requirement : requirements) {
             String skillName = requirement.getSkill().getId().substring(0, 1).toUpperCase()
                     + requirement.getSkill().getId().substring(1).toLowerCase();
