@@ -116,6 +116,35 @@ public class ConfigManager {
     }
 
     /**
+     * Moves the old walking Defense XP value from combat_config.json into config.json
+     * the first time the new global Defense settings section is introduced.
+     */
+    private static void migrateLegacyDefenseWalkingXp(JsonObject loadedFeatureConfig) {
+        try {
+            JsonObject defense = loadedFeatureConfig.has("defense")
+                    && loadedFeatureConfig.get("defense").isJsonObject()
+                    ? loadedFeatureConfig.getAsJsonObject("defense") : new JsonObject();
+            if (defense.has("walking_xp_per_100_blocks_per_armor_piece")) return;
+
+            Path legacyPath = CONFIG_DIR.resolve("combat_config.json");
+            if (!Files.exists(legacyPath)) return;
+            JsonObject legacy = loadJsonFile(legacyPath, new JsonObject());
+            if (!legacy.has("defense_xp_per_100_blocks_per_armor_piece")
+                    || !legacy.get("defense_xp_per_100_blocks_per_armor_piece").isJsonPrimitive()
+                    || !legacy.getAsJsonPrimitive("defense_xp_per_100_blocks_per_armor_piece").isNumber()) return;
+
+            double oldValue = legacy.get("defense_xp_per_100_blocks_per_armor_piece").getAsDouble();
+            if (!Double.isFinite(oldValue)) return;
+            defense.addProperty("walking_xp_per_100_blocks_per_armor_piece",
+                    Math.max(0.0D, Math.min(5000.0D, oldValue)));
+            loadedFeatureConfig.add("defense", defense);
+            Simpleskills.LOGGER.info("Migrated passive Defense XP setting from combat_config.json to config.json");
+        } catch (Exception exception) {
+            Simpleskills.LOGGER.warn("Could not migrate legacy Defense walking XP setting: {}", exception.getMessage());
+        }
+    }
+
+    /**
      * Loads the feature configuration from config.json.
      */
     private static void loadFeatureConfig() {
@@ -123,13 +152,14 @@ public class ConfigManager {
         try {
             JsonObject defaultConfig = getDefaultFeatureConfig();
             JsonObject loadedConfig = loadJsonFile(filePath, defaultConfig);
+            migrateLegacyDefenseWalkingXp(loadedConfig);
             // Recursively merge defaults so new nested level/game settings also appear
             // in existing installations without overwriting values already configured.
             mergeDefaultsRecursively(loadedConfig, defaultConfig);
-            // Keep the two equipment progression sections at the top of config.json:
-            // requirements first, then the enforcement mode.
+            // Keep the global equipment/profession settings together at the top of config.json.
+            // Woodcutting is intentionally listed before Level and Game in the UI/config.
             JsonObject orderedConfig = new JsonObject();
-            for (String key : List.of("level", "game")) {
+            for (String key : List.of("woodcutting", "level", "game", "defense")) {
                 if (loadedConfig.has(key)) orderedConfig.add(key, loadedConfig.get(key).deepCopy());
             }
             for (Map.Entry<String, JsonElement> entry : loadedConfig.entrySet()) {
@@ -180,6 +210,11 @@ public class ConfigManager {
      */
     private static JsonObject getDefaultFeatureConfig() {
         JsonObject json = new JsonObject();
+
+        // Global Woodcutting settings shown in the O menu.
+        JsonObject woodcutting = new JsonObject();
+        woodcutting.addProperty("count_all_tree_blocks", true);
+        json.add("woodcutting", woodcutting);
 
         // Global equipment level requirements. These values replace scattered per-item
         // defaults for vanilla and SimpleSkills equipment tiers, while legacy JSON files
@@ -247,6 +282,11 @@ public class ConfigManager {
         game.addProperty("armor_slowness_level_gap", 10);
         game.addProperty("armor_slowness_max_amplifier", 2);
         json.add("game", game);
+
+        // Global Defense progression settings shown in the O menu.
+        JsonObject defense = new JsonObject();
+        defense.addProperty("walking_xp_per_100_blocks_per_armor_piece", 50.0);
+        json.add("defense", defense);
 
         json.addProperty("xp_notifications_enabled", true);
         json.addProperty("xp_notification_threshold", 10);
@@ -525,8 +565,14 @@ public class ConfigManager {
     private static void loadCombatConfig() {
         Path filePath = CONFIG_DIR.resolve("combat_config.json");
         try {
-            combatConfig = loadJsonFile(filePath, getDefaultCombatConfig());
-            Simpleskills.LOGGER.info("Loaded combat_config.json");
+            JsonObject defaults = getDefaultCombatConfig();
+            combatConfig = loadJsonFile(filePath, defaults);
+            if (combatConfig == null) combatConfig = defaults.deepCopy();
+            mergeDefaultsRecursively(combatConfig, defaults);
+            try (FileWriter writer = new FileWriter(filePath.toFile())) {
+                GSON.toJson(combatConfig, writer);
+            }
+            Simpleskills.LOGGER.info("Loaded and merged combat_config.json");
         } catch (JsonSyntaxException e) {
             Simpleskills.LOGGER.error("JSON syntax error in combat_config.json: {}", e.getMessage());
             combatConfig = getDefaultCombatConfig(); // Fallback to defaults
@@ -2059,10 +2105,29 @@ private static JsonObject getDefaultArmorRequirements() {
      * Gets the requirement for a tool.
      */
     public static SkillRequirement getToolRequirement(String id) {
-        if (id == null || isShieldPath(itemPath(id))) return null;
+        if (id == null) return null;
+        String path = itemPath(id);
+        if (isShieldPath(path)) return null;
+
         SkillRequirement configured = TOOL_REQUIREMENTS.get(id);
         SkillRequirement global = getGlobalToolRequirement(id, configured);
-        return global != null ? global : configured;
+        if (global != null) return global;
+
+        // Legacy requirement files can contain stale or misclassified entries. Only
+        // accept them when they match the profession associated with the actual tool type.
+        Skills expectedSkill = getExpectedToolSkill(path);
+        if (expectedSkill != null) {
+            return configured != null && configured.getSkill() == expectedSkill ? configured : null;
+        }
+        return null;
+    }
+
+    private static Skills getExpectedToolSkill(String path) {
+        if (path.endsWith("_pickaxe")) return Skills.MINING;
+        if (path.endsWith("_axe")) return Skills.WOODCUTTING;
+        if (path.endsWith("_shovel")) return Skills.EXCAVATING;
+        if (path.endsWith("_hoe")) return Skills.FARMING;
+        return null;
     }
 
     /** Gets the dedicated Defense requirement for vanilla and SimpleSkills shields. */
@@ -2096,17 +2161,21 @@ private static JsonObject getDefaultArmorRequirements() {
 
         String tier = getToolArmorTier(path);
         if (tier == null) return null;
-        int fallback = configured != null ? configured.getLevel() : defaultTierLevel("tools", tier);
+        boolean matchingLegacyRequirement = configured != null && configured.getSkill() == skill;
+        int fallback = matchingLegacyRequirement ? configured.getLevel() : defaultTierLevel("tools", tier);
         if (fallback < 0) return null;
-        int prestige = configured == null ? 0 : configured.getRequiredPrestige();
+        int prestige = matchingLegacyRequirement ? configured.getRequiredPrestige() : 0;
         return new SkillRequirement(skill, getLevelRequirement("tools", tier, fallback), null, prestige);
     }
 
     /** Gets the requirement for an armor piece. */
     public static SkillRequirement getArmorRequirement(String id) {
         if (id == null) return null;
-        SkillRequirement configured = ARMOR_REQUIREMENTS.get(id);
         String path = itemPath(id);
+        // Armor requirements must never leak onto tools or weapons that merely share
+        // a material prefix (e.g. diamond_pickaxe or crimson_crystal_sword).
+        if (!isArmorItemPath(path) && !path.equals("elytra")) return null;
+        SkillRequirement configured = ARMOR_REQUIREMENTS.get(id);
         int specialArmorLevel = getOptionalLevelRequirement("special_armor", path, -1);
         if (specialArmorLevel >= 0) {
             int fallback = configured != null ? configured.getLevel() : specialArmorLevel;
@@ -2117,6 +2186,7 @@ private static JsonObject getDefaultArmorRequirements() {
                     getLevelRequirement("special_armor", path, fallback), null, prestige);
         }
 
+        if (configured != null && configured.getSkill() != Skills.DEFENSE) configured = null;
         String tier = getArmorTier(path);
         if (tier != null) {
             int fallback = configured != null ? configured.getLevel() : defaultTierLevel("armor", tier);
@@ -2125,7 +2195,7 @@ private static JsonObject getDefaultArmorRequirements() {
                 return new SkillRequirement(Skills.DEFENSE, getLevelRequirement("armor", tier, fallback), null, prestige);
             }
         }
-        return configured;
+        return configured != null && configured.getSkill() == Skills.DEFENSE ? configured : null;
     }
 
     /** Gets the requirement for a sword or ranged weapon. Slaying is sword-only;
@@ -2142,11 +2212,11 @@ private static JsonObject getDefaultArmorRequirements() {
 
         boolean slayingWeapon = isSlayingWeaponPath(path);
         boolean rangedWeapon = isRangedWeaponPath(path);
+        if (!slayingWeapon && !rangedWeapon) return null;
 
-        // Never expose a legacy/custom Slaying requirement on non-sword items.
-        if (configured != null && configured.getSkill() == Skills.SLAYING && !slayingWeapon) {
-            configured = null;
-        }
+        Skills expectedSkill = slayingWeapon ? Skills.SLAYING : Skills.RANGED;
+        // Prevent legacy entries from attaching Defense/Slaying to the wrong item type.
+        if (configured != null && configured.getSkill() != expectedSkill) configured = null;
 
         int specialLevel = getOptionalLevelRequirement("special_weapons", path, -1);
         if (specialLevel >= 0) {
@@ -2177,7 +2247,7 @@ private static JsonObject getDefaultArmorRequirements() {
             }
         }
 
-        return configured;
+        return configured != null && configured.getSkill() == expectedSkill ? configured : null;
     }
 
     private static boolean isSlayingWeaponPath(String path) {
@@ -2207,7 +2277,13 @@ private static JsonObject getDefaultArmorRequirements() {
         return null;
     }
 
+    private static boolean isArmorItemPath(String path) {
+        return path.endsWith("_helmet") || path.endsWith("_chestplate")
+                || path.endsWith("_leggings") || path.endsWith("_boots");
+    }
+
     private static String getArmorTier(String path) {
+        if (!isArmorItemPath(path)) return null;
         if (path.startsWith("crimson_crystal_")) return "crimson_crystal";
         if (path.startsWith("netherite_")) return "netherite";
         if (path.startsWith("diamond_")) return "diamond";
@@ -2349,6 +2425,29 @@ private static JsonObject getDefaultArmorRequirements() {
         return !isEquipmentDebuffMode();
     }
 
+    /** Whether Tree Feller should add the hardness of the complete tree to the first log. */
+    public static boolean isTreeFellerCountingAllTreeBlocksEnabled() {
+        try {
+            JsonObject woodcutting = featureConfig.getAsJsonObject("woodcutting");
+            return woodcutting == null || !woodcutting.has("count_all_tree_blocks")
+                    || woodcutting.get("count_all_tree_blocks").getAsBoolean();
+        } catch (RuntimeException ignored) {
+            return true;
+        }
+    }
+
+    /** Global passive Defense XP earned for each armor piece per 100 blocks walked. */
+    public static double getDefenseWalkingXpPer100BlocksPerArmorPiece() {
+        try {
+            JsonObject defense = featureConfig.getAsJsonObject("defense");
+            if (defense == null || !defense.has("walking_xp_per_100_blocks_per_armor_piece")) return 50.0D;
+            double value = defense.get("walking_xp_per_100_blocks_per_armor_piece").getAsDouble();
+            return Double.isFinite(value) ? Math.max(0.0D, Math.min(5000.0D, value)) : 50.0D;
+        } catch (RuntimeException ignored) {
+            return 50.0D;
+        }
+    }
+
     public static float getEquipmentDebuffPerMissingLevelPercent() {
         return getGameFloat("debuff_per_missing_level_percent", 1.5f);
     }
@@ -2389,39 +2488,55 @@ private static JsonObject getDefaultArmorRequirements() {
             if (featureConfig == null || featureConfig.size() == 0) {
                 featureConfig = getDefaultFeatureConfig();
             }
-            if (incoming.has("level") && incoming.get("level").isJsonObject()) {
-                featureConfig.add("level", incoming.getAsJsonObject("level").deepCopy());
-            }
-            if (incoming.has("game") && incoming.get("game").isJsonObject()) {
-                featureConfig.add("game", incoming.getAsJsonObject("game").deepCopy());
+            for (String section : List.of("woodcutting", "level", "game", "defense")) {
+                if (incoming.has(section) && incoming.get(section).isJsonObject()) {
+                    featureConfig.add(section, incoming.getAsJsonObject(section).deepCopy());
+                }
             }
         } catch (RuntimeException exception) {
             Simpleskills.LOGGER.warn("Could not apply server equipment settings on client: {}", exception.getMessage());
         }
     }
 
-    /** Returns only the two server-wide sections editable from the O settings screen. */
+    /** Returns the server-wide Woodcutting, Level, Game and Defense settings for the O menu. */
     public static JsonObject getEquipmentSettingsSnapshot() {
         JsonObject snapshot = new JsonObject();
-        JsonObject level = featureConfig != null && featureConfig.has("level")
-                && featureConfig.get("level").isJsonObject()
-                ? featureConfig.getAsJsonObject("level") : new JsonObject();
-        JsonObject game = featureConfig != null && featureConfig.has("game")
-                && featureConfig.get("game").isJsonObject()
-                ? featureConfig.getAsJsonObject("game") : new JsonObject();
-        snapshot.add("level", level.deepCopy());
-        snapshot.add("game", game.deepCopy());
+        for (String section : List.of("woodcutting", "level", "game", "defense")) {
+            JsonObject value = featureConfig != null && featureConfig.has(section)
+                    && featureConfig.get(section).isJsonObject()
+                    ? featureConfig.getAsJsonObject(section) : new JsonObject();
+            snapshot.add(section, value.deepCopy());
+        }
         return snapshot;
     }
 
     /**
-     * Applies a validated level/game-only update received from an operator through the O menu.
+     * Applies validated global settings received from an operator through the O menu.
      * Existing JSON keys are the allow-list, so a client cannot inject arbitrary config options.
      */
     public static boolean updateEquipmentSettingsFromJson(String json) {
         try {
             JsonObject incoming = JsonParser.parseString(json).getAsJsonObject();
             if (featureConfig == null) return false;
+
+            JsonObject targetWoodcutting = featureConfig.getAsJsonObject("woodcutting");
+            JsonObject incomingWoodcutting = incoming.has("woodcutting") && incoming.get("woodcutting").isJsonObject()
+                    ? incoming.getAsJsonObject("woodcutting") : null;
+            if (targetWoodcutting != null && incomingWoodcutting != null
+                    && incomingWoodcutting.has("count_all_tree_blocks")
+                    && incomingWoodcutting.get("count_all_tree_blocks").isJsonPrimitive()
+                    && incomingWoodcutting.getAsJsonPrimitive("count_all_tree_blocks").isBoolean()) {
+                targetWoodcutting.addProperty("count_all_tree_blocks",
+                        incomingWoodcutting.get("count_all_tree_blocks").getAsBoolean());
+            }
+
+            JsonObject targetDefense = featureConfig.getAsJsonObject("defense");
+            JsonObject incomingDefense = incoming.has("defense") && incoming.get("defense").isJsonObject()
+                    ? incoming.getAsJsonObject("defense") : null;
+            if (targetDefense != null && incomingDefense != null) {
+                updateBoundedDouble(targetDefense, incomingDefense,
+                        "walking_xp_per_100_blocks_per_armor_piece", 0.0D, 5000.0D);
+            }
 
             JsonObject targetLevel = featureConfig.getAsJsonObject("level");
             JsonObject incomingLevel = incoming.has("level") && incoming.get("level").isJsonObject()
@@ -2470,6 +2585,14 @@ private static JsonObject getDefaultArmorRequirements() {
             Simpleskills.LOGGER.warn("Rejected equipment settings update: {}", exception.getMessage());
             return false;
         }
+    }
+
+    private static void updateBoundedDouble(JsonObject target, JsonObject incoming, String key,
+                                            double minimum, double maximum) {
+        if (!incoming.has(key) || !incoming.get(key).isJsonPrimitive()
+                || !incoming.getAsJsonPrimitive(key).isNumber()) return;
+        double value = incoming.get(key).getAsDouble();
+        if (Double.isFinite(value)) target.addProperty(key, Math.max(minimum, Math.min(maximum, value)));
     }
 
     private static void updateBoundedFloat(JsonObject target, JsonObject incoming, String key,

@@ -2,6 +2,7 @@ package com.github.ob_yekt.simpleskills.events;
 
 import com.github.ob_yekt.simpleskills.Defense;
 import com.github.ob_yekt.simpleskills.abyss.item.CrimsonRuneItem;
+import com.github.ob_yekt.simpleskills.abyss.AbyssWorldgen;
 import com.github.ob_yekt.simpleskills.GatheringSpeed;
 import com.github.ob_yekt.simpleskills.Ranged;
 import com.github.ob_yekt.simpleskills.Simpleskills;
@@ -32,7 +33,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -101,6 +101,16 @@ public class EventHandlers {
             ItemStack mainHandStack = serverPlayer.getMainHandItem();
             if (!mainHandStack.isEmpty()) {
                 toolId = BuiltInRegistries.ITEM.getKey(mainHandStack.getItem()).toString();
+            }
+
+            // The Abyss is a hard progression gate in both RESTRICT and DEBUFF modes:
+            // its natural pickaxe-mineable layer and explicit biome rocks/ores/crystals
+            // require a Netherite or Crimson Crystal pickaxe.
+            if (AbyssWorldgen.isAbyssMiningTarget(world, pos, state)
+                    && !AbyssWorldgen.isAllowedAbyssPickaxe(mainHandStack)) {
+                serverPlayer.sendSystemMessage(
+                        Component.translatable("message.simpleskills.abyss.netherite_pickaxe_required"), true);
+                return false;
             }
 
             // --- 1) Check tool requirement first ---

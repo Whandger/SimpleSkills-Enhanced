@@ -41,16 +41,13 @@ public class LoreManager {
             return;
         }
 
-        if (!isItemRequirementsInTooltipsEnabled()) {
-            return;
-        }
-
         String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        List<SkillRequirement> requirements = getItemRequirements(itemId);
-        if (requirements.isEmpty()) {
-            return;
-        }
+        List<SkillRequirement> requirements = isItemRequirementsInTooltipsEnabled()
+                ? getItemRequirements(itemId) : List.of();
 
+        // Refresh generated requirement lore even when the item no longer has a requirement.
+        // This removes stale lines such as "Requires Defense" from older mod versions after
+        // the item-to-profession mapping has been corrected.
         ItemLore currentLoreComponent = stack.getOrDefault(DataComponents.LORE, new ItemLore(List.of()));
         List<Component> currentLore = currentLoreComponent.lines();
         List<Component> generatedRequirements = new ArrayList<>();
@@ -67,21 +64,17 @@ public class LoreManager {
             generatedRequirements.add(Component.literal(loreText).withStyle(ChatFormatting.GRAY));
         }
 
-        boolean requirementsAlreadyMatch = currentLore.stream()
-                .filter(line -> line.getString().startsWith(LORE_PREFIX))
-                .map(Component::getString)
-                .toList()
-                .equals(generatedRequirements.stream().map(Component::getString).toList());
-        if (requirementsAlreadyMatch) {
-            return;
-        }
-
         List<Component> updatedLore = new ArrayList<>(generatedRequirements);
         currentLore.stream()
                 .filter(line -> !line.getString().startsWith(LORE_PREFIX))
                 .forEach(updatedLore::add);
+
+        boolean loreAlreadyMatches = currentLore.stream().map(Component::getString).toList()
+                .equals(updatedLore.stream().map(Component::getString).toList());
+        if (loreAlreadyMatches) return;
+
         stack.set(DataComponents.LORE, new ItemLore(updatedLore));
-        Simpleskills.LOGGER.debug("Applied skill requirement lore to item: {}", itemId);
+        Simpleskills.LOGGER.debug("Refreshed skill requirement lore for item: {}", itemId);
     }
 
     /**

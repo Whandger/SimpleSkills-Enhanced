@@ -14,10 +14,10 @@ import java.util.Locale;
 
 /**
  * SimpleSkills settings opened with O. Client preferences remain local, while the Game and Level
- * tabs edit the server-owned equipment progression config (operators only).
+ * Woodcutting, Defense, Level and Game tabs edit server-owned progression settings (operators only).
  */
 public final class ClientSettingsScreen extends Screen {
-    private static final int PANEL_WIDTH = 480;
+    private static final int PANEL_WIDTH = 560;
     private static final int PANEL_HEIGHT = 320;
 
     private static final int SIDE = 14;
@@ -69,6 +69,8 @@ public final class ClientSettingsScreen extends Screen {
         CRAFTING("gui.simpleskills.settings.tab.crafting"),
         FISHING("skill.simpleskills.name.fishing"),
         ENCHANTING("skill.simpleskills.name.enchanting"),
+        WOODCUTTING("gui.simpleskills.settings.tab.woodcutting"),
+        DEFENSE("gui.simpleskills.settings.tab.defense"),
         HUD("gui.simpleskills.settings.tab.hud"),
         LEVEL("gui.simpleskills.settings.tab.level"),
         GAME("gui.simpleskills.settings.tab.game");
@@ -209,8 +211,10 @@ public final class ClientSettingsScreen extends Screen {
                     "gui.simpleskills.settings.enchanting.minigame_off",
                     ClientConfig.isEnchantingMinigameEnabled());
             case HUD -> drawHudTab(graphics, localX, localY);
-            case GAME -> drawGameTab(graphics, localX, localY);
+            case WOODCUTTING -> drawWoodcuttingTab(graphics, localX, localY);
             case LEVEL -> drawLevelTab(graphics, localX, localY);
+            case GAME -> drawGameTab(graphics, localX, localY);
+            case DEFENSE -> drawDefenseTab(graphics, localX, localY);
         }
     }
 
@@ -256,6 +260,70 @@ public final class ClientSettingsScreen extends Screen {
         Component label2 = Component.translatable(
                 on ? "gui.simpleskills.settings.state_on" : "gui.simpleskills.settings.state_off");
         centeredIn(graphics, label2, BUTTON_X, HUD_ROW2_Y + 5, BUTTON_W, border2);
+    }
+
+    private void drawWoodcuttingTab(GuiGraphicsExtractor graphics, double localX, double localY) {
+        JsonObject snapshot = EquipmentSettingsClientState.getSnapshot();
+        if (snapshot == null || !snapshot.has("woodcutting")
+                || !snapshot.get("woodcutting").isJsonObject()) {
+            drawSettingsUnavailable(graphics);
+            return;
+        }
+
+        JsonObject woodcutting = snapshot.getAsJsonObject("woodcutting");
+        boolean enabled = !woodcutting.has("count_all_tree_blocks")
+                || getBoolean(woodcutting, "count_all_tree_blocks", true);
+        boolean editable = EquipmentSettingsClientState.canEdit();
+
+        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.woodcutting.count_all_blocks"),
+                SIDE + 2, BUTTON_Y + 5, TEXT, true);
+        drawWrapped(graphics, Component.translatable("gui.simpleskills.settings.woodcutting.count_all_blocks_desc"),
+                SIDE + 2, 80, PANEL_WIDTH - (SIDE + 2) * 2, MUTED, 11);
+
+        boolean hover = inside(localX, localY, BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H);
+        int border = !editable ? DISABLED
+                : enabled ? (hover ? GOLD_BRIGHT : ON_GREEN) : (hover ? 0xFFFF9AA4 : OFF_RED);
+        drawButton(graphics, BUTTON_Y, border, hover && editable);
+        Component label = Component.translatable(enabled
+                ? "gui.simpleskills.settings.state_on" : "gui.simpleskills.settings.state_off");
+        centeredIn(graphics, label, BUTTON_X, BUTTON_Y + 5, BUTTON_W, editable ? border : MUTED);
+
+        graphics.text(this.font, Component.translatable(enabled
+                        ? "gui.simpleskills.settings.woodcutting.enabled_hint"
+                        : "gui.simpleskills.settings.woodcutting.disabled_hint"),
+                SIDE + 2, 112, enabled ? MUTED : WARN, false);
+        graphics.text(this.font, Component.translatable(editable
+                        ? "gui.simpleskills.settings.server.changes_save"
+                        : "gui.simpleskills.settings.server.read_only"),
+                SIDE + 2, 270, editable ? MUTED : WARN, false);
+    }
+
+    private void drawDefenseTab(GuiGraphicsExtractor graphics, double localX, double localY) {
+        JsonObject snapshot = EquipmentSettingsClientState.getSnapshot();
+        if (snapshot == null || !snapshot.has("defense") || !snapshot.get("defense").isJsonObject()) {
+            drawSettingsUnavailable(graphics);
+            return;
+        }
+
+        JsonObject defense = snapshot.getAsJsonObject("defense");
+        boolean editable = EquipmentSettingsClientState.canEdit();
+        float xp = getFloat(defense, "walking_xp_per_100_blocks_per_armor_piece", 50.0F);
+
+        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.defense.walking_xp"),
+                SIDE + 2, 76, TEXT, true);
+        drawWrapped(graphics, Component.translatable("gui.simpleskills.settings.defense.walking_xp_desc"),
+                SIDE + 2, 94, PANEL_WIDTH - (SIDE + 2) * 2, MUTED, 11);
+        drawGameSetting(graphics, localX, localY, 144,
+                "gui.simpleskills.settings.defense.xp_per_piece",
+                String.format(Locale.ROOT, "%.0f XP", xp), editable);
+
+        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.defense.full_set_preview",
+                        String.format(Locale.ROOT, "%.0f", xp * 4.0F)),
+                SIDE + 2, 184, GOLD_BRIGHT, false);
+        graphics.text(this.font, Component.translatable(editable
+                        ? "gui.simpleskills.settings.server.changes_save"
+                        : "gui.simpleskills.settings.server.read_only"),
+                SIDE + 2, 270, editable ? MUTED : WARN, false);
     }
 
     private void drawGameTab(GuiGraphicsExtractor graphics, double localX, double localY) {
@@ -437,7 +505,10 @@ public final class ClientSettingsScreen extends Screen {
             if (inside(localX, localY, tabX(i), TAB_Y, tabWidth(), TAB_H)) {
                 if (activeTab != tabs[i]) {
                     activeTab = tabs[i];
-                    if (activeTab == Tab.GAME || activeTab == Tab.LEVEL) EquipmentSettingsClientState.request();
+                    if (activeTab == Tab.WOODCUTTING || activeTab == Tab.LEVEL
+                            || activeTab == Tab.GAME || activeTab == Tab.DEFENSE) {
+                        EquipmentSettingsClientState.request();
+                    }
                     playUiClick();
                 }
                 return true;
@@ -452,8 +523,10 @@ public final class ClientSettingsScreen extends Screen {
     }
 
     private boolean clickActiveTab(double localX, double localY) {
+        if (activeTab == Tab.WOODCUTTING) return clickWoodcuttingTab(localX, localY);
         if (activeTab == Tab.GAME) return clickGameTab(localX, localY);
         if (activeTab == Tab.LEVEL) return clickLevelTab(localX, localY);
+        if (activeTab == Tab.DEFENSE) return clickDefenseTab(localX, localY);
 
         if (activeTab == Tab.HUD && inside(localX, localY, BUTTON_X, HUD_ROW2_Y, BUTTON_W, BUTTON_H)) {
             ClientConfig.setHudEnabled(!ClientConfig.isHudEnabled());
@@ -475,6 +548,34 @@ public final class ClientSettingsScreen extends Screen {
             case HUD -> ClientConfig.cycleHudPosition();
             default -> { return false; }
         }
+        return true;
+    }
+
+    private boolean clickWoodcuttingTab(double mouseX, double mouseY) {
+        JsonObject snapshot = EquipmentSettingsClientState.getSnapshot();
+        if (snapshot == null || !EquipmentSettingsClientState.canEdit()
+                || !inside(mouseX, mouseY, BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H)) return false;
+
+        JsonObject woodcutting = snapshot.getAsJsonObject("woodcutting");
+        boolean current = getBoolean(woodcutting, "count_all_tree_blocks", true);
+        woodcutting.addProperty("count_all_tree_blocks", !current);
+        EquipmentSettingsClientState.submit(snapshot);
+        return true;
+    }
+
+    private boolean clickDefenseTab(double mouseX, double mouseY) {
+        JsonObject snapshot = EquipmentSettingsClientState.getSnapshot();
+        if (snapshot == null || !EquipmentSettingsClientState.canEdit()) return false;
+        JsonObject defense = snapshot.getAsJsonObject("defense");
+        int y = 144;
+        int delta = inside(mouseX, mouseY, GAME_MINUS_X, y, STEP_W, STEP_H) ? -5
+                : inside(mouseX, mouseY, GAME_PLUS_X, y, STEP_W, STEP_H) ? 5 : 0;
+        if (delta == 0) return false;
+
+        float value = getFloat(defense, "walking_xp_per_100_blocks_per_armor_piece", 50.0F);
+        float updated = Math.max(0.0F, Math.min(5000.0F, value + delta));
+        defense.addProperty("walking_xp_per_100_blocks_per_armor_piece", updated);
+        EquipmentSettingsClientState.submit(snapshot);
         return true;
     }
 
@@ -562,6 +663,11 @@ public final class ClientSettingsScreen extends Screen {
 
     private static int getInt(JsonObject object, String key, int fallback) {
         try { return object != null && object.has(key) ? object.get(key).getAsInt() : fallback; }
+        catch (RuntimeException ignored) { return fallback; }
+    }
+
+    private static boolean getBoolean(JsonObject object, String key, boolean fallback) {
+        try { return object != null && object.has(key) ? object.get(key).getAsBoolean() : fallback; }
         catch (RuntimeException ignored) { return fallback; }
     }
 

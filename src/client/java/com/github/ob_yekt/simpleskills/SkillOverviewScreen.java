@@ -1,5 +1,6 @@
 package com.github.ob_yekt.simpleskills;
 
+import com.github.ob_yekt.simpleskills.managers.ConfigManager;
 import com.github.ob_yekt.simpleskills.agility.AgilityRank;
 import com.github.ob_yekt.simpleskills.enchanting.EnchantingRank;
 import com.github.ob_yekt.simpleskills.excavating.ExcavatingRank;
@@ -341,10 +342,12 @@ public final class SkillOverviewScreen extends Screen {
                     ItemStack heldAxe = minecraft.player == null
                             ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
                     if (!heldAxe.isEmpty() && heldAxe.is(ItemTags.AXES)) {
-                        float treeSpeed = TreeFeller.getSpeedBonusPercent(safe, heldAxe);
+                        if (ConfigManager.isTreeFellerCountingAllTreeBlocksEnabled()) {
+                            float treeSpeed = TreeFeller.getSpeedBonusPercent(safe, heldAxe);
+                            out.append(String.format(Locale.US, "   §8↳ §7%s: §a+%.0f%%\n",
+                                    SkillOverviewText.get("gui.simpleskills.tab.tree_feller_speed"), treeSpeed));
+                        }
                         float treeDurability = TreeFeller.getDurabilityProtectionPercent(safe, heldAxe);
-                        out.append(String.format(Locale.US, "   §8↳ §7%s: §a+%.0f%%\n",
-                                SkillOverviewText.get("gui.simpleskills.tab.tree_feller_speed"), treeSpeed));
                         out.append(String.format(Locale.US, "   §8↳ §7%s: §a%.0f%%\n",
                                 SkillOverviewText.get("gui.simpleskills.tab.tree_feller_durability"), treeDurability));
                     }

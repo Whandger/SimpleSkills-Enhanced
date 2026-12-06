@@ -6,6 +6,13 @@ import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -25,6 +32,28 @@ public final class AbyssWorldgen {
     private static final int CRIMSON_RADIUS_MAX = 620;
 
     private AbyssWorldgen() {}
+
+    /** Custom rock, ore and crystal blocks that always belong to the Abyss progression gate. */
+    public static final TagKey<Block> ABYSS_MINING_BLOCKS = TagKey.create(
+            Registries.BLOCK, Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "abyss_mining_blocks"));
+
+    /**
+     * Returns true for natural pickaxe-minable blocks in the Abyss depth layer and for
+     * registered Abyss-specific rocks/crystals wherever they are placed in the Overworld.
+     * The explicit block tag also covers crimson crystal formations that can sit above
+     * the nominal layer boundary and blocks whose vanilla mineable tag differs by variant.
+     */
+    public static boolean isAbyssMiningTarget(LevelAccessor level, BlockPos pos, BlockState state) {
+        if (!isOverworld(level) || !state.is(BlockTags.MINEABLE_WITH_PICKAXE)) return false;
+        return state.is(ABYSS_MINING_BLOCKS) || isAbyssY(pos.getY());
+    }
+
+    /** Only Netherite and the mod's higher-tier Crimson Crystal pickaxe can mine Abyss targets. */
+    public static boolean isAllowedAbyssPickaxe(ItemStack stack) {
+        return stack != null && !stack.isEmpty()
+                && (stack.is(Items.NETHERITE_PICKAXE)
+                || stack.is(CrimsonCrystalItems.CRIMSON_CRYSTAL_PICKAXE));
+    }
 
     public static boolean isAbyssY(int y) {
         return y >= MIN_Y && y <= MAX_Y;

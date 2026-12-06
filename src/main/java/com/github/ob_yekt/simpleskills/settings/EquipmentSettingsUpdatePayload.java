@@ -7,7 +7,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-/** Operator-only update for the global level/game equipment configuration. */
+/** Operator-only update for global Woodcutting, Level, Game and Defense settings. */
 public record EquipmentSettingsUpdatePayload(String json) implements CustomPacketPayload {
     public static final Type<EquipmentSettingsUpdatePayload> TYPE = new Type<>(
             Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "equipment_settings_update"));

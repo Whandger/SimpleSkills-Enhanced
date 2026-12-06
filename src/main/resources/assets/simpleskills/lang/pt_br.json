@@ -778,7 +778,6 @@
   "gui.simpleskills.settings.enchanting.minigame_desc": "Ligado: minigame de runas a cada encantamento.",
   "gui.simpleskills.settings.enchanting.minigame_off": "Desligado: encantamento automático, sem bônus.",
   "tooltip.simpleskills.tree_feller.speed": "Velocidade do Tree Feller em relação a um machado de madeira: +%1$s%%",
-  "tooltip.simpleskills.tree_feller.durability": "Chance de poupar durabilidade: %1$s%% por tronco",
   "tooltip.simpleskills.tree_feller.counting": "A dureza de todos os troncos e folhas naturais é somada ao tempo de derrubada da árvore.",
   "tooltip.simpleskills.tree_feller.locked": "Desbloqueia no nível 5 de Lenhador",
   "gui.simpleskills.tab.tree_feller_speed": "Velocidade do Tree Feller com o machado na mão principal",
@@ -827,5 +826,17 @@
   "gui.simpleskills.settings.server.changes_save": "As alterações são salvas imediatamente na configuração do servidor.",
   "message.simpleskills.equipment_settings.no_permission": "Somente operadores do servidor podem alterar a progressão dos equipamentos.",
   "message.simpleskills.equipment_settings.invalid": "A alteração das configurações de equipamento é inválida e não foi salva.",
-  "gui.simpleskills.settings.game.levels_suffix": "níveis"
+  "gui.simpleskills.settings.game.levels_suffix": "níveis",
+  "message.simpleskills.abyss.netherite_pickaxe_required": "Os blocos mineráveis da camada do Abismo só podem ser quebrados com uma picareta de Netherita ou superior!",
+  "gui.simpleskills.settings.tab.woodcutting": "Lenharia",
+  "gui.simpleskills.settings.tab.defense": "Defesa",
+  "gui.simpleskills.settings.woodcutting.count_all_blocks": "Contar todos os blocos da árvore",
+  "gui.simpleskills.settings.woodcutting.count_all_blocks_desc": "Quando ativado, o Tree Feller soma a dureza dos troncos conectados e das folhas naturais ao tempo de quebra do primeiro tronco. Desative para usar o Tree Feller clássico.",
+  "gui.simpleskills.settings.woodcutting.enabled_hint": "ATIVADO: árvores maiores demoram mais para serem derrubadas.",
+  "gui.simpleskills.settings.woodcutting.disabled_hint": "DESATIVADO: o primeiro tronco quebra normalmente e a árvore conectada cai em seguida.",
+  "gui.simpleskills.settings.defense.walking_xp": "XP passivo de Defesa ao caminhar",
+  "gui.simpleskills.settings.defense.walking_xp_desc": "Defina quanto XP de Defesa cada peça de armadura concede a cada 100 metros caminhados a pé. Use 0 para desativar o XP passivo ao caminhar.",
+  "gui.simpleskills.settings.defense.xp_per_piece": "XP por peça de armadura / 100 metros",
+  "gui.simpleskills.settings.defense.full_set_preview": "Conjunto completo: %1$s XP a cada 100 metros",
+  "message.simpleskills.xp_gained": "Você ganhou %1$s XP em %2$s!"
 }

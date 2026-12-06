@@ -21,6 +21,10 @@ public final class EquipmentLevelTooltip {
         ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
             if (stack == null || stack.isEmpty() || !ConfigManager.isEquipmentDebuffMode()) return;
 
+            // Drop static requirement lore from older item stacks before adding the live,
+            // correctly categorized requirement for this player's equipment mode.
+            lines.removeIf(line -> line.getString().startsWith("Requires "));
+
             String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
             SkillRequirement tool = ConfigManager.getToolRequirement(itemId);
             SkillRequirement shield = ConfigManager.getShieldRequirement(itemId);
@@ -43,7 +47,6 @@ public final class EquipmentLevelTooltip {
             }
             if (requirements.isEmpty()) return;
 
-            lines.removeIf(line -> line.getString().startsWith("Requires "));
             for (RequirementLine entry : requirements) {
                 SkillRequirement requirement = entry.requirement();
                 int current = GatheringSpeed.getClientSkillLevel(requirement.getSkill());

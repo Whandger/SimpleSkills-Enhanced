@@ -127,16 +127,29 @@ public class XPManager {
 
     // Add XP to a player's skill silently (no notifications or level-up effects)
     public static void addXPSilent(ServerPlayer player, Skills skill, int xpToAdd) {
-        updatePlayerSkill(player, skill, xpToAdd, false, false);
+        updatePlayerSkill(player, skill, xpToAdd, false, false, false);
     }
 
-    // Add XP to a player's skill with notifications
+    // Add XP to a player's skill with the usual configured notification and level-up effects.
     public static void addXPWithNotification(ServerPlayer player, Skills skill, int xpToAdd) {
-        updatePlayerSkill(player, skill, xpToAdd, true, true);
+        updatePlayerSkill(player, skill, xpToAdd, true, true, false);
+    }
+
+    // Add XP without the small XP-gain popup, but keep level-up notifications and effects.
+    // Used for passive Defense XP from walking so it does not spam the action bar.
+    public static void addXPWithoutGainNotification(ServerPlayer player, Skills skill, int xpToAdd) {
+        updatePlayerSkill(player, skill, xpToAdd, false, true, false);
+    }
+
+    // Add XP and always show its action-bar message (unless XP notifications are globally disabled).
+    // Used by small passive rewards that would otherwise fall below the normal notification threshold.
+    public static void addXPWithActionbarNotification(ServerPlayer player, Skills skill, int xpToAdd) {
+        updatePlayerSkill(player, skill, xpToAdd, true, false, true);
     }
 
     // Shared logic for updating player skill
-    private static void updatePlayerSkill(ServerPlayer player, Skills skill, int xpToAdd, boolean notifyXP, boolean notifyLevelUp) {
+    private static void updatePlayerSkill(ServerPlayer player, Skills skill, int xpToAdd,
+                                          boolean notifyXP, boolean notifyLevelUp, boolean forceXpNotification) {
         if (player == null || skill == null) {
             Simpleskills.LOGGER.error("Invalid input: player or skill is null");
             return;
@@ -202,12 +215,15 @@ public class XPManager {
             AgilityManager.notifyUnlocks(player, currentLevel, newLevel);
         }
 
-        // Send XP gain notification if enabled
-        if (notifyXP) {
-            if (XP_NOTIFICATIONS_ENABLED && xpToAdd >= XP_NOTIFICATION_THRESHOLD) {
-                player.sendSystemMessage(Component.literal(String.format("Gained %d XP in %s!", xpToAdd, skill.getDisplayName()))
-                        .withStyle(ChatFormatting.GOLD), true);
-            }
+        // Send XP gain notification if enabled. Passive Defense XP can bypass the size threshold
+        // so its small walking rewards are still visible, while respecting the global notification toggle.
+        if (notifyXP && XP_NOTIFICATIONS_ENABLED
+                && (forceXpNotification || xpToAdd >= XP_NOTIFICATION_THRESHOLD)) {
+            Component skillName = Component.translatable(
+                    "skill.simpleskills.name." + skill.getId().toLowerCase(java.util.Locale.ROOT));
+            player.sendSystemMessage(Component.translatable(
+                    "message.simpleskills.xp_gained", xpToAdd, skillName)
+                    .withStyle(ChatFormatting.GOLD), true);
         }
 
         // Handle level-up if enabled

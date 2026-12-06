@@ -186,6 +186,7 @@ public final class TreeFeller {
             BlockPos origin,
             BlockState originState
     ) {
+        if (!ConfigManager.isTreeFellerCountingAllTreeBlocksEnabled()) return 1.0f;
         if (player == null || level == null || origin == null || originState == null
                 || !player.isShiftKeyDown()
                 || !player.getMainHandItem().is(ItemTags.AXES)

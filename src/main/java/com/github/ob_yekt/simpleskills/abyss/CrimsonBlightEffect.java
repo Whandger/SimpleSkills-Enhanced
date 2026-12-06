@@ -47,26 +47,32 @@ public final class CrimsonBlightEffect extends MobEffect {
         Simpleskills.LOGGER.info("Registered Crimson Blight status effect.");
     }
 
-    @Override
-    public boolean shouldApplyEffectTickThisTick(int tickCount, int amplifier) {
-        int interval = switch (Math.min(amplifier, 2)) {
+    public static int getDamageIntervalTicks(int amplifier) {
+        return switch (Math.min(Math.max(amplifier, 0), 2)) {
             case 0 -> 40; // 0.75 damage per second
             case 1 -> 25; // 2.0 damage per second
             default -> 14; // about 5.0 damage per second
         };
-        return tickCount % interval == 0;
     }
 
-    @Override
-    public boolean applyEffectTick(ServerLevel level, LivingEntity entity, int amplifier) {
-        int levelIndex = Math.min(amplifier, 2);
-        float damage = switch (levelIndex) {
+    public static float getPulseDamage(int amplifier) {
+        return switch (Math.min(Math.max(amplifier, 0), 2)) {
             case 0 -> 1.5F;
             case 1 -> 2.5F;
             default -> 3.5F;
         };
+    }
 
-        entity.hurtServer(level, entity.damageSources().magic(), damage);
+    @Override
+    public boolean shouldApplyEffectTickThisTick(int tickCount, int amplifier) {
+        return tickCount % getDamageIntervalTicks(amplifier) == 0;
+    }
+
+    /** Shared pulse used by both the normal mob effect and Crimson gear's self-curse. */
+    public static void applyBlightPulse(ServerLevel level, LivingEntity entity, int amplifier) {
+        if (level == null || entity == null || !entity.isAlive()) return;
+        int levelIndex = Math.min(Math.max(amplifier, 0), 2);
+        entity.hurtServer(level, entity.damageSources().magic(), getPulseDamage(levelIndex));
 
         double width = Math.max(0.35D, entity.getBbWidth());
         double height = Math.max(0.75D, entity.getBbHeight());
@@ -87,6 +93,11 @@ public final class CrimsonBlightEffect extends MobEffect {
                 width * 0.40D, height * 0.40D, width * 0.40D,
                 0.035D
         );
+    }
+
+    @Override
+    public boolean applyEffectTick(ServerLevel level, LivingEntity entity, int amplifier) {
+        applyBlightPulse(level, entity, amplifier);
         return true;
     }
 }

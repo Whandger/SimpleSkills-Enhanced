@@ -7,7 +7,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-/** Server snapshot for the Game and Level tabs in the O settings screen. */
+/** Server snapshot for the global Woodcutting, Level, Game and Defense tabs in the O settings screen. */
 public record EquipmentSettingsDataPayload(String json, boolean canEdit) implements CustomPacketPayload {
     public static final Type<EquipmentSettingsDataPayload> TYPE = new Type<>(
             Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "equipment_settings_data"));

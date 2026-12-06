@@ -32,6 +32,7 @@
     "TreeFellerFallingBlockMixin",
     "EnchantingScreenHandlerMixin",
     "ServerPlayerEntityMixin",
+    "AbyssMiningGateMixin",
     "AbyssLavaBlockMixin",
     "AbyssAquiferMixin",
     "AbyssMineshaftMixin",
