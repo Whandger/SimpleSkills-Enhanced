@@ -776,5 +776,11 @@
   "gui.simpleskills.settings.fishing.minigame_warning": "تنبيه: عند تعطيل اللعبة المصغّرة يعود الصيد إلى الصيد العادي في ماينكرافت ويمنح دائمًا 50% من خبرة الصيد التي كانت اللعبة المصغّرة ستمنحها.",
   "gui.simpleskills.settings.enchanting.minigame": "اللعبة المصغّرة لنقش الرون",
   "gui.simpleskills.settings.enchanting.minigame_desc": "مفعّلة: لعبة نقش الرون مع كل تعويذة.",
-  "gui.simpleskills.settings.enchanting.minigame_off": "معطّلة: تُطبَّق التعويذة تلقائيًا دون مكافأة."
+  "gui.simpleskills.settings.enchanting.minigame_off": "معطّلة: تُطبَّق التعويذة تلقائيًا دون مكافأة.",
+  "tooltip.simpleskills.tree_feller.speed": "سرعة قاطع الأشجار: +%1$s%%",
+  "tooltip.simpleskills.tree_feller.durability": "فرصة توفير متانة الفأس: %1$s%% لكل جذع",
+  "tooltip.simpleskills.tree_feller.counting": "تُضاف صلابة جميع الجذوع والأوراق الطبيعية إلى وقت قطع الشجرة.",
+  "tooltip.simpleskills.tree_feller.locked": "يُفتح عند مستوى تقطيع الخشب 5",
+  "gui.simpleskills.tab.tree_feller_speed": "سرعة قاطع الأشجار باستخدام الفأس الحالي",
+  "gui.simpleskills.tab.tree_feller_durability": "فرصة توفير المتانة لكل جذع"
 }

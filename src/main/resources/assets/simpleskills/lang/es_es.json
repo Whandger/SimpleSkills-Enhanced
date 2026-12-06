@@ -776,5 +776,11 @@
   "gui.simpleskills.settings.fishing.minigame_warning": "Aviso: con el minijuego desactivado, la pesca vuelve a la normal de Minecraft y siempre da el 50 % de la XP de pesca que daría el minijuego.",
   "gui.simpleskills.settings.enchanting.minigame": "Minijuego de encantamiento",
   "gui.simpleskills.settings.enchanting.minigame_desc": "Activado: minijuego de runas en cada encantamiento.",
-  "gui.simpleskills.settings.enchanting.minigame_off": "Desactivado: encantamiento automático, sin bono."
+  "gui.simpleskills.settings.enchanting.minigame_off": "Desactivado: encantamiento automático, sin bono.",
+  "tooltip.simpleskills.tree_feller.speed": "Velocidad de Tree Feller frente a un hacha de madera: +%1$s%%",
+  "tooltip.simpleskills.tree_feller.durability": "Probabilidad de ahorrar durabilidad: %1$s%% por tronco",
+  "tooltip.simpleskills.tree_feller.counting": "La dureza de todos los troncos y hojas naturales se suma al tiempo de tala del árbol.",
+  "tooltip.simpleskills.tree_feller.locked": "Se desbloquea en el nivel 5 de Tala",
+  "gui.simpleskills.tab.tree_feller_speed": "Velocidad de Tree Feller con el hacha en la mano principal",
+  "gui.simpleskills.tab.tree_feller_durability": "Probabilidad de ahorrar durabilidad por tronco"
 }

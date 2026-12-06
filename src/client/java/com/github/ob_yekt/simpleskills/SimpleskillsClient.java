@@ -94,6 +94,7 @@ public class SimpleskillsClient implements ClientModInitializer {
         BlockEntityRenderers.register(OreGrinderContent.BLOCK_ENTITY_TYPE, OreGrinderRenderer::new);
         EntityRendererRegistry.register(PrayerVfxEntity.TYPE, PrayerVfxRenderer::new);
         Keybinds.register();
+        TreeFellerItemTooltip.register();
         KatanaClientRendering.register();
         SkillHudRenderer.register();
         ClientConfig.load();

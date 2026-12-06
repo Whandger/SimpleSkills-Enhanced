@@ -776,5 +776,11 @@
   "gui.simpleskills.settings.fishing.minigame_warning": "Warning: with the minigame off, fishing goes back to regular Minecraft and always gives 50% of the Fishing XP the minigame would give.",
   "gui.simpleskills.settings.enchanting.minigame": "Enchanting minigame",
   "gui.simpleskills.settings.enchanting.minigame_desc": "On: rune infusion minigame on every enchant.",
-  "gui.simpleskills.settings.enchanting.minigame_off": "Off: enchants resolve automatically, no bonus."
+  "gui.simpleskills.settings.enchanting.minigame_off": "Off: enchants resolve automatically, no bonus.",
+  "tooltip.simpleskills.tree_feller.speed": "Tree Feller speed vs. a wooden axe: +%1$s%%",
+  "tooltip.simpleskills.tree_feller.durability": "Chance to save axe durability: %1$s%% per trunk log",
+  "tooltip.simpleskills.tree_feller.counting": "The hardness of all logs and natural leaves is added to the tree-felling time.",
+  "tooltip.simpleskills.tree_feller.locked": "Unlocks at Woodcutting level 5",
+  "gui.simpleskills.tab.tree_feller_speed": "Tree Feller speed with the main-hand axe",
+  "gui.simpleskills.tab.tree_feller_durability": "Chance to save durability per trunk log"
 }

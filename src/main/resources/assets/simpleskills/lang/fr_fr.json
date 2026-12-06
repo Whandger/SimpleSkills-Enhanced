@@ -776,5 +776,11 @@
   "gui.simpleskills.settings.fishing.minigame_warning": "Attention : avec le mini-jeu désactivé, la pêche redevient celle de Minecraft et rapporte toujours 50 % de l'XP de pêche du mini-jeu.",
   "gui.simpleskills.settings.enchanting.minigame": "Mini-jeu d'enchantement",
   "gui.simpleskills.settings.enchanting.minigame_desc": "Activé : mini-jeu de runes à chaque enchantement.",
-  "gui.simpleskills.settings.enchanting.minigame_off": "Désactivé : enchantement auto, sans bonus."
+  "gui.simpleskills.settings.enchanting.minigame_off": "Désactivé : enchantement auto, sans bonus.",
+  "tooltip.simpleskills.tree_feller.speed": "Vitesse de Tree Feller par rapport à une hache en bois : +%1$s%%",
+  "tooltip.simpleskills.tree_feller.durability": "Chance d’économiser la durabilité : %1$s%% par tronc",
+  "tooltip.simpleskills.tree_feller.counting": "La dureté de tous les troncs et feuilles naturelles est ajoutée au temps d’abattage.",
+  "tooltip.simpleskills.tree_feller.locked": "Débloqué au niveau 5 de Bûcheronnage",
+  "gui.simpleskills.tab.tree_feller_speed": "Vitesse de Tree Feller avec la hache en main principale",
+  "gui.simpleskills.tab.tree_feller_durability": "Chance d’économiser la durabilité par tronc"
 }

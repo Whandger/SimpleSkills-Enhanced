@@ -776,5 +776,11 @@
   "gui.simpleskills.settings.fishing.minigame_warning": "Aviso: com o minigame desligado, a pesca volta ao normal do Minecraft e rende sempre 50% do XP de pesca do minigame.",
   "gui.simpleskills.settings.enchanting.minigame": "Minigame de encantamento",
   "gui.simpleskills.settings.enchanting.minigame_desc": "Ligado: minigame de runas a cada encantamento.",
-  "gui.simpleskills.settings.enchanting.minigame_off": "Desligado: encantamento automático, sem bônus."
+  "gui.simpleskills.settings.enchanting.minigame_off": "Desligado: encantamento automático, sem bônus.",
+  "tooltip.simpleskills.tree_feller.speed": "Velocidade do Tree Feller em relação a um machado de madeira: +%1$s%%",
+  "tooltip.simpleskills.tree_feller.durability": "Chance de poupar durabilidade: %1$s%% por tronco",
+  "tooltip.simpleskills.tree_feller.counting": "A dureza de todos os troncos e folhas naturais é somada ao tempo de derrubada da árvore.",
+  "tooltip.simpleskills.tree_feller.locked": "Desbloqueia no nível 5 de Lenhador",
+  "gui.simpleskills.tab.tree_feller_speed": "Velocidade do Tree Feller com o machado na mão principal",
+  "gui.simpleskills.tab.tree_feller_durability": "Chance de poupar durabilidade por tronco"
 }

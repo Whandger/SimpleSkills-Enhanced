@@ -91,6 +91,11 @@ public final class GatheringSpeed {
         clientLevels = new int[3];
     }
 
+    /** Current client's synchronized Woodcutting level, used by Tree Feller previews. */
+    public static int getClientWoodcuttingLevel() {
+        return Math.max(0, clientLevels[1]);
+    }
+
     // ---------------------------------------------------------------- server cache
 
     /**
@@ -224,6 +229,11 @@ public final class GatheringSpeed {
     }
 
     // ---------------------------------------------------------------- calculation
+
+    /** Returns the already-cached skill level on either logical side. */
+    public static int getSkillLevel(Player player, Skills skill) {
+        return getLevel(player, skill);
+    }
 
     private static int getLevel(Player player, Skills skill) {
         int index = indexOf(skill);
