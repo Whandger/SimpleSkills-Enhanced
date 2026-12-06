@@ -5,6 +5,8 @@ import com.github.ob_yekt.simpleskills.Skills;
 import com.github.ob_yekt.simpleskills.managers.XPManager;
 import com.github.ob_yekt.simpleskills.utils.BlockSkillClassifier;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -16,6 +18,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemInstance;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -71,8 +76,12 @@ public abstract class BlockDropMixin {
         boolean thermalSmelting = com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager
                 .hasPerk(heldTool, "thermal_smelting");
         boolean isOre = skill == Skills.MINING
-                && (state.is(BlockTags.ORES) || state.is(COMMON_ORES))
+                && isEligibleOreBlock(state)
                 && heldTool.is(ItemTags.PICKAXES);
+        // Silk Touch intentionally disables every Mining drop-duplication source:
+        // profession Loot Duplication and equipment drop perks. The ore itself can
+        // still be mined normally (and Vein Resonance can still highlight nearby ores).
+        boolean canDuplicateOreDrops = isOre && !hasSilkTouch(player, heldTool);
         boolean isLog = skill == Skills.WOODCUTTING
                 && state.is(BlockTags.LOGS)
                 && tool.is(ItemTags.AXES);
@@ -102,13 +111,13 @@ public abstract class BlockDropMixin {
         List<ItemStack> extraDrops = new ArrayList<>();
 
         // Original gathering duplication remains unchanged and independent of equipment affixes.
-        if (isOre || isLog) {
+        if (canDuplicateOreDrops || isLog) {
             int skillLevel = Math.max(0, Math.min(
                     GatheringSpeed.getSkillLevelFromCache(player.getUUID(), skill), XPManager.getMaxLevel()));
             float chance = Math.min((skillLevel / 10) * BONUS_PER_TEN_LEVELS, MAX_DUPLICATION_CHANCE);
             if (chance > 0.0f && player.getRandom().nextFloat() < chance) {
                 for (ItemStack stack : baseDrops) {
-                    if (!stack.isEmpty() && (isOre || stack.is(ItemTags.LOGS))) extraDrops.add(stack.copy());
+                    if (!stack.isEmpty() && (canDuplicateOreDrops || stack.is(ItemTags.LOGS))) extraDrops.add(stack.copy());
                 }
             }
         }
@@ -117,7 +126,7 @@ public abstract class BlockDropMixin {
         // Mining duplicates ore drops; Woodcutting duplicates log/wood drops. They never
         // duplicate arbitrary blocks, crops, machine outputs, or unrelated modded drops.
         // The original drop list is used once, preventing recursive multiplication.
-        if (isOre || isLog) {
+        if (canDuplicateOreDrops || isLog) {
             double fortuneChance = com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager
                     .getBonusDropChance(heldTool, "fortune_mastery");
             double prospectorChance = com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager
@@ -127,7 +136,7 @@ public abstract class BlockDropMixin {
             double bonusChance = Math.min(0.45, fortuneChance + prospectorChance + worldshaperChance);
             if (bonusChance > 0.0 && player.getRandom().nextDouble() < bonusChance) {
                 for (ItemStack stack : baseDrops) {
-                    if (!stack.isEmpty() && (isOre || stack.is(ItemTags.LOGS))) {
+                    if (!stack.isEmpty() && (canDuplicateOreDrops || stack.is(ItemTags.LOGS))) {
                         extraDrops.add(stack.copy());
                     }
                 }
@@ -139,6 +148,34 @@ public abstract class BlockDropMixin {
             updatedDrops.addAll(extraDrops);
             cir.setReturnValue(updatedDrops);
         }
+    }
+
+
+    /**
+     * Only actual ore blocks qualify for Mining duplication. Storage/compressed
+     * resource blocks (for example minecraft:diamond_block) are not ores even if
+     * a modpack accidentally includes them in the common c:ores tag.
+     */
+    private static boolean isEligibleOreBlock(BlockState state) {
+        if (state == null || state.is(NON_DUPLICABLE_ORES)) return false;
+        if (!state.is(BlockTags.ORES) && !state.is(COMMON_ORES)) return false;
+
+        String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        return !path.endsWith("_block") || path.endsWith("_ore_block");
+    }
+
+    /** Returns true when the player's current mining tool has vanilla Silk Touch. */
+    private static boolean hasSilkTouch(ServerPlayer player, ItemStack tool) {
+        if (player == null || tool == null || tool.isEmpty()) return false;
+        ServerLevel serverLevel = player.level();
+        var server = serverLevel.getServer();
+        if (server == null) return false;
+
+        Holder<Enchantment> silkTouch = server.registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT)
+                .get(Enchantments.SILK_TOUCH)
+                .orElse(null);
+        return silkTouch != null && EnchantmentHelper.getItemEnchantmentLevel(silkTouch, tool) > 0;
     }
 
     /** Maps eligible natural block drops to their furnace-smelted outputs. */

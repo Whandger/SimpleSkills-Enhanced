@@ -2,6 +2,7 @@ package com.github.ob_yekt.simpleskills.settings;
 
 import com.github.ob_yekt.simpleskills.Simpleskills;
 import com.github.ob_yekt.simpleskills.managers.ConfigManager;
+import com.github.ob_yekt.simpleskills.managers.EquipmentArmorEnforcement;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -60,6 +61,9 @@ public final class EquipmentSettingsNetworking {
                             // Refresh every online client so their equipment tooltips immediately
                             // reflect the new server-wide level/game values.
                             for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+                                // Apply newly increased armor requirements immediately. In RESTRICT
+                                // mode, underqualified pieces return to inventory or drop if full.
+                                EquipmentArmorEnforcement.scheduleValidation(online);
                                 sendSnapshot(online, server);
                             }
                         }

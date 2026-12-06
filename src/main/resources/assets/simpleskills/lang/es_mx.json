@@ -838,5 +838,9 @@
   "gui.simpleskills.settings.defense.walking_xp_desc": "Elige cuánto XP de Defensa da cada pieza de armadura por cada 100 metros que camines. Pon 0 para desactivar la XP pasiva al caminar.",
   "gui.simpleskills.settings.defense.xp_per_piece": "XP por pieza de armadura / 100 metros",
   "gui.simpleskills.settings.defense.full_set_preview": "Armadura completa: %1$s XP por cada 100 metros",
-  "message.simpleskills.xp_gained": "¡Ganaste %1$s XP en %2$s!"
+  "message.simpleskills.xp_gained": "¡Ganaste %1$s XP en %2$s!",
+  "message.simpleskills.armor_requirement.reason_level": "requiere %1$s nivel %2$d",
+  "message.simpleskills.armor_requirement.reason_prestige": "requiere Prestigio ★%d",
+  "message.simpleskills.armor_requirement.returned": "Tu pieza %1$s ya no cumple el requisito (%2$s). Se movió a tu inventario.",
+  "message.simpleskills.armor_requirement.dropped": "Tu pieza %1$s ya no cumple el requisito (%2$s) y tu inventario está lleno. Se soltó en el suelo."
 }
