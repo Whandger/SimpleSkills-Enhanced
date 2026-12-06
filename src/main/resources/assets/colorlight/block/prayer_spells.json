@@ -18,5 +18,9 @@
   "simpleskills:prayer_light_unholy": {
     "color": "#A65CFF",
     "light": 15
+  },
+  "simpleskills:crimson_light": {
+    "color": "#FF1E3C",
+    "light": 15
   }
 }

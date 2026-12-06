@@ -167,6 +167,12 @@ public final class KatanaStanceManager {
         PayloadTypeRegistry.clientboundPlay().register(KatanaStancePayload.TYPE, KatanaStancePayload.CODEC);
     }
 
+    /** True while the player is mid-Lakai (dash or recovery); other katana actions wait. */
+    public static boolean isInSpecial(ServerPlayer player) {
+        Entry entry = STATES.get(player.getUUID());
+        return entry != null && (entry.stance == SPECIAL_DASH || entry.stance == SPECIAL_RECOVERY);
+    }
+
     public static void register() {
         ServerPlayNetworking.registerGlobalReceiver(KatanaStanceRequestPayload.TYPE, (payload, context) ->
                 context.server().execute(() -> handleRequest(context.player(), payload.action(),

@@ -78,7 +78,8 @@ public class AbyssalSamuraiRenderer
         // Use the same clip mapping as the player, but with a server-synchronized elapsed
         // tick counter so client and server clock offsets cannot skip short attack/draw clips.
         int stance = entity.getKatanaStance();
-        float elapsedSeconds = (entity.getKatanaStanceAgeTicks() + partialTick) / 20.0F;
+        float elapsedSeconds = (entity.getKatanaStanceAgeTicks()
+                + partialTick * AbyssalSamuraiEntity.ANIMATION_SPEED) / 20.0F;
         String clip = KatanaAnimationLibrary.clipFor(stance);
         boolean walkEligible = stance == KatanaStanceManager.UNSHEATHED
                 || stance == KatanaStanceManager.LOWER_GUARD;
@@ -91,7 +92,8 @@ public class AbyssalSamuraiRenderer
         int blendFromStance = entity.getKatanaBlendFromStance();
         int blendDurationTicks = entity.getKatanaBlendDurationTicks();
         if (blendFromStance >= 0 && blendDurationTicks > 0) {
-            float blendElapsed = Math.max(0.0F, entity.getKatanaBlendAgeTicks() + partialTick);
+            float blendElapsed = Math.max(0.0F, entity.getKatanaBlendAgeTicks()
+                    + partialTick * AbyssalSamuraiEntity.ANIMATION_SPEED);
             float linear = Mth.clamp(blendElapsed / blendDurationTicks, 0.0F, 1.0F);
             if (linear < 1.0F) {
                 blendWeight = linear * linear * (3.0F - 2.0F * linear);

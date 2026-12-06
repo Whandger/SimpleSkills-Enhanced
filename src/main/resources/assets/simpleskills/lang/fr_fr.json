@@ -1,4 +1,8 @@
 {
+  "title.simpleskills.throne_hall_locked": "Enfermé",
+  "subtitle.simpleskills.throne_hall_locked": "Le Roi Abyssal a scellé la salle. Vaincre ou tomber.",
+  "message.simpleskills.samurai_final_lankai": "Lankai Final : Tranchant des Mille Lunes !",
+  "message.simpleskills.throne_hall_sealed": "Le Roi déchu a scellé la salle. Rien ne se brise tant qu'il n'est pas tombé.",
   "itemGroup.simpleskills.items": "SimpleSkills",
   "gui.simpleskills.tab.glowstone_shield": "Bouclier de pierre lumineuse",
   "item.simpleskills.glowstone_shield": "Bouclier de pierre lumineuse",

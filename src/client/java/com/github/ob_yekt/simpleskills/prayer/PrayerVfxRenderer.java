@@ -1,5 +1,6 @@
 package com.github.ob_yekt.simpleskills.prayer;
 
+import com.github.ob_yekt.simpleskills.prayer.eletro.PrayerSparkVfx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -50,6 +51,11 @@ public final class PrayerVfxRenderer extends EntityRenderer<PrayerVfxEntity, Pra
         float age = state.age;
         collector.submitCustomGeometry(pose, RenderTypes.lightning(), (matrix, vertices) -> {
             Matrix4fc transform = matrix.pose();
+            if (state.style == PrayerVisualEffects.STYLE_CRIMSON_SPARK) {
+                // Barreira do Colosso Carmesim: o mesmo Spark, pintado de vermelho.
+                PrayerSparkVfx.drawCrimson(transform, vertices, state.hand, state.end, age, state.duration);
+                return;
+            }
             PrayerAbility ability = abilityOf(state.style);
             if (ability != null) {
                 PrayerAbilityVfx.draw(transform, vertices, ability, state.hand, state.end, age, state.duration);

@@ -30,6 +30,7 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.AnimationState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -81,6 +82,9 @@ public class AbyssalFallenKingEntity extends Monster {
 
     public static void register() {
         // Forces entity type and attributes to register before the registries freeze.
+        AbyssalKingVfxEntity.register();
+        KatanaBladeWaveEntity.register();
+        AbyssalThroneHallSeal.registerHooks();
     }
 
     // 0 = SITTING_IDLE, 1 = AWAKENING, 2 = ACTIVE
@@ -140,6 +144,38 @@ public class AbyssalFallenKingEntity extends Monster {
     private static final double PHASE_THREE_DASH_MIN_RANGE = 8.5D;
     private static final double PHASE_THREE_DASH_MAX_RANGE = 25.0D;
 
+    // A player standing at least this far above the top of the King's head cannot be reached
+    // in melee, so the King stops swinging and concentrates on casting spells.
+    private static final double ELEVATED_TARGET_MIN_HEIGHT_ABOVE_HEAD = 1.0D;
+    // An elevated player is chased while the King keeps casting: double jump or dash behind them.
+    private static final int ELEVATED_REACTION_TICKS = 12;
+    private static final int ELEVATED_DASH_COOLDOWN_TICKS = 20 * 3;
+    private static final double ELEVATED_BEHIND_DISTANCE = 1.8D;
+    private static final int KING_JUMP_COOLDOWN_TICKS = 20 * 7 / 2;
+
+    // Void flight: every 20 seconds he rises, sweeps left and right above the player hurling
+    // spells, then dives into the floor with a void shockwave.
+    private static final int FLIGHT_INTERVAL_TICKS = 20 * 20;
+    private static final int FLIGHT_RETRY_TICKS = 20 * 3;
+    private static final int FLIGHT_ASCEND_TICKS = 20;
+    private static final int FLIGHT_STRAFE_TICKS = 120;
+    private static final int FLIGHT_STRAFE_PERIOD_TICKS = 60;
+    private static final int FLIGHT_CAST_INTERVAL_TICKS = 14;
+    private static final int FLIGHT_DIVE_WINDUP_TICKS = 8;
+    private static final int FLIGHT_DIVE_MAX_TICKS = 40;
+    private static final double FLIGHT_HEIGHT = 8.0D;
+    private static final double FLIGHT_MAX_SWEEP = 10.0D;
+    private static final double SHOCKWAVE_RADIUS = 10.0D;
+    private static final float SHOCKWAVE_MAX_DAMAGE = 22.0F;
+    private static final float SHOCKWAVE_MIN_DAMAGE = 7.0F;
+    private static final int FLIGHT_NONE = 0;
+    private static final int FLIGHT_ASCEND = 1;
+    private static final int FLIGHT_STRAFE = 2;
+    private static final int FLIGHT_DIVE = 3;
+    private static final int KING_JUMP_SECOND_DELAY_TICKS = 9;
+    private static final int KING_JUMP_FALL_IMMUNITY_TICKS = 20 * 6;
+    private static final double KING_JUMP_MAX_HORIZONTAL_RANGE = 14.0D;
+
     public final AnimationState sittingIdleAnimationState = new AnimationState();
     public final AnimationState awakeningAnimationState = new AnimationState();
     public final AnimationState idleAnimationState = new AnimationState();
@@ -168,6 +204,26 @@ public class AbyssalFallenKingEntity extends Monster {
     private int noPlayersNearbyTicks = 0;
     private boolean deathSequenceStarted = false;
     private boolean kingRelicsDropped = false;
+
+    // Elevated-target behaviour: chase timer, reposition dash and double-jump state.
+    private int elevatedChaseTicks = 0;
+    private int flightPhase = FLIGHT_NONE;
+    private int flightTicks = 0;
+    private int flightCooldownTicks = FLIGHT_INTERVAL_TICKS;
+    private int flightSpellIndex = 0;
+    private Vec3 flightAnchor = Vec3.ZERO;
+    private Vec3 flightAxis = new Vec3(1.0D, 0.0D, 0.0D);
+    private double flightSweepPositive = 0.0D;
+    private double flightSweepNegative = 0.0D;
+    private Vec3 flightDiveTarget = Vec3.ZERO;
+    @Nullable
+    private AbyssalKingVfxEntity flightAura;
+    /** Seals the Royal Throne Hall (rock over every exit, no block breaking) while he fights. */
+    private final AbyssalThroneHallSeal throneHallSeal = new AbyssalThroneHallSeal(this);
+    private int elevatedDashCooldownTicks = 0;
+    private int kingJumpSecondTick = -1;
+    private int kingJumpCooldownTicks = 0;
+    private int kingJumpFallImmuneUntilTick = -1;
 
     // Immutable return point captured at the throne before the first awakening.
     private boolean throneAnchorCaptured = false;
@@ -340,6 +396,10 @@ public class AbyssalFallenKingEntity extends Monster {
         }
         this.deathSequenceStarted = true;
         super.die(damageSource);
+        endFlight();
+        if (this.level() instanceof ServerLevel serverLevel) {
+            this.throneHallSeal.breakOpen(serverLevel);
+        }
 
         this.getNavigation().stop();
         this.setTarget(null);
@@ -537,13 +597,30 @@ public class AbyssalFallenKingEntity extends Monster {
             // Always retarget the nearest valid player, rather than remaining focused on
             // a player who has died, disconnected, entered spectator mode, or moved away.
             boolean hasNearbyPlayer = updateNearestPlayerTarget(serverLevel);
-            if (this.getKingState() == STATE_ACTIVE && hasNearbyPlayer
+            if (this.flightPhase != FLIGHT_NONE) {
+                if (this.getKingState() == STATE_ACTIVE) tickFlight(serverLevel);
+            } else if (this.getKingState() == STATE_ACTIVE && hasNearbyPlayer
                     && this.getTarget() instanceof Player target) {
-                updateRangedSpellAttack(serverLevel);
-                if (this.getKingState() == STATE_ACTIVE && getCombatPhase() >= 3) {
-                    updateAbyssalDash(serverLevel, target);
+                if (this.flightCooldownTicks > 0) this.flightCooldownTicks--;
+                if (this.flightCooldownTicks <= 0 && this.kingJumpSecondTick < 0 && !this.isAbyssalDashing()
+                        && this.onGround()) {
+                    if (!tryStartFlight(serverLevel, target)) this.flightCooldownTicks = FLIGHT_RETRY_TICKS;
+                } else {
+                    updateRangedSpellAttack(serverLevel);
+                    updateElevatedTargetReach(serverLevel, target);
+                    if (this.getKingState() == STATE_ACTIVE && getCombatPhase() >= 3
+                            && !isTargetAboveHead(target) && this.kingJumpSecondTick < 0) {
+                        updateAbyssalDash(serverLevel, target);
+                    }
                 }
             }
+        }
+
+        if (this.throneAnchorCaptured) {
+            int kingState = this.getKingState();
+            this.throneHallSeal.tick(serverLevel,
+                    BlockPos.containing(this.throneX, this.throneY, this.throneZ),
+                    kingState == STATE_ACTIVE || kingState == STATE_AWAKENING);
         }
 
         this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
@@ -720,8 +797,11 @@ public class AbyssalFallenKingEntity extends Monster {
             return;
         }
 
+        // A player above the King's head cannot be hit in melee: he casts even at close range.
+        boolean elevated = isTargetAboveHead(target);
         double distanceSqr = this.distanceToSqr(target);
-        if (distanceSqr <= RANGED_SPELL_MIN_RANGE * RANGED_SPELL_MIN_RANGE
+        boolean insideMeleeZone = distanceSqr <= RANGED_SPELL_MIN_RANGE * RANGED_SPELL_MIN_RANGE;
+        if ((insideMeleeZone && !elevated)
                 || distanceSqr > RANGED_SPELL_MAX_RANGE * RANGED_SPELL_MAX_RANGE
                 || !this.hasLineOfSight(target)) {
             return;
@@ -811,6 +891,309 @@ public class AbyssalFallenKingEntity extends Monster {
                 serverLevel, hand, targetPoint, ability, BOSS_PRAYER_LEVEL, this);
         visual.setKingSpellPayload(this.getUUID(), areaSpell ? null : target.getUUID(),
                 targetPoint, ability, BOSS_PRAYER_LEVEL);
+
+    }
+
+    /** True when the player's feet are at least 1 block above the top of the King's head. */
+    private boolean isTargetAboveHead(LivingEntity target) {
+        double headY = this.getY() + this.getBbHeight();
+        return target.getY() >= headY + ELEVATED_TARGET_MIN_HEIGHT_ABOVE_HEAD;
+    }
+
+    /**
+     * Elevated player handling. The King never stands still to cast at a player above him: spells
+     * keep coming from updateRangedSpellAttack() while he double jumps (the Agility level-99 jump)
+     * or dashes to land behind the player, and otherwise walks underneath them.
+     */
+    private void updateElevatedTargetReach(ServerLevel serverLevel, Player target) {
+        if (this.kingJumpCooldownTicks > 0) this.kingJumpCooldownTicks--;
+        if (this.elevatedDashCooldownTicks > 0) this.elevatedDashCooldownTicks--;
+
+        if (this.kingJumpSecondTick >= 0) {
+            // Second jump of the double jump, fired near the apex of the first one.
+            if (this.tickCount >= this.kingJumpSecondTick) {
+                this.kingJumpSecondTick = -1;
+                performKingJump(serverLevel, target);
+            }
+            return;
+        }
+
+        if (!isTargetAboveHead(target) || this.isAbyssalDashing()) {
+            this.elevatedChaseTicks = 0;
+            return;
+        }
+        this.elevatedChaseTicks++;
+
+        Vec3 behind = pointBehind(target);
+        double dx = behind.x - this.getX();
+        double dz = behind.z - this.getZ();
+        double horizontalSqr = dx * dx + dz * dz;
+
+        if (this.elevatedChaseTicks >= ELEVATED_REACTION_TICKS && this.onGround()) {
+            if (this.kingJumpCooldownTicks <= 0
+                    && horizontalSqr <= KING_JUMP_MAX_HORIZONTAL_RANGE * KING_JUMP_MAX_HORIZONTAL_RANGE) {
+                this.kingJumpCooldownTicks = KING_JUMP_COOLDOWN_TICKS;
+                this.kingJumpFallImmuneUntilTick = this.tickCount + KING_JUMP_FALL_IMMUNITY_TICKS;
+                performKingJump(serverLevel, target);
+                this.kingJumpSecondTick = this.tickCount + KING_JUMP_SECOND_DELAY_TICKS;
+                return;
+            }
+            if (this.elevatedDashCooldownTicks <= 0 && horizontalSqr >= 2.5D * 2.5D) {
+                this.elevatedDashCooldownTicks = ELEVATED_DASH_COOLDOWN_TICKS;
+                performRepositionDash(serverLevel, target, behind);
+                return;
+            }
+        }
+
+        // Between jumps and dashes he keeps moving under/behind the player instead of waiting.
+        if (this.tickCount % 10 == 0 || this.getNavigation().isDone()) {
+            this.getNavigation().moveTo(behind.x, this.getY(), behind.z, 1.15D);
+        }
+    }
+
+    /** A point just behind the player, opposite to where they are looking. */
+    private static Vec3 pointBehind(Player target) {
+        float yawRad = target.getYRot() * ((float) Math.PI / 180.0F);
+        Vec3 facing = new Vec3(-Math.sin(yawRad), 0.0D, Math.cos(yawRad));
+        return target.position().subtract(facing.scale(ELEVATED_BEHIND_DISTANCE));
+    }
+
+    /** One jump of the double jump, using the same level-99 numbers as the player's Double Jump. */
+    private void performKingJump(ServerLevel serverLevel, Player target) {
+        Vec3 behind = pointBehind(target);
+        Vec3 toTarget = new Vec3(behind.x - this.getX(), 0.0D, behind.z - this.getZ());
+        Vec3 direction = toTarget.lengthSqr() < 1.0E-5D ? Vec3.ZERO : toTarget.normalize();
+        double forward = AgilityManager.doubleJumpForwardImpulseAtLevel99();
+        double vertical = AgilityManager.doubleJumpVerticalVelocityAtLevel99();
+        // Do not overshoot a target that is almost straight above.
+        double reach = Math.min(1.0D, Math.sqrt(toTarget.lengthSqr()) / 4.0D);
+
+        Vec3 velocity = this.getDeltaMovement();
+        this.getNavigation().stop();
+        this.setDeltaMovement(velocity.x * 0.5D + direction.x * forward * Math.max(0.35D, reach),
+                Math.max(velocity.y, vertical),
+                velocity.z * 0.5D + direction.z * forward * Math.max(0.35D, reach));
+        this.fallDistance = 0.0F;
+        this.getLookControl().setLookAt(target, 45.0F, 45.0F);
+
+        this.playSound(SoundEvents.ENDER_DRAGON_FLAP, 0.95F, 0.85F);
+        serverLevel.sendParticles(ParticleTypes.CLOUD,
+                this.getX(), this.getY() + 0.1D, this.getZ(), 14, 0.45D, 0.08D, 0.45D, 0.04D);
+        serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL,
+                this.getX(), this.getY() + 0.4D, this.getZ(), 10, 0.40D, 0.30D, 0.40D, 0.05D);
+    }
+
+    /** The level-99 Agility dash, aimed at the spot behind the player (any combat phase). */
+    private void performRepositionDash(ServerLevel serverLevel, Player target, Vec3 point) {
+        Vec3 direction = new Vec3(point.x - this.getX(), 0.0D, point.z - this.getZ());
+        if (direction.lengthSqr() < 1.0E-5D) return;
+        direction = direction.normalize();
+        double impulse = AgilityManager.dashImpulseAtLevel99();
+        Vec3 velocity = this.getDeltaMovement();
+        this.getNavigation().stop();
+        this.setDeltaMovement(direction.x * impulse, Math.max(velocity.y, 0.08D), direction.z * impulse);
+        this.abyssalDashTicksRemaining = 8;
+        this.getLookControl().setLookAt(target, 45.0F, 45.0F);
+
+        this.playSound(SoundEvents.ENDER_DRAGON_FLAP, 0.95F, 1.35F);
+        Vec3 trail = this.position().subtract(direction.scale(0.55D)).add(0.0D, 0.35D, 0.0D);
+        serverLevel.sendParticles(ParticleTypes.CLOUD, trail.x, trail.y, trail.z, 16, 0.32D, 0.22D, 0.32D, 0.06D);
+        serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL, trail.x, trail.y, trail.z, 18, 0.28D, 0.30D, 0.28D, 0.04D);
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Void flight
+    // ------------------------------------------------------------------------------------------
+
+    public boolean isFlying() {
+        return this.flightPhase != FLIGHT_NONE;
+    }
+
+    private boolean tryStartFlight(ServerLevel serverLevel, Player target) {
+        // Needs open air above him (the hall is 30 blocks tall; a cramped spot just retries later).
+        for (double up = 2.0D; up <= FLIGHT_HEIGHT; up += 2.0D) {
+            if (!serverLevel.noCollision(this, this.getBoundingBox().move(0.0D, up, 0.0D))) return false;
+        }
+        Vec3 toTarget = new Vec3(target.getX() - this.getX(), 0.0D, target.getZ() - this.getZ());
+        this.flightAxis = toTarget.lengthSqr() < 1.0E-4D
+                ? new Vec3(1.0D, 0.0D, 0.0D)
+                : new Vec3(-toTarget.z, 0.0D, toTarget.x).normalize();
+        this.flightAnchor = this.position().add(0.0D, FLIGHT_HEIGHT, 0.0D);
+        this.flightSweepPositive = freeSweep(serverLevel, 1.0D);
+        this.flightSweepNegative = freeSweep(serverLevel, -1.0D);
+
+        this.flightPhase = FLIGHT_ASCEND;
+        this.flightTicks = 0;
+        this.flightSpellIndex = 0;
+        this.getNavigation().stop();
+        this.setNoGravity(true);
+        this.kingJumpFallImmuneUntilTick = this.tickCount + FLIGHT_ASCEND_TICKS + FLIGHT_STRAFE_TICKS
+                + FLIGHT_DIVE_MAX_TICKS + 40;
+        int auraLife = FLIGHT_ASCEND_TICKS + FLIGHT_STRAFE_TICKS + FLIGHT_DIVE_MAX_TICKS + 10;
+        this.flightAura = AbyssalKingVfxEntity.spawn(serverLevel, AbyssalKingVfxEntity.KIND_FLIGHT,
+                this.position(), auraLife, this.getId());
+
+        this.playSound(SoundEvents.WARDEN_ROAR, 2.0F, 0.6F);
+        this.playSound(SoundEvents.ENDER_DRAGON_FLAP, 2.0F, 0.5F);
+        serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), this.getY() + 0.3D, this.getZ(),
+                80, 1.6D, 0.3D, 1.6D, 0.08D);
+        serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX(), this.getY() + 0.2D, this.getZ(),
+                40, 1.4D, 0.1D, 1.4D, 0.06D);
+        return true;
+    }
+
+    /** How far he can sweep along the flight axis at flight height before hitting a wall. */
+    private double freeSweep(ServerLevel serverLevel, double sign) {
+        Vec3 lift = this.flightAnchor.subtract(this.position());
+        double free = 0.0D;
+        for (double d = 1.0D; d <= FLIGHT_MAX_SWEEP; d += 1.0D) {
+            AABB box = this.getBoundingBox().move(lift.add(this.flightAxis.scale(d * sign)));
+            if (!serverLevel.noCollision(this, box)) break;
+            free = d - 0.5D;
+        }
+        return free;
+    }
+
+    private void tickFlight(ServerLevel serverLevel) {
+        this.flightTicks++;
+        this.getNavigation().stop();
+        Player target = this.getTarget() instanceof Player player && player.isAlive()
+                && !player.isCreative() && !player.isSpectator() ? player : null;
+        if (target != null) this.getLookControl().setLookAt(target, 60.0F, 60.0F);
+
+        switch (this.flightPhase) {
+            case FLIGHT_ASCEND -> {
+                flyToward(this.flightAnchor, 0.55D);
+                if (this.flightTicks % 2 == 0) {
+                    serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), this.getY(), this.getZ(),
+                            10, 0.5D, 0.2D, 0.5D, 0.05D);
+                }
+                if (this.flightTicks >= FLIGHT_ASCEND_TICKS) {
+                    this.flightPhase = FLIGHT_STRAFE;
+                    this.flightTicks = 0;
+                }
+            }
+            case FLIGHT_STRAFE -> {
+                double wave = Math.sin(this.flightTicks * (Math.PI * 2.0D) / FLIGHT_STRAFE_PERIOD_TICKS);
+                double offset = wave >= 0.0D ? wave * this.flightSweepPositive : wave * this.flightSweepNegative;
+                double bob = Math.sin(this.flightTicks * 0.21D) * 0.6D;
+                flyToward(this.flightAnchor.add(this.flightAxis.scale(offset)).add(0.0D, bob, 0.0D), 0.85D);
+
+                serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX(), this.getY() + 0.8D, this.getZ(),
+                        3, 0.4D, 0.5D, 0.4D, 0.01D);
+                serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), this.getY() + 1.0D, this.getZ(),
+                        4, 0.5D, 0.6D, 0.5D, 0.03D);
+
+                if (target != null && this.flightTicks % FLIGHT_CAST_INTERVAL_TICKS == 0 && this.hasLineOfSight(target)) {
+                    PrayerAbility spell = RANGED_SPELL_ROTATION[this.flightSpellIndex % RANGED_SPELL_ROTATION.length];
+                    this.flightSpellIndex++;
+                    castRangedSpell(serverLevel, target, spell);
+                }
+                if (this.flightTicks >= FLIGHT_STRAFE_TICKS) {
+                    this.flightPhase = FLIGHT_DIVE;
+                    this.flightTicks = 0;
+                    this.flightDiveTarget = target != null
+                            ? target.position()
+                            : this.position().subtract(0.0D, FLIGHT_HEIGHT, 0.0D);
+                    this.playSound(SoundEvents.WITHER_SHOOT, 2.0F, 0.5F);
+                    serverLevel.sendParticles(ParticleTypes.SONIC_BOOM, this.getX(), this.getY() + 1.0D, this.getZ(),
+                            1, 0.0D, 0.0D, 0.0D, 0.0D);
+                }
+            }
+            case FLIGHT_DIVE -> {
+                if (this.flightTicks <= FLIGHT_DIVE_WINDUP_TICKS) {
+                    // Hang for a heartbeat and gather the void, then plunge.
+                    flyToward(this.position().add(0.0D, 0.15D, 0.0D), 0.2D);
+                    serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL, this.getX(), this.getY() + 1.0D, this.getZ(),
+                            14, 1.2D, 1.2D, 1.2D, 0.05D);
+                    if (this.flightTicks == FLIGHT_DIVE_WINDUP_TICKS) this.setNoGravity(false);
+                    return;
+                }
+                Vec3 toDive = this.flightDiveTarget.subtract(this.position());
+                Vec3 horizontal = new Vec3(toDive.x, 0.0D, toDive.z);
+                if (horizontal.length() > 1.0D) {
+                    horizontal = horizontal.normalize().scale(Math.min(1.3D, horizontal.length() * 0.35D));
+                } else {
+                    horizontal = horizontal.scale(0.35D);
+                }
+                this.setDeltaMovement(horizontal.x, -2.2D, horizontal.z);
+                this.fallDistance = 0.0F;
+                serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX(), this.getY() + 1.5D, this.getZ(),
+                        8, 0.3D, 0.9D, 0.3D, 0.02D);
+                if ((this.onGround() && this.flightTicks > FLIGHT_DIVE_WINDUP_TICKS + 1)
+                        || this.flightTicks >= FLIGHT_DIVE_MAX_TICKS) {
+                    landFlightShockwave(serverLevel);
+                }
+            }
+            default -> endFlight();
+        }
+    }
+
+    private void flyToward(Vec3 desired, double maxSpeed) {
+        Vec3 velocity = desired.subtract(this.position()).scale(0.3D);
+        if (velocity.length() > maxSpeed) velocity = velocity.normalize().scale(maxSpeed);
+        this.setDeltaMovement(velocity);
+        this.fallDistance = 0.0F;
+    }
+
+    /** The dive lands: void shockwave that hurts and hurls every nearby player outward. */
+    private void landFlightShockwave(ServerLevel serverLevel) {
+        Vec3 c = this.position();
+        AbyssalKingVfxEntity.spawn(serverLevel, AbyssalKingVfxEntity.KIND_SHOCKWAVE, c, 50, this.getId());
+
+        serverLevel.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE.value(),
+                net.minecraft.sounds.SoundSource.HOSTILE, 3.0F, 0.55F);
+        serverLevel.playSound(null, c.x, c.y, c.z, SoundEvents.WARDEN_SONIC_BOOM,
+                net.minecraft.sounds.SoundSource.HOSTILE, 2.5F, 0.6F);
+        serverLevel.playSound(null, c.x, c.y, c.z, SoundEvents.LIGHTNING_BOLT_THUNDER,
+                net.minecraft.sounds.SoundSource.HOSTILE, 2.0F, 0.7F);
+        serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER, c.x, c.y + 0.5D, c.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL, c.x, c.y + 0.4D, c.z, 160, 4.0D, 0.4D, 4.0D, 0.25D);
+        serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, c.x, c.y + 0.2D, c.z, 90, 5.0D, 0.1D, 5.0D, 0.12D);
+        net.minecraft.world.level.block.state.BlockState floor =
+                serverLevel.getBlockState(BlockPos.containing(c.x, c.y - 0.5D, c.z));
+        if (!floor.isAir()) {
+            serverLevel.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, floor),
+                    c.x, c.y + 0.3D, c.z, 120, 3.5D, 0.3D, 3.5D, 0.25D);
+        }
+
+        AABB area = this.getBoundingBox().inflate(SHOCKWAVE_RADIUS, 4.0D, SHOCKWAVE_RADIUS);
+        for (Player player : serverLevel.getEntitiesOfClass(Player.class, area,
+                p -> p.isAlive() && !p.isCreative() && !p.isSpectator())) {
+            double dx = player.getX() - c.x;
+            double dz = player.getZ() - c.z;
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            if (distance > SHOCKWAVE_RADIUS) continue;
+            double closeness = 1.0D - distance / SHOCKWAVE_RADIUS;
+            float damage = (float) (SHOCKWAVE_MIN_DAMAGE + (SHOCKWAVE_MAX_DAMAGE - SHOCKWAVE_MIN_DAMAGE) * closeness);
+            player.hurtServer(serverLevel, this.damageSources().mobAttack(this), damage);
+            Vec3 outward = distance < 0.2D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(dx / distance, 0.0D, dz / distance);
+            double push = 0.6D + 1.4D * closeness;
+            player.setDeltaMovement(outward.x * push, 0.55D + 0.35D * closeness, outward.z * push);
+            player.needsSync = true;
+            if (player instanceof ServerPlayer serverPlayer) serverPlayer.syncVelocity = true;
+        }
+        endFlight();
+    }
+
+    private void endFlight() {
+        boolean wasFlying = this.flightPhase != FLIGHT_NONE;
+        this.flightPhase = FLIGHT_NONE;
+        this.flightTicks = 0;
+        this.flightCooldownTicks = FLIGHT_INTERVAL_TICKS;
+        if (wasFlying || this.isNoGravity()) this.setNoGravity(false);
+        if (this.flightAura != null) {
+            this.flightAura.discard();
+            this.flightAura = null;
+        }
+    }
+
+    @Override
+    public boolean causeFallDamage(double fallDistance, float damageMultiplier, DamageSource source) {
+        if (this.tickCount < this.kingJumpFallImmuneUntilTick) {
+            return false;
+        }
+        return super.causeFallDamage(fallDistance, damageMultiplier, source);
     }
 
     /** Returns the King to his original throne after the arena has been empty for 20 seconds. */
@@ -822,6 +1205,11 @@ public class AbyssalFallenKingEntity extends Monster {
         this.getNavigation().stop();
         this.setTarget(null);
         this.setDeltaMovement(Vec3.ZERO);
+        this.elevatedChaseTicks = 0;
+        this.elevatedDashCooldownTicks = 0;
+        this.kingJumpSecondTick = -1;
+        endFlight();
+        this.kingJumpCooldownTicks = 0;
         this.rangedSpellCooldownTicks = 0;
         this.nextRangedSpellIndex = 0;
         this.nextCorruptedSpellIndex = 0;
@@ -842,6 +1230,16 @@ public class AbyssalFallenKingEntity extends Monster {
 
         this.setHealth(this.getMaxHealth());
         this.setKingState(STATE_SITTING);
+        if (this.level() instanceof ServerLevel serverLevel) {
+            this.throneHallSeal.breakOpen(serverLevel);
+        }
+    }
+
+    @Override
+    public void remove(Entity.RemovalReason reason) {
+        if (this.flightAura != null) this.flightAura.discard();
+        this.throneHallSeal.detach();
+        super.remove(reason);
     }
 
     /** Applies existing Prayer abilities to player targets when cast by this boss. */
@@ -1096,11 +1494,13 @@ public class AbyssalFallenKingEntity extends Monster {
         output.putInt("NoPlayersNearbyTicks", this.noPlayersNearbyTicks);
         output.putInt("DeathTicks", this.deathTime);
         output.putBoolean("KingRelicsDropped", this.kingRelicsDropped);
+        this.throneHallSeal.save(output);
     }
 
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
+        this.throneHallSeal.load(input);
         int savedState = input.getIntOr("KingState", STATE_SITTING);
         setKingState(Math.max(STATE_SITTING, Math.min(STATE_ACTIVE, savedState)));
         this.awakeningTicks = Math.max(0, Math.min(AWAKENING_DURATION_TICKS,
@@ -1210,7 +1610,7 @@ public class AbyssalFallenKingEntity extends Monster {
             }
 
             double distanceSqr = this.king.distanceToSqr(player);
-            return this.king.isActiveKing()
+            return this.king.isActiveKing() && !this.king.isFlying()
                     && distanceSqr > RANGED_SPELL_MIN_RANGE * RANGED_SPELL_MIN_RANGE
                     && distanceSqr <= RANGED_SPELL_MAX_RANGE * RANGED_SPELL_MAX_RANGE;
         }
@@ -1253,7 +1653,8 @@ public class AbyssalFallenKingEntity extends Monster {
         @Override
         public boolean canUse() {
             LivingEntity target = this.king.getTarget();
-            return this.king.isActiveKing() && target != null
+            return this.king.isActiveKing() && target != null && !this.king.isFlying()
+                    && !this.king.isTargetAboveHead(target)
                     && this.king.distanceToSqr(target) <= RANGED_SPELL_MIN_RANGE * RANGED_SPELL_MIN_RANGE
                     && super.canUse();
         }
@@ -1261,7 +1662,8 @@ public class AbyssalFallenKingEntity extends Monster {
         @Override
         public boolean canContinueToUse() {
             LivingEntity target = this.king.getTarget();
-            return this.king.isActiveKing() && target != null
+            return this.king.isActiveKing() && target != null && !this.king.isFlying()
+                    && !this.king.isTargetAboveHead(target)
                     && this.king.distanceToSqr(target) <= RANGED_SPELL_MIN_RANGE * RANGED_SPELL_MIN_RANGE
                     && super.canContinueToUse();
         }

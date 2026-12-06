@@ -1,4 +1,8 @@
 {
+  "title.simpleskills.throne_hall_locked": "Encerrado",
+  "subtitle.simpleskills.throne_hall_locked": "El Rey Abisal ha sellado la sala. Vence o cae.",
+  "message.simpleskills.samurai_final_lankai": "Lankai Final: ¡Corte de las Mil Lunas!",
+  "message.simpleskills.throne_hall_sealed": "El Rey Caído ha sellado la sala. Nada se rompe hasta que él caiga.",
   "itemGroup.simpleskills.items": "SimpleSkills",
   "gui.simpleskills.tab.glowstone_shield": "Escudo de piedra luminosa",
   "item.simpleskills.glowstone_shield": "Escudo de piedra luminosa",

@@ -93,6 +93,10 @@ public class SimpleskillsClient implements ClientModInitializer {
         MenuScreens.register(AbyssContent.ABYSSAL_DOUBLE_CHEST_MENU_TYPE, AbyssalChestScreen::new);
         BlockEntityRenderers.register(OreGrinderContent.BLOCK_ENTITY_TYPE, OreGrinderRenderer::new);
         EntityRendererRegistry.register(PrayerVfxEntity.TYPE, PrayerVfxRenderer::new);
+        EntityRendererRegistry.register(com.github.ob_yekt.simpleskills.abyss.AbyssalKingVfxEntity.TYPE,
+                com.github.ob_yekt.simpleskills.abyss.client.AbyssalKingVfxRenderer::new);
+        EntityRendererRegistry.register(com.github.ob_yekt.simpleskills.abyss.KatanaBladeWaveEntity.TYPE,
+                com.github.ob_yekt.simpleskills.abyss.client.KatanaBladeWaveRenderer::new);
         Keybinds.register();
         TreeFellerItemTooltip.register();
         EquipmentLevelTooltip.register();

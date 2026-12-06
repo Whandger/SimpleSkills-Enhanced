@@ -1,4 +1,8 @@
 {
+  "title.simpleskills.throne_hall_locked": "Trancado",
+  "subtitle.simpleskills.throne_hall_locked": "O Rei Abissal selou o salão. Vença ou caia.",
+  "message.simpleskills.samurai_final_lankai": "Lankai Final: Corte das Mil Luas!",
+  "message.simpleskills.throne_hall_sealed": "O Rei Caído selou o salão. Nada se quebra até que ele caia.",
   "itemGroup.simpleskills.items": "SimpleSkills",
   "gui.simpleskills.tab.glowstone_shield": "Escudo de Pedra Luminosa",
   "item.simpleskills.glowstone_shield": "Escudo de Pedra Luminosa",
