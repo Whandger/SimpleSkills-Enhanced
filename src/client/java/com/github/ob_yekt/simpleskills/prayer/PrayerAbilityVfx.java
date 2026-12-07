@@ -11,10 +11,10 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
 
 /** Dispatcher delegating each Prayer ability to its individual VFX composition class. */
-final class PrayerAbilityVfx {
+public final class PrayerAbilityVfx {
     private PrayerAbilityVfx() {}
 
-    static void draw(Matrix4fc m, VertexConsumer out, PrayerAbility ability, Vec3 hand,
+    public static void draw(Matrix4fc m, VertexConsumer out, PrayerAbility ability, Vec3 hand,
                      Vec3 destination, float age, int duration) {
         switch (ability) {
             case LIGHT_ORB -> PrayerLightOrbVfx.draw(m, out, age, duration);

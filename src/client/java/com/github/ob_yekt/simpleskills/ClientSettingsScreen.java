@@ -1,5 +1,6 @@
 package com.github.ob_yekt.simpleskills;
 
+import com.github.ob_yekt.simpleskills.prayer.fx.PrayerVfxStyles;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -33,6 +34,7 @@ public final class ClientSettingsScreen extends Screen {
     private static final int BUTTON_X = PANEL_WIDTH - SIDE - BUTTON_W;
     private static final int BUTTON_Y = 60;
     private static final int HUD_ROW2_Y = 106;
+    private static final int PRAYER_ROW2_Y = 132;
 
     private static final int STEP_W = 20;
     private static final int STEP_H = 16;
@@ -193,11 +195,7 @@ public final class ClientSettingsScreen extends Screen {
 
     private void drawActiveTab(GuiGraphicsExtractor graphics, double localX, double localY) {
         switch (activeTab) {
-            case PRAYER -> drawToggleTab(graphics, localX, localY,
-                    "gui.simpleskills.settings.prayer.aimbot",
-                    "gui.simpleskills.settings.prayer.aimbot_desc",
-                    "gui.simpleskills.settings.prayer.aimbot_off",
-                    ClientConfig.isPrayerAimbotEnabled());
+            case PRAYER -> drawPrayerTab(graphics, localX, localY);
             case CRAFTING -> drawToggleTab(graphics, localX, localY,
                     "gui.simpleskills.settings.crafting.reveal",
                     "gui.simpleskills.settings.crafting.reveal_desc",
@@ -236,6 +234,27 @@ public final class ClientSettingsScreen extends Screen {
         Component label = Component.translatable(
                 on ? "gui.simpleskills.settings.state_on" : "gui.simpleskills.settings.state_off");
         centeredIn(graphics, label, BUTTON_X, BUTTON_Y + 5, BUTTON_W, border);
+    }
+
+    private void drawPrayerTab(GuiGraphicsExtractor graphics, double localX, double localY) {
+        drawToggleTab(graphics, localX, localY,
+                "gui.simpleskills.settings.prayer.aimbot",
+                "gui.simpleskills.settings.prayer.aimbot_desc",
+                "gui.simpleskills.settings.prayer.aimbot_off",
+                ClientConfig.isPrayerAimbotEnabled());
+
+        PrayerVfxStyles style = PrayerVfxStyles.active();
+        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.prayer.vfx"),
+                SIDE + 2, PRAYER_ROW2_Y + 5, TEXT, true);
+        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.prayer.vfx_desc"),
+                SIDE + 2, PRAYER_ROW2_Y + 26, MUTED, false);
+        graphics.text(this.font, Component.translatable(style.descriptionKey()),
+                SIDE + 2, PRAYER_ROW2_Y + 38, DIM, false);
+        boolean hover = inside(localX, localY, BUTTON_X, PRAYER_ROW2_Y, BUTTON_W, BUTTON_H);
+        int border = hover ? GOLD_BRIGHT : GOLD_DARK;
+        drawButton(graphics, PRAYER_ROW2_Y, border, hover);
+        centeredIn(graphics, Component.literal(style.displayName()), BUTTON_X, PRAYER_ROW2_Y + 5, BUTTON_W,
+                GOLD_BRIGHT);
     }
 
     private void drawWarning(GuiGraphicsExtractor graphics, String key, int y) {
@@ -534,6 +553,10 @@ public final class ClientSettingsScreen extends Screen {
         if (activeTab == Tab.LEVEL) return clickLevelTab(localX, localY);
         if (activeTab == Tab.DEFENSE) return clickDefenseTab(localX, localY);
 
+        if (activeTab == Tab.PRAYER && inside(localX, localY, BUTTON_X, PRAYER_ROW2_Y, BUTTON_W, BUTTON_H)) {
+            ClientConfig.setPrayerVfxStyle(PrayerVfxStyles.active().next().name());
+            return true;
+        }
         if (activeTab == Tab.HUD && inside(localX, localY, BUTTON_X, HUD_ROW2_Y, BUTTON_W, BUTTON_H)) {
             ClientConfig.setHudEnabled(!ClientConfig.isHudEnabled());
             SkillHudRenderer.refreshCache();

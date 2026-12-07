@@ -1,6 +1,7 @@
 package com.github.ob_yekt.simpleskills.prayer;
 
 import com.github.ob_yekt.simpleskills.prayer.eletro.PrayerSparkVfx;
+import com.github.ob_yekt.simpleskills.prayer.fx.PrayerVfxStyles;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -9,9 +10,11 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4fc;
 
-/** Dispatches the custom procedural 3D renderers for every Prayer ability. */
+/**
+ * Renderer das magias de Oração. O desenho de cada magia fica no estilo visual travado na entidade
+ * (Old Skills / New Skill, ver {@link PrayerVfxStyles}); aqui só se extrai o estado e se despacha.
+ */
 public final class PrayerVfxRenderer extends EntityRenderer<PrayerVfxEntity, PrayerVfxRenderer.State> {
     public PrayerVfxRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -34,10 +37,12 @@ public final class PrayerVfxRenderer extends EntityRenderer<PrayerVfxEntity, Pra
         state.hand = entity.handOffset(partialTick);
         state.age = entity.life() + partialTick;
         state.duration = entity.maxLife();
+        state.seed = entity.getUUID().getLeastSignificantBits() ^ entity.getUUID().getMostSignificantBits();
+        state.visualStyle = PrayerVfxStyles.of(entity);
         PrayerSoundtrack.update(entity, abilityOf(state.style), state.hand, state.end, state.age, state.duration);
     }
 
-    private static PrayerAbility abilityOf(int style) {
+    public static PrayerAbility abilityOf(int style) {
         return switch (style) {
             case 0 -> PrayerAbility.LIGHTNING_BOLT;
             case 1 -> PrayerAbility.DIVINE_HEALING;
@@ -48,26 +53,23 @@ public final class PrayerVfxRenderer extends EntityRenderer<PrayerVfxEntity, Pra
 
     @Override
     public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
-        float age = state.age;
-        collector.submitCustomGeometry(pose, RenderTypes.lightning(), (matrix, vertices) -> {
-            Matrix4fc transform = matrix.pose();
-            if (state.style == PrayerVisualEffects.STYLE_CRIMSON_SPARK) {
-                // Barreira do Colosso Carmesim: o mesmo Spark, pintado de vermelho.
-                PrayerSparkVfx.drawCrimson(transform, vertices, state.hand, state.end, age, state.duration);
-                return;
-            }
-            PrayerAbility ability = abilityOf(state.style);
-            if (ability != null) {
-                PrayerAbilityVfx.draw(transform, vertices, ability, state.hand, state.end, age, state.duration);
-                PrayerSoundtrack.drawWorldFrames(transform, vertices, ability, state.hand, state.end, age, state.duration);
-            }
-        });
+        if (state.style == PrayerVisualEffects.STYLE_CRIMSON_SPARK) {
+            // Barreira do Colosso Carmesim: o mesmo Spark, pintado de vermelho (não é magia do jogador).
+            float age = state.age;
+            collector.submitCustomGeometry(pose, RenderTypes.lightning(), (matrix, vertices) ->
+                    PrayerSparkVfx.drawCrimson(matrix.pose(), vertices, state.hand, state.end, age, state.duration));
+            return;
+        }
+        PrayerAbility ability = abilityOf(state.style);
+        if (ability != null) state.visualStyle.style().submit(state, ability, pose, collector, camera);
     }
 
     public static final class State extends EntityRenderState {
-        int style, duration;
-        float age;
-        Vec3 end = Vec3.ZERO;
-        Vec3 hand = Vec3.ZERO;
+        public int style, duration;
+        public float age;
+        public long seed;
+        public Vec3 end = Vec3.ZERO;
+        public Vec3 hand = Vec3.ZERO;
+        public PrayerVfxStyles visualStyle = PrayerVfxStyles.DEFAULT;
     }
 }

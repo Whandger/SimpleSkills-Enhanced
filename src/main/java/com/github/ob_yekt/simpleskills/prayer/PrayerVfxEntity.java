@@ -62,6 +62,18 @@ public final class PrayerVfxEntity extends Entity {
     private boolean freeAim = false;
     private boolean lightEnabled = true;
 
+    /**
+     * Gancho só do cliente para efeitos puramente visuais (partículas do estilo visual ativo).
+     * O lado cliente do mod define; no servidor fica nulo e nunca é chamado.
+     */
+    public interface ClientTicker { void tick(PrayerVfxEntity entity); }
+    public static volatile ClientTicker clientTicker;
+
+    /** Cliente: estilo visual travado no primeiro frame do efeito (trocar a config não mistura estilos). */
+    public Object clientVisualStyle;
+    /** Cliente: último tick de vida já processado pelo emissor de partículas. */
+    public int clientFxCursor = -1;
+
     // Client-side cache para manter a última posição caso o alvo morra no meio da animação
     private Vec3 lastKnownHandOffset = null;
     private Vec3 lastKnownEndOffset = null;
@@ -179,6 +191,8 @@ public final class PrayerVfxEntity extends Entity {
         if (level().isClientSide()) {
             // Usa o life do servidor quando ele estiver na frente, para a animação não atrasar pelo ping.
             life = Math.max(life + 1, entityData.get(LIFE));
+            ClientTicker ticker = clientTicker;
+            if (ticker != null) ticker.tick(this);
         } else {
             life++;
             entityData.set(LIFE, life);
