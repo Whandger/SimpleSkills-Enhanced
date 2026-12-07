@@ -58,7 +58,22 @@ public final class PrayerVfxEntity extends Entity {
     private boolean kingSpellPayload = false;
     private int[] impactTicks = new int[0];
     private int nextImpact = 0;
+    /** Magia sem alvo travado (aimbot desligado): o golpe acerta quem estiver no ponto de impacto. */
+    private boolean freeAim = false;
+    private boolean friendlyFire = false;
     private boolean lightEnabled = true;
+
+    /**
+     * Gancho só do cliente para efeitos puramente visuais (partículas do estilo visual ativo).
+     * O lado cliente do mod define; no servidor fica nulo e nunca é chamado.
+     */
+    public interface ClientTicker { void tick(PrayerVfxEntity entity); }
+    public static volatile ClientTicker clientTicker;
+
+    /** Cliente: estilo visual travado no primeiro frame do efeito (trocar a config não mistura estilos). */
+    public Object clientVisualStyle;
+    /** Cliente: último tick de vida já processado pelo emissor de partículas. */
+    public int clientFxCursor = -1;
 
     // Client-side cache para manter a última posição caso o alvo morra no meio da animação
     private Vec3 lastKnownHandOffset = null;
@@ -115,6 +130,14 @@ public final class PrayerVfxEntity extends Entity {
         this.kingSpellPayload = true;
     }
 
+    public void setFreeAim(boolean freeAim) {
+        this.freeAim = freeAim;
+    }
+
+    public void setFriendlyFire(boolean friendlyFire) {
+        this.friendlyFire = friendlyFire;
+    }
+
     public void setTargetId(int targetId) {
         entityData.set(TARGET, targetId);
     }
@@ -145,11 +168,15 @@ public final class PrayerVfxEntity extends Entity {
 
         Vec3 center;
         if (payloadAbility != null && impactPos != null) {
-            if (PrayerLighting.isProjectile(ability) && life < peak) {
+            // Magias que saem da mão (ou caem do céu) levam a luz junto até o primeiro contato:
+            // nada acende no ponto da mira antes de o feitiço chegar lá.
+            boolean travels = PrayerLighting.isProjectile(ability) || PrayerVisualEffects.travelsFromHand(ability);
+            int arrival = impactTicks.length > 0 ? impactTicks[0] : peak;
+            if (travels && life < arrival) {
                 Entity caster = casterUuid != null ? server.getEntity(casterUuid) : null;
                 Vec3 from = ability == PrayerAbility.METEOR ? impactPos.add(0, 12, 0)
                         : (caster != null ? caster.getEyePosition() : impactPos);
-                double p = Math.min(1.0, life / (double) Math.max(1, peak));
+                double p = Math.min(1.0, life / (double) Math.max(1, arrival));
                 center = from.add(impactPos.subtract(from).scale(p));
             } else {
                 center = impactPos.add(0, 0.5, 0);
@@ -173,6 +200,8 @@ public final class PrayerVfxEntity extends Entity {
         if (level().isClientSide()) {
             // Usa o life do servidor quando ele estiver na frente, para a animação não atrasar pelo ping.
             life = Math.max(life + 1, entityData.get(LIFE));
+            ClientTicker ticker = clientTicker;
+            if (ticker != null) ticker.tick(this);
         } else {
             life++;
             entityData.set(LIFE, life);
@@ -213,7 +242,7 @@ public final class PrayerVfxEntity extends Entity {
                                 impactPos, payloadAbility, prayerLevel, 1.0f / impactTicks.length);
                     } else {
                         PrayerManager.executeDelayedImpact(server, casterUuid, targetUuid, impactPos,
-                                payloadAbility, prayerLevel, 1.0f / impactTicks.length);
+                                payloadAbility, prayerLevel, 1.0f / impactTicks.length, freeAim, friendlyFire);
                     }
                 }
                 if (nextImpact >= impactTicks.length) impactFired = true;
@@ -255,24 +284,25 @@ public final class PrayerVfxEntity extends Entity {
                 primaryTarget.needsSync = true;
             }
 
-            // Puxa todos os mobs numa área 4x4 ao redor do alvo atingido
+            // Puxa entidades numa área 4x4; outros jogadores só entram com Friendly Fire ativo.
             AABB suctionBox = AABB.ofSize(impactPos, 4.0, 3.5, 4.0);
-            List<LivingEntity> nearbyMobs = server.getEntitiesOfClass(LivingEntity.class, suctionBox,
-                    e -> e != caster && e != primaryTarget && e.isAlive() && !(e instanceof Player));
+            List<LivingEntity> nearbyEntities = server.getEntitiesOfClass(LivingEntity.class, suctionBox,
+                    e -> e != caster && e != primaryTarget && e.isAlive()
+                            && (friendlyFire || !(e instanceof Player)));
 
-            for (LivingEntity mob : nearbyMobs) {
-                Vec3 mobCenter = mob.position().add(0, mob.getBbHeight() * 0.5, 0);
-                Vec3 pull = impactPos.subtract(mobCenter);
+            for (LivingEntity entity : nearbyEntities) {
+                Vec3 entityCenter = entity.position().add(0, entity.getBbHeight() * 0.5, 0);
+                Vec3 pull = impactPos.subtract(entityCenter);
                 double dist = pull.length();
                 if (dist > 0.28) {
                     double strength = Math.min(0.42, 0.16 + (1.0 - Math.min(1.0, dist / 2.8)) * 0.22);
                     Vec3 dir = pull.normalize().scale(strength);
-                    mob.setDeltaMovement(mob.getDeltaMovement().scale(0.35).add(dir.x, Math.max(dir.y, 0.04), dir.z));
+                    entity.setDeltaMovement(entity.getDeltaMovement().scale(0.35).add(dir.x, Math.max(dir.y, 0.04), dir.z));
                 } else {
-                    mob.setDeltaMovement(Vec3.ZERO);
+                    entity.setDeltaMovement(Vec3.ZERO);
                 }
-                mob.fallDistance = 0;
-                mob.needsSync = true;
+                entity.fallDistance = 0;
+                entity.needsSync = true;
             }
 
             if (life % 2 == 0) {

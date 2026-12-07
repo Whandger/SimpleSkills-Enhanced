@@ -110,6 +110,7 @@ public class SimpleskillsClient implements ClientModInitializer {
         AgilityDashHud.register();
         PrayerCooldownHud.register();
         PrayerImpactFeedback.registerClientHooks();
+        com.github.ob_yekt.simpleskills.prayer.fx.PrayerVfxStyles.registerClientHooks();
 
         ClientPlayNetworking.registerGlobalReceiver(
                 com.github.ob_yekt.simpleskills.settings.EquipmentSettingsDataPayload.TYPE,

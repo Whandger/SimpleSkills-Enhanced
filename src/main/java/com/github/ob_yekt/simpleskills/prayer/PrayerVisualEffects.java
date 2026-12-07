@@ -1,6 +1,7 @@
 package com.github.ob_yekt.simpleskills.prayer;
 
 import java.util.Set;
+import java.util.function.Consumer;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -25,11 +26,27 @@ public final class PrayerVisualEffects {
 
     private PrayerVisualEffects() {}
 
+    /** Magias que nascem na mão do conjurador e viajam até a mira. */
+    public static boolean travelsFromHand(PrayerAbility ability) {
+        return HAND_CASTS.contains(ability);
+    }
+
     /** Kept as an initialization hook; VFX now advance locally on tracked render entities. */
     public static void register() {}
 
     public static PrayerVfxEntity play(ServerLevel level, Vec3 hand, Vec3 impact, PrayerAbility ability,
                                        int prayerLevel, LivingEntity caster) {
+        return play(level, hand, impact, ability, prayerLevel, caster, visual -> { });
+    }
+
+    /**
+     * beforeSpawn configura o efeito (payload: dono, alvo) ANTES de ele entrar no mundo. O pacote de
+     * spawn sai na hora do addFreshEntity; dados definidos depois só chegam ao cliente no tick
+     * seguinte. Sem dono nesse intervalo, a "mão" do efeito caía na própria posição dele (o alvo, nas
+     * magias de área), e o cliente desenhava a conjuração na mira antes de a magia sair da mão.
+     */
+    public static PrayerVfxEntity play(ServerLevel level, Vec3 hand, Vec3 impact, PrayerAbility ability,
+                                       int prayerLevel, LivingEntity caster, Consumer<PrayerVfxEntity> beforeSpawn) {
         int style = styleFor(ability);
         int duration = durationFor(ability);
         Vec3 start = switch (ability) {
@@ -39,9 +56,12 @@ public final class PrayerVisualEffects {
             default -> HAND_CASTS.contains(ability) ? hand : impact;
         };
         Vec3 end = impact;
+        // Dono = o efeito sabe onde está o conjurador (mão). Soul Harvest precisa dele porque a área
+        // fica na mira e as almas voltam para quem lançou.
         int owner = ability == PrayerAbility.DIVINE_HEALING || ability == PrayerAbility.LIGHTNING_BOLT
-                ? caster.getId() : -1;
+                || ability == PrayerAbility.SOUL_HARVEST ? caster.getId() : -1;
         PrayerVfxEntity visual = new PrayerVfxEntity(level, style, start, end, owner, duration);
+        beforeSpawn.accept(visual);
         level.addFreshEntity(visual);
 
         // Impacto imediato (tick 0): partículas agora; caso contrário, partículas de conjuração na mão.

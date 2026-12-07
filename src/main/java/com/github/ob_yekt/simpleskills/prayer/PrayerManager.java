@@ -4,6 +4,7 @@ import com.github.ob_yekt.simpleskills.Skills;
 import com.github.ob_yekt.simpleskills.abyss.item.CrimsonRuneItem;
 import com.github.ob_yekt.simpleskills.managers.DatabaseManager;
 import com.github.ob_yekt.simpleskills.managers.XPManager;
+import com.github.ob_yekt.simpleskills.settings.PlayerMinigamePrefs;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import java.util.List;
@@ -210,9 +211,19 @@ public final class PrayerManager {
         ServerLevel serverLevel = (ServerLevel) player.level();
         float scaling = PrayerScaling.damageScale(level);
         Vec3 castStart = player.position();
-        PrayerTargeting.Aim aim = PrayerTargeting.aim(player, 24.0);
+        boolean friendlyFire = PlayerMinigamePrefs.isPrayerFriendlyFireOn(player.getUUID());
+        boolean allowPlayerTargeting = friendlyFire || ability == PrayerAbility.SACRED_HEALING;
+        PrayerTargeting.Aim aim = PrayerTargeting.aim(player, spellRange(player), allowPlayerTargeting);
         LivingEntity target = aim.entity();
         Vec3 castPoint = aim.point();
+        // Aimbot desligado (tecla O > Oração): mira livre. A magia vai até o ponto da mira, sem travar
+        // nem perseguir ninguém, e não precisa de inimigo; o dano sai em quem estiver lá no impacto.
+        boolean freeAim = !PlayerMinigamePrefs.isPrayerAimbotOn(player.getUUID());
+        LivingEntity lockedTarget = freeAim ? null : target;
+        // Magias de área de dano explodem onde o jogador mira, assentadas no chão sob a mira.
+        // (Sanctuary é cura em volta do conjurador e continua nele.)
+        Vec3 areaOrigin = ability == PrayerAbility.SANCTUARY ? player.position()
+                : PrayerTargeting.groundPoint(serverLevel, aim);
 
         int impactTick = ability.impactTick();
         boolean validCast = false;
@@ -221,8 +232,9 @@ public final class PrayerManager {
         if (ability.id().equals("lightning_bolt")) {
             validCast = true;
             if (impactTick <= 0) {
-                executeDelayedImpact(serverLevel, player.getUUID(), target != null ? target.getUUID() : null, castPoint,
-                        ability, level);
+                executeDelayedImpact(serverLevel, player.getUUID(),
+                        lockedTarget != null ? lockedTarget.getUUID() : null, castPoint, ability, level, 1.0f, freeAim,
+                        friendlyFire);
             }
         } else if (ability.id().equals("light_orb")) {
             validCast = applyEffect(player, "minecraft:night_vision", PrayerScaling.buffDurationTicks(400, level), 0);
@@ -262,20 +274,28 @@ public final class PrayerManager {
             }
         } else if (isAreaSpell(ability)) {
             double radius = PrayerScaling.areaRadius(ability);
-            Vec3 areaOrigin = ability.id().equals("meteor") ? castPoint : player.position();
+            // O centro já é um ponto à vista (a mira para no primeiro bloco); o dano da área também não
+            // checa linha de visão, então a validação segue a mesma regra.
             List<LivingEntity> victims = serverLevel.getEntitiesOfClass(LivingEntity.class,
                     new AABB(BlockPos.containing(areaOrigin)).inflate(radius),
-                    entity -> entity != player && entity.isAlive() && !(entity instanceof Player)
-                            && player.hasLineOfSight(entity));
-            validCast = !victims.isEmpty() || ability.id().equals("absolute_zero");
+                    entity -> canPrayerDamage(entity, player, friendlyFire));
+            validCast = freeAim || !victims.isEmpty() || ability.id().equals("absolute_zero");
             if (validCast && impactTick <= 0) {
-                executeDelayedImpact(serverLevel, player.getUUID(), null, areaOrigin, ability, level);
+                executeDelayedImpact(serverLevel, player.getUUID(), null, areaOrigin, ability, level, 1.0f, false,
+                        friendlyFire);
             }
-        } else if (target != null && target != player && target.isAlive() && !(target instanceof Player)
-                && player.hasLineOfSight(target)) {
+        } else if (freeAim) {
             validCast = true;
             if (impactTick <= 0) {
-                executeDelayedImpact(serverLevel, player.getUUID(), target.getUUID(), castPoint, ability, level);
+                executeDelayedImpact(serverLevel, player.getUUID(), null, castPoint, ability, level, 1.0f, true,
+                        friendlyFire);
+            }
+        } else if (canPrayerDamage(target, player, friendlyFire)) {
+            // O raio da mira já para no primeiro bloco: se achou o alvo, ele está à vista, a qualquer distância.
+            validCast = true;
+            if (impactTick <= 0) {
+                executeDelayedImpact(serverLevel, player.getUUID(), target.getUUID(), castPoint, ability, level, 1.0f,
+                        false, friendlyFire);
             }
         }
 
@@ -291,14 +311,15 @@ public final class PrayerManager {
                         && (!ability.id().equals("sacred_healing") || target instanceof Player) ? target : player;
 
         Vec3 impact = switch (ability) {
-            case SHADOW_BOLT -> target != null
-                    ? target.position().add(0, target.getBbHeight() * 0.5, 0)
+            case SHADOW_BOLT -> lockedTarget != null
+                    ? lockedTarget.position().add(0, lockedTarget.getBbHeight() * 0.5, 0)
                     : castPoint;
             case HOLY_BOLT, DIVINE_SMITE, LIFE_DRAIN, CURSE_OF_WEAKNESS, CORRUPTION,
-                    SPARK, CHAIN_LIGHTNING, FIREBALL, ICE_SHARD, ICE_PRISON, LIGHTNING_BOLT, METEOR ->
+                    SPARK, CHAIN_LIGHTNING, FIREBALL, ICE_SHARD, ICE_PRISON, LIGHTNING_BOLT ->
                 castPoint;
             case SHADOWSTEP -> player.position();
-            default -> new Vec3(visualTarget.getX(), visualTarget.getY(), visualTarget.getZ());
+            default -> areaSpell && ability != PrayerAbility.SANCTUARY ? areaOrigin
+                    : new Vec3(visualTarget.getX(), visualTarget.getY(), visualTarget.getZ());
         };
 
         Vec3 look = player.getLookAngle();
@@ -308,11 +329,15 @@ public final class PrayerManager {
         if (ability == PrayerAbility.SHADOWSTEP)
             origin = castStart;
 
-        PrayerVfxEntity visual = PrayerVisualEffects.play(serverLevel, origin, impact, ability, level, player);
-        if (impactTick > 0) {
-            UUID targetUuid = (!areaSpell && target != null) ? target.getUUID() : null;
-            visual.setSpellPayload(player.getUUID(), targetUuid, impact, ability, level, impactTick);
-        }
+        // Payload antes do spawn: o cliente recebe dono e alvo já no primeiro pacote.
+        UUID targetUuid = (!areaSpell && lockedTarget != null) ? lockedTarget.getUUID() : null;
+        PrayerVisualEffects.play(serverLevel, origin, impact, ability, level, player, visual -> {
+            visual.setFriendlyFire(friendlyFire);
+            if (impactTick > 0) {
+                visual.setSpellPayload(player.getUUID(), targetUuid, impact, ability, level, impactTick);
+                visual.setFreeAim(freeAim);
+            }
+        });
 
         // 3. Apply cooldown & grant XP (a cada cast válido; a recarga já limita a
         // frequência)
@@ -339,6 +364,21 @@ public final class PrayerManager {
     /** hitShare: fração do dano deste golpe (1 para golpe único; 1/7 por feixe do Holy Bolt). */
     public static void executeDelayedImpact(ServerLevel serverLevel, UUID casterUuid, UUID targetUuid,
             Vec3 impactPos, PrayerAbility ability, int level, float hitShare) {
+        executeDelayedImpact(serverLevel, casterUuid, targetUuid, impactPos, ability, level, hitShare, false);
+    }
+
+    /**
+     * freeAim: magia lançada sem alvo travado. Sem targetUuid, o golpe de alvo único acerta a entidade
+     * elegível que estiver no ponto de impacto (ou ninguém, se errou).
+     */
+    public static void executeDelayedImpact(ServerLevel serverLevel, UUID casterUuid, UUID targetUuid,
+            Vec3 impactPos, PrayerAbility ability, int level, float hitShare, boolean freeAim) {
+        executeDelayedImpact(serverLevel, casterUuid, targetUuid, impactPos, ability, level, hitShare, freeAim, false);
+    }
+
+    /** Friendly Fire is captured at cast time so delayed impacts use the same preference. */
+    public static void executeDelayedImpact(ServerLevel serverLevel, UUID casterUuid, UUID targetUuid,
+            Vec3 impactPos, PrayerAbility ability, int level, float hitShare, boolean freeAim, boolean friendlyFire) {
         if (casterUuid == null || impactPos == null || ability == null)
             return;
         Entity casterEntity = serverLevel.getEntity(casterUuid);
@@ -355,7 +395,7 @@ public final class PrayerManager {
             float damage = (4.0f + level * 0.13f) * scaling * hitShare;
             AABB blastBox = AABB.ofSize(impactPos, 4.2, 3.5, 4.2);
             for (LivingEntity victim : serverLevel.getEntitiesOfClass(LivingEntity.class, blastBox,
-                    entity -> entity != player && entity.isAlive() && !(entity instanceof Player))) {
+                    entity -> canPrayerDamage(entity, player, friendlyFire))) {
                 if (hurtPrayer(serverLevel, victim, player.damageSources().indirectMagic(player, player), damage, false)) {
                     applyEffect(victim, "minecraft:slowness", 40, 1);
                     Vec3 knock = victim.position().add(0, victim.getBbHeight() * 0.5, 0).subtract(impactPos);
@@ -377,7 +417,7 @@ public final class PrayerManager {
             boolean keepVelocity = hitShare < 1.0f;
             for (LivingEntity victim : serverLevel.getEntitiesOfClass(LivingEntity.class,
                     new AABB(BlockPos.containing(impactPos)).inflate(radius),
-                    entity -> entity != player && entity.isAlive() && !(entity instanceof Player))) {
+                    entity -> canPrayerDamage(entity, player, friendlyFire))) {
                 if (hurtPrayer(serverLevel, victim, player.damageSources().indirectMagic(player, player), damage, keepVelocity)) {
                     if (ability.element() == PrayerElement.FIRE)
                         victim.igniteForSeconds(3.0f);
@@ -390,16 +430,13 @@ public final class PrayerManager {
             if (ability.id().equals("absolute_zero")) {
                 for (LivingEntity victim : serverLevel.getEntitiesOfClass(LivingEntity.class,
                         new AABB(BlockPos.containing(impactPos)).inflate(5.0),
-                        entity -> entity != player && entity.isAlive() && !(entity instanceof Player))) {
+                        entity -> canPrayerDamage(entity, player, friendlyFire))) {
                     applyEffect(victim, "minecraft:slowness", 100, 4);
                 }
             }
-        } else if (targetUuid != null) {
-            Entity targetEntity = serverLevel.getEntity(targetUuid);
-            // Allow up to 4.5 blocks of movement leeway so normal mob walking connects,
-            // while dashes/teleports dodge it
-            if (targetEntity instanceof LivingEntity target && target != player && target.isAlive()
-                    && !(target instanceof Player) && target.position().distanceToSqr(impactPos) <= 20.25) {
+        } else {
+            LivingEntity target = resolveImpactTarget(serverLevel, player, targetUuid, impactPos, freeAim, friendlyFire);
+            if (target != null) {
                 particlePos = target.position().add(0, target.getBbHeight() * 0.5, 0);
                 float damage = (4.0f + level * 0.12f) * scaling * hitShare;
                 if (ability.specialization() == PrayerSpecialization.UNHOLY && ability.id().equals("life_drain"))
@@ -429,8 +466,7 @@ public final class PrayerManager {
                     if (ability.id().equals("chain_lightning")) {
                         var nearby = serverLevel.getEntitiesOfClass(LivingEntity.class,
                                 new AABB(target.blockPosition()).inflate(5.0),
-                                entity -> entity != player && entity != target && entity.isAlive()
-                                        && !(entity instanceof Player));
+                                entity -> entity != target && canPrayerDamage(entity, player, friendlyFire));
                         int jumps = 0;
                         LivingEntity source = target;
                         for (LivingEntity chained : nearby) {
@@ -448,6 +484,42 @@ public final class PrayerManager {
         }
 
         PrayerVisualEffects.spawnImpactParticles(serverLevel, particlePos, ability);
+    }
+
+    /** Friendly Fire permits other players, but never the caster or spectators. */
+    private static boolean canPrayerDamage(LivingEntity target, ServerPlayer caster, boolean friendlyFire) {
+        return target != null && target != caster && target.isAlive() && !target.isSpectator()
+                && (friendlyFire || !(target instanceof Player));
+    }
+
+    /** Quem leva o golpe de alvo único: o alvo travado (aimbot) ou a entidade no ponto de impacto (mira livre). */
+    private static LivingEntity resolveImpactTarget(ServerLevel serverLevel, ServerPlayer player, UUID targetUuid,
+                                                    Vec3 impactPos, boolean freeAim, boolean friendlyFire) {
+        if (targetUuid != null) {
+            // Allow up to 4.5 blocks of movement leeway so normal mob walking connects,
+            // while dashes/teleports dodge it
+            return serverLevel.getEntity(targetUuid) instanceof LivingEntity target
+                    && canPrayerDamage(target, player, friendlyFire)
+                    && target.position().distanceToSqr(impactPos) <= 20.25 ? target : null;
+        }
+        if (!freeAim) return null;
+
+        LivingEntity nearest = null;
+        double nearestDistance = FREE_AIM_HIT_RADIUS * FREE_AIM_HIT_RADIUS;
+        for (LivingEntity candidate : serverLevel.getEntitiesOfClass(LivingEntity.class,
+                AABB.ofSize(impactPos, 6.0, 6.0, 6.0),
+                entity -> canPrayerDamage(entity, player, friendlyFire))) {
+            AABB body = candidate.getBoundingBox();
+            double dx = Math.max(body.minX - impactPos.x, Math.max(0.0, impactPos.x - body.maxX));
+            double dy = Math.max(body.minY - impactPos.y, Math.max(0.0, impactPos.y - body.maxY));
+            double dz = Math.max(body.minZ - impactPos.z, Math.max(0.0, impactPos.z - body.maxZ));
+            double distance = dx * dx + dy * dy + dz * dz;
+            if (distance <= nearestDistance) {
+                nearestDistance = distance;
+                nearest = candidate;
+            }
+        }
+        return nearest;
     }
 
     /**
@@ -492,6 +564,18 @@ public final class PrayerManager {
                 return ability;
         return null;
     }
+
+    /**
+     * Alcance das magias: tudo o que o servidor mantém carregado (distância de visão), sem limite fixo.
+     * Além disso não há mobs carregados, e o raio da mira não força o carregamento de chunks.
+     */
+    private static double spellRange(ServerPlayer player) {
+        int viewChunks = player.level().getServer().getPlayerList().getViewDistance();
+        return Math.max(64.0, viewChunks * 16.0);
+    }
+
+    /** Mira livre: distância máxima entre o ponto de impacto e o corpo do mob para o golpe contar. */
+    private static final double FREE_AIM_HIT_RADIUS = 1.0;
 
     private static boolean isAreaSpell(PrayerAbility ability) {
         return switch (ability.id()) {
