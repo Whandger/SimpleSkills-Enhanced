@@ -294,19 +294,21 @@ public final class UnholyFx {
         }
     }
 
-    // 16. SOUL_HARVEST — almas brotam do chão por toda a área, pairam, e no golpe espiralam até o
-    //     peito do conjurador, onde são absorvidas num pulso frio.
+    // 16. SOUL_HARVEST — almas brotam do chão por toda a área (na mira), pairam, e no golpe voam em
+    //     arco até a mão do conjurador, onde são absorvidas num pulso frio.
     private static void soulHarvest(FxFrame f, FxCanvas g) {
         double a = f.age, h = f.hit(0), gy = f.originGround;
         float area = (float) envelope(a, 0, 6, h + 4, h + 20);
         g.groundRing(0, gy + 0.05, 0, 6.2, 0.18, VIOLET, 0.35f * area, 0.6, f.seed, a * 0.01);
         FxKit.sigil(g, 0, gy + 0.05, 0, 2.2, ramp(0, 10, a), -a * 0.02, VIOLET, SOUL, 0.5f * area, f.seed);
+        final double cx = f.hx, cy = f.hy, cz = f.hz;
+        final double arc = Math.min(5.0, 1.0 + Math.sqrt(cx * cx + cz * cz) * 0.2);
         int n = f.count(12, 5);
         for (int i = 0; i < n; i++) {
             final double sx = FxKit.discX(f.seed, i, 6), sz = FxKit.discZ(f.seed, i, 6);
             final double born = hash(f.seed, i, 16) * 10;
             final double leave = h - 6 + hash(f.seed, i, 17) * 4;
-            final double arrive = leave + 7;
+            final double arrive = leave + 7 + Math.min(6, Math.sqrt(cx * cx + cz * cz) * 0.15);
             final double hover = 1.0 + 0.6 * hash(f.seed, i, 18);
             final double phase0 = Math.atan2(sz, sx);
             final double r0 = Math.sqrt(sx * sx + sz * sz);
@@ -314,24 +316,26 @@ public final class UnholyFx {
             Path p = new Path() {
                 double u(double t) { return inCubic(ramp(leave, arrive, t)); }
                 public double x(double t) {
-                    double u = u(t), ang = phase0 + u * 3.5, r = r0 * (1 - u) + 0.0;
-                    return Math.cos(ang) * r + noise(sd, t * 0.1) * 0.25 * (1 - u);
+                    double u = u(t), ang = phase0 + u * 3.5, r = r0 * (1 - u);
+                    return Math.cos(ang) * r + cx * u + noise(sd, t * 0.1) * 0.25 * (1 - u);
                 }
                 public double y(double t) {
-                    double rise = outCubic(ramp(born, born + 8, t)) * hover;
-                    return gy + lerp(rise, 1.25, u(t)) + Math.sin(t * 0.2 + sd) * 0.1 * (1 - u(t));
+                    double u = u(t), rise = outCubic(ramp(born, born + 8, t)) * hover;
+                    return lerp(gy + rise, cy, u) + Math.sin(Math.PI * u) * arc
+                            + Math.sin(t * 0.2 + sd) * 0.1 * (1 - u);
                 }
                 public double z(double t) {
                     double u = u(t), ang = phase0 + u * 3.5, r = r0 * (1 - u);
-                    return Math.sin(ang) * r + noise(sd ^ 3, t * 0.1) * 0.25 * (1 - u);
+                    return Math.sin(ang) * r + cz * u + noise(sd ^ 3, t * 0.1) * 0.25 * (1 - u);
                 }
             };
             if (a < born || a > arrive + 1) continue;
             soul(g, p, a, 0.13, (float) (smooth(born, born + 4, a) * (1 - smooth(arrive - 1, arrive + 1, a))));
         }
-        double s = a - h;
-        g.glow(0, gy + 1.25, 0, 0.8 + 0.6 * outCubic(s / 8), SOUL_WHITE, SOUL, (float) (0.7 * flash(s, 1.5, 5)));
-        if (s >= 0) facingRing(f, g, 0, gy + 1.25, 0, 0.3 + 1.6 * outQuart(s / 10), 0.12, SOUL,
+        // absorção: quando as almas chegam à mão do conjurador
+        double s = a - (h + 2 + Math.min(6, Math.sqrt(cx * cx + cz * cz) * 0.15));
+        g.glow(cx, cy, cz, 0.8 + 0.6 * outCubic(s / 8), SOUL_WHITE, SOUL, (float) (0.7 * flash(s, 1.5, 5)));
+        if (s >= 0) facingRing(f, g, cx, cy, cz, 0.3 + 1.6 * outQuart(s / 10), 0.12, SOUL,
                 (float) (0.7 * (1 - ramp(0, 12, s))), f.seed, 0);
     }
 
@@ -537,7 +541,7 @@ public final class UnholyFx {
             }
             case SOUL_HARVEST -> {
                 if (t < e.hit(0) && t % 3 == 0) e.area(ParticleTypes.SOUL, 0, 0.1, 0, 6, 2, 0.05);
-                if (t == e.hit(0)) e.burst(ParticleTypes.SCULK_SOUL, 0, 1.2, 0, 8, 0.3, 0.06);
+                if (t == e.hit(0)) e.burst(ParticleTypes.SCULK_SOUL, 0, 0.6, 0, 8, 1.5, 0.06);
             }
             case DARK_PACT -> {
                 if (t < e.duration - 16 && t % 4 == 0) e.ring(FxEmit.dust(0x9E0F22, 1.3f), 0, 0.2, 0, 0.75, 3, 0.0, 0.05);

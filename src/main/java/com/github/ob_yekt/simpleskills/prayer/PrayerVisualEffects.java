@@ -39,8 +39,10 @@ public final class PrayerVisualEffects {
             default -> HAND_CASTS.contains(ability) ? hand : impact;
         };
         Vec3 end = impact;
+        // Dono = o efeito sabe onde está o conjurador (mão). Soul Harvest precisa dele porque a área
+        // fica na mira e as almas voltam para quem lançou.
         int owner = ability == PrayerAbility.DIVINE_HEALING || ability == PrayerAbility.LIGHTNING_BOLT
-                ? caster.getId() : -1;
+                || ability == PrayerAbility.SOUL_HARVEST ? caster.getId() : -1;
         PrayerVfxEntity visual = new PrayerVfxEntity(level, style, start, end, owner, duration);
         level.addFreshEntity(visual);
 

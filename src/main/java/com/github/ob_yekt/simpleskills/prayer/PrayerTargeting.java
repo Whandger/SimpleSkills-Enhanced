@@ -11,6 +11,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 /** Server-side aim resolution shared by Prayer spells. Blocks and the first living hit stop the cast. */
 public final class PrayerTargeting {
@@ -62,5 +63,26 @@ public final class PrayerTargeting {
                     new Vec3(face.getStepX(), face.getStepY(), face.getStepZ()), true);
         }
         return new Aim(end, null, UP, false);
+    }
+
+    /** Até onde procurar o chão abaixo da mira para assentar uma magia de área. */
+    private static final double GROUND_SEARCH = 48.0;
+
+    /**
+     * Centro de uma magia de área a partir da mira: os pés do mob mirado, o ponto do bloco mirado
+     * (paredes e tetos descem até o chão logo à frente deles) ou, mirando o ar, o chão abaixo do
+     * ponto final. Sem chão a até {@link #GROUND_SEARCH} blocos, fica no próprio ponto mirado.
+     */
+    public static Vec3 groundPoint(ServerLevel level, Aim aim) {
+        if (aim.entity() != null) return aim.entity().position();
+        Vec3 from = aim.point();
+        if (aim.blockHit()) {
+            if (aim.normal().y > 0.5) return from;
+            // Parede ou teto: sai meio bloco da face antes de descer, para não cair dentro do bloco.
+            from = from.add(aim.normal().scale(0.5));
+        }
+        BlockHitResult down = level.clip(new ClipContext(from, from.add(0, -GROUND_SEARCH, 0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+        return down.getType() != HitResult.Type.MISS ? down.getLocation() : aim.point();
     }
 }

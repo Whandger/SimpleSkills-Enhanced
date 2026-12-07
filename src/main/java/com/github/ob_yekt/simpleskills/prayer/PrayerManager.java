@@ -218,6 +218,10 @@ public final class PrayerManager {
         // nem perseguir ninguém, e não precisa de inimigo; o dano sai em quem estiver lá no impacto.
         boolean freeAim = !PlayerMinigamePrefs.isPrayerAimbotOn(player.getUUID());
         LivingEntity lockedTarget = freeAim ? null : target;
+        // Magias de área de dano explodem onde o jogador mira, assentadas no chão sob a mira.
+        // (Sanctuary é cura em volta do conjurador e continua nele.)
+        Vec3 areaOrigin = ability == PrayerAbility.SANCTUARY ? player.position()
+                : PrayerTargeting.groundPoint(serverLevel, aim);
 
         int impactTick = ability.impactTick();
         boolean validCast = false;
@@ -267,11 +271,11 @@ public final class PrayerManager {
             }
         } else if (isAreaSpell(ability)) {
             double radius = PrayerScaling.areaRadius(ability);
-            Vec3 areaOrigin = ability.id().equals("meteor") ? castPoint : player.position();
+            // O centro já é um ponto à vista (a mira para no primeiro bloco); o dano da área também não
+            // checa linha de visão, então a validação segue a mesma regra.
             List<LivingEntity> victims = serverLevel.getEntitiesOfClass(LivingEntity.class,
                     new AABB(BlockPos.containing(areaOrigin)).inflate(radius),
-                    entity -> entity != player && entity.isAlive() && !(entity instanceof Player)
-                            && player.hasLineOfSight(entity));
+                    entity -> entity != player && entity.isAlive() && !(entity instanceof Player));
             validCast = freeAim || !victims.isEmpty() || ability.id().equals("absolute_zero");
             if (validCast && impactTick <= 0) {
                 executeDelayedImpact(serverLevel, player.getUUID(), null, areaOrigin, ability, level);
@@ -305,10 +309,11 @@ public final class PrayerManager {
                     ? lockedTarget.position().add(0, lockedTarget.getBbHeight() * 0.5, 0)
                     : castPoint;
             case HOLY_BOLT, DIVINE_SMITE, LIFE_DRAIN, CURSE_OF_WEAKNESS, CORRUPTION,
-                    SPARK, CHAIN_LIGHTNING, FIREBALL, ICE_SHARD, ICE_PRISON, LIGHTNING_BOLT, METEOR ->
+                    SPARK, CHAIN_LIGHTNING, FIREBALL, ICE_SHARD, ICE_PRISON, LIGHTNING_BOLT ->
                 castPoint;
             case SHADOWSTEP -> player.position();
-            default -> new Vec3(visualTarget.getX(), visualTarget.getY(), visualTarget.getZ());
+            default -> areaSpell && ability != PrayerAbility.SANCTUARY ? areaOrigin
+                    : new Vec3(visualTarget.getX(), visualTarget.getY(), visualTarget.getZ());
         };
 
         Vec3 look = player.getLookAngle();
