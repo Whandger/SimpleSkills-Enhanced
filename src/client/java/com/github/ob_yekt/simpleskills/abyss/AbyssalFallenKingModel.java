@@ -270,7 +270,8 @@ public class AbyssalFallenKingModel extends EntityModel<AbyssalFallenKingRenderS
             return;
         }
 
-        if (state.kingState == AbyssalFallenKingEntity.STATE_ACTIVE && !state.deathAnimationState.isStarted()) {
+        if ((state.kingState == AbyssalFallenKingEntity.STATE_ACTIVE
+                || state.kingState == AbyssalFallenKingEntity.STATE_ASCENDANT) && !state.deathAnimationState.isStarted()) {
             this.head.yRot += state.yRot * Mth.DEG_TO_RAD * 0.65F;
             this.head.xRot += state.xRot * Mth.DEG_TO_RAD * 0.55F;
         }

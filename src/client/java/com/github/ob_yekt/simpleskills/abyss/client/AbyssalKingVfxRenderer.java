@@ -62,11 +62,22 @@ public final class AbyssalKingVfxRenderer extends EntityRenderer<AbyssalKingVfxE
         state.duration = entity.duration();
         state.seed = entity.blockPosition().asLong();
         state.ownerOffset = Vec3.ZERO;
-        if (state.kind == AbyssalKingVfxEntity.KIND_FLIGHT) {
+        state.param = entity.param();
+        state.detail = detail(state.distanceToCameraSq);
+        state.ground = -1.0D;
+        int kind = state.kind;
+        if (kind == AbyssalKingVfxEntity.KIND_FLIGHT || kind == AbyssalKingVfxEntity.KIND_CHARGE
+                || kind == AbyssalKingVfxEntity.KIND_ASCENSION) {
             Entity owner = entity.level().getEntity(entity.ownerId());
             if (owner != null) {
-                state.ownerOffset = owner.getPosition(partialTick).subtract(entity.getPosition(partialTick));
+                Vec3 ownerPos = owner.getPosition(partialTick);
+                state.ownerOffset = ownerPos.subtract(entity.getPosition(partialTick));
+                if (kind == AbyssalKingVfxEntity.KIND_ASCENSION) state.ground = groundBelow(entity, ownerPos);
             }
+        }
+        if (kind == AbyssalKingVfxEntity.KIND_BURST && SHAKEN.add(entity.getId())) {
+            PrayerImpactFeedback.triggerCue(entity.position(), 9.0F, 1500L, 320L);
+            if (SHAKEN.size() > 64) SHAKEN.clear();
         }
         if (state.kind == AbyssalKingVfxEntity.KIND_SHOCKWAVE && SHAKEN.add(entity.getId())) {
             PrayerImpactFeedback.triggerCue(entity.position(), 5.5F, 750L, 160L);
@@ -83,6 +94,10 @@ public final class AbyssalKingVfxRenderer extends EntityRenderer<AbyssalKingVfxE
                 case AbyssalKingVfxEntity.KIND_RIFTS -> drawHallRifts(m, out, state.seed, state.age);
                 case AbyssalKingVfxEntity.KIND_FLIGHT -> drawFlightAura(m, out, state.ownerOffset, state.age, state.duration);
                 case AbyssalKingVfxEntity.KIND_SHOCKWAVE -> drawShockwave(m, out, state.age, state.duration);
+                case AbyssalKingVfxEntity.KIND_CHARGE -> drawCharge(m, out, state.ownerOffset, state.age, state.duration, state.detail);
+                case AbyssalKingVfxEntity.KIND_BURST -> drawBurst(m, out, state.age, state.duration, state.detail);
+                case AbyssalKingVfxEntity.KIND_ASCENSION -> drawAscension(m, out, state);
+                case AbyssalKingVfxEntity.KIND_STEP -> drawStep(m, out, state.age, state.duration);
                 default -> { }
             }
         });
@@ -366,11 +381,342 @@ public final class AbyssalKingVfxRenderer extends EntityRenderer<AbyssalKingVfxE
         }
     }
 
+    // ==========================================================================================
+    // Awakening: charge, blast, ascension aura and the steps of his walk through the air
+    // ==========================================================================================
+
+    private static final float VR = 0.62F;
+    private static final float VG = 0.16F;
+    private static final float VB = 1.0F;
+
+    private static long detailSampleAt = 0L;
+    private static double fpsFactor = 1.0D;
+
+    /**
+     * Scales the effect counts to the machine: the player's particle setting, the current frame
+     * rate (sampled twice a second, with hysteresis) and the distance to the camera. Full detail
+     * on capable machines; weak ones keep the same shapes with fewer elements.
+     */
+    private static double detail(double distanceSq) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        long now = net.minecraft.util.Util.getMillis();
+        if (now - detailSampleAt > 500L) {
+            detailSampleAt = now;
+            int fps = mc.getFps();
+            if (fps < 28) fpsFactor = Math.max(0.45D, fpsFactor - 0.15D);
+            else if (fps > 50) fpsFactor = Math.min(1.0D, fpsFactor + 0.1D);
+        }
+        double setting = switch (mc.options.particles().get()) {
+            case ALL -> 1.0D;
+            case DECREASED -> 0.65D;
+            default -> 0.4D;
+        };
+        double distance = distanceSq > 48.0D * 48.0D ? 0.6D : distanceSq > 28.0D * 28.0D ? 0.8D : 1.0D;
+        return Math.max(0.3D, setting * fpsFactor * distance);
+    }
+
+    private static int count(int full, double detail) {
+        return Math.max(1, (int) Math.round(full * detail));
+    }
+
+    /** Feet-to-floor distance under the owner (client blocks), up to 14 blocks. */
+    private static double groundBelow(AbyssalKingVfxEntity entity, Vec3 feet) {
+        var level = entity.level();
+        net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        int x = (int) Math.floor(feet.x);
+        int z = (int) Math.floor(feet.z);
+        int top = (int) Math.floor(feet.y + 0.01D);
+        for (int y = top; y >= top - 14; y--) {
+            pos.set(x, y, z);
+            var shape = level.getBlockState(pos).getCollisionShape(level, pos);
+            if (!shape.isEmpty()) {
+                double surface = y + shape.max(net.minecraft.core.Direction.Axis.Y);
+                if (surface <= feet.y + 0.01D) return feet.y - surface;
+            }
+        }
+        return -1.0D;
+    }
+
+    /** Void energy converging on the seated King: spiralling motes, a growing core, arcs, a final flash. */
+    private static void drawCharge(Matrix4fc m, VertexConsumer out, Vec3 owner, float age, int duration, double detail) {
+        float life = Math.max(1, duration);
+        double t = Math.min(1.0D, age / life);
+        float fade = PrayerVfxPrimitives.fade(age, (int) life, 4, 3);
+        if (fade <= 0.01F) return;
+        Vec3 core = owner.add(0.0D, 1.5D, 0.0D);
+        double grow = PrayerVfxPrimitives.smooth(0.0D, 1.0D, t);
+
+        // Converging spiral streams.
+        int streams = count(28, detail);
+        for (int k = 0; k < streams; k++) {
+            double cycle = 22.0D + (k % 5) * 3.0D;
+            double phase = ((age + k * 5.3D) % cycle) / cycle;
+            double radius = (5.5D - 1.5D * grow) * (1.0D - phase);
+            double ang = k * 2.39996D + phase * 4.5D + age * 0.05D;
+            double h = (CrimsonColossusVfxPrimitives.rnd(k * 7) - 0.5D) * 4.0D * (1.0D - phase);
+            Vec3 p = core.add(Math.cos(ang) * radius, h, Math.sin(ang) * radius);
+            double ang2 = ang - 0.35D;
+            double radius2 = radius + 0.6D;
+            Vec3 tail = core.add(Math.cos(ang2) * radius2, h * 1.08D, Math.sin(ang2) * radius2);
+            float a = (float) (fade * Math.sin(phase * Math.PI) * (0.5D + 0.5D * grow));
+            PrayerVfxGeometry.taperedTube(m, out, p, tail, 0.07D, 0.0D, VR, VG, VB, 0.55F * a);
+            CrimsonColossusVfxPrimitives.drawEnergyOrb(m, out, p, 0.07D, 0.95F, 0.75F, 1.0F, 0.9F * a);
+        }
+
+        // Swelling aura and core.
+        double coreRadius = 0.3D + 0.9D * grow + 0.08D * Math.sin(age * 0.9D);
+        CrimsonColossusVfxPrimitives.drawEnergyOrb(m, out, core, coreRadius * 2.4D, 0.35F, 0.06F, 0.7F, 0.22F * fade);
+        CrimsonColossusVfxPrimitives.drawEnergyOrb(m, out, core, coreRadius, VR, VG, VB, 0.6F * fade);
+        CrimsonColossusVfxPrimitives.drawEnergyOrb(m, out, core, coreRadius * 0.45D, 1.0F, 0.92F, 1.0F, 0.85F * fade);
+        PrayerVfxGeometry.ellipsoid(m, out, owner.add(0.0D, 1.3D, 0.0D), new Vec3(1.2D + grow, 1.9D + grow, 1.2D + grow),
+                count(8, detail) + 3, count(14, detail) + 4, 0.45F, 0.10F, 0.85F, 0.12F * fade * (float) grow, age * 0.04D);
+
+        // Tilted orbit rings tightening around him.
+        for (int i = 0; i < 3; i++) {
+            Vec3 normal = new Vec3(Math.sin(i * 2.1D + age * 0.02D) * 0.6D, 1.0D, Math.cos(i * 2.1D) * 0.6D).normalize();
+            PrayerVfxPrimitives.ringPlane(m, out, core, normal, 2.6D - 1.0D * grow + i * 0.25D, 0.035D,
+                    age * (0.12D + i * 0.05D), 0.85F, 0.5F, 1.0F, 0.6F * fade * (float) grow);
+        }
+
+        // Arcs crawling over his body.
+        int arcs = 1 + (int) (grow * 5.0D * detail);
+        for (int i = 0; i < arcs; i++) {
+            long seed = (long) Math.floor(age / 2.0D) * 31L + i * 977L;
+            double a1 = CrimsonColossusVfxPrimitives.rnd((int) (seed & 0x7FFFFFFF)) * TAU;
+            double a2 = a1 + 1.0D + CrimsonColossusVfxPrimitives.rnd((int) ((seed >> 3) & 0x7FFFFFFF)) * 2.0D;
+            Vec3 from = owner.add(Math.cos(a1) * 0.8D, 0.4D + i * 0.35D, Math.sin(a1) * 0.8D);
+            Vec3 to = owner.add(Math.cos(a2) * 1.6D, 1.0D + (i % 3) * 0.7D, Math.sin(a2) * 1.6D);
+            arc(m, out, from, to, seed, 0.35D, 0.8F * fade);
+        }
+
+        // Final flash just before the blast.
+        double flash = PrayerVfxPrimitives.smooth(0.82D, 1.0D, t);
+        if (flash > 0.01D) {
+            CrimsonColossusVfxPrimitives.drawEnergyOrb(m, out, core, 1.0D + 2.5D * flash, 1.0F, 0.9F, 1.0F, (float) (0.7D * flash));
+            PrayerVfxPrimitives.starburst(m, out, core, PrayerVfxPrimitives.UP, 2.0D + 3.0D * flash, (float) flash,
+                    0.95F, 0.7F, 1.0F);
+        }
+    }
+
+    /** The awakening blast sweeping the hall: flash, rings, a shock wall, rays and an expanding dome. */
+    private static void drawBurst(Matrix4fc m, VertexConsumer out, float age, int duration, double detail) {
+        float fade = PrayerVfxPrimitives.fade(age, Math.max(1, duration), 0, 18);
+        if (fade <= 0.01F) return;
+        Vec3 c = Vec3.ZERO;
+        double spread = 1.0D - Math.pow(1.0D - Math.min(1.0D, age / 30.0D), 3.0D);
+        double front = 0.8D + 31.0D * spread;
+
+        double flash = 1.0D - PrayerVfxPrimitives.smooth(0.0D, 9.0D, age);
+        if (flash > 0.01D) {
+            CrimsonColossusVfxPrimitives.drawEnergyOrb(m, out, c, 1.5D + 6.0D * (1.0D - flash), 1.0F, 0.92F, 1.0F,
+                    (float) (0.95D * flash));
+            CrimsonColossusVfxPrimitives.drawEnergyOrb(m, out, c, 4.0D + 10.0D * (1.0D - flash), VR, VG, VB,
+                    (float) (0.35D * flash));
+            PrayerVfxPrimitives.starburst(m, out, c, PrayerVfxPrimitives.UP, 6.0D + 8.0D * (1.0D - flash), (float) flash,
+                    0.95F, 0.7F, 1.0F);
+        }
+
+        // Expanding wire dome of void.
+        double dome = 1.0D + 26.0D * spread;
+        PrayerVfxGeometry.wireSphere(m, out, c, dome, Math.max(8, count(18, detail)), age * 0.03D, 0.7F, 0.3F, 1.0F, 0.35F * fade * (float) (1.0D - spread * 0.7D), 0.06D);
+
+        // Three rings racing over the floor (the blast is centered on his chest, about 1.6 above it).
+        Vec3 floor = c.add(0.0D, -1.5D, 0.0D);
+        int sides = Math.max(24, count(72, detail));
+        for (int i = 0; i < 3; i++) {
+            double ringFront = front * (1.0D - i * 0.22D);
+            float a = fade * (1.0F - i * 0.25F);
+            CrimsonColossusVfxPrimitives.drawShockwaveRing(m, out, floor, Math.max(0.05D, ringFront - 1.6D), ringFront,
+                    0.06D + i * 0.02D, sides, VR, VG, VB, 0.85F * a);
+            CrimsonColossusVfxPrimitives.drawShockwaveRing(m, out, floor, Math.max(0.02D, ringFront - 0.3D),
+                    ringFront + 0.05D, 0.09D + i * 0.02D, sides, 1.0F, 0.85F, 1.0F, 0.9F * a);
+        }
+        CrimsonColossusVfxPrimitives.drawShockwaveWall(m, out, floor, front, 5.0D * (1.0D - spread * 0.5D), sides,
+                VR, VG, VB, 0.4F * fade);
+        // A horizontal ring at chest height: the "distortion" crossing the hall.
+        PrayerVfxPrimitives.ringPlane(m, out, c, PrayerVfxPrimitives.UP, front * 0.9D, 0.25D, age * 0.02D,
+                0.85F, 0.55F, 1.0F, 0.45F * fade);
+
+        // Rays of void light.
+        int rays = count(20, detail);
+        for (int i = 0; i < rays; i++) {
+            double ang = i * TAU / rays + CrimsonColossusVfxPrimitives.rnd(i * 13) * 0.2D;
+            double tilt = (CrimsonColossusVfxPrimitives.rnd(i * 29) - 0.3D) * 0.9D;
+            Vec3 dir = new Vec3(Math.cos(ang), tilt, Math.sin(ang)).normalize();
+            double len = front * (0.5D + 0.4D * CrimsonColossusVfxPrimitives.rnd(i * 41));
+            Vec3 tip = c.add(dir.scale(len));
+            Vec3 root = c.add(dir.scale(len * 0.35D));
+            PrayerVfxGeometry.taperedTube(m, out, root, tip, 0.35D, 0.0D, 0.45F, 0.10F, 0.9F, 0.35F * fade);
+            PrayerVfxGeometry.taperedTube(m, out, root, tip, 0.1D, 0.0D, 1.0F, 0.9F, 1.0F, 0.7F * fade);
+        }
+
+        // Shards thrown out with the wave.
+        int shards = count(26, detail);
+        for (int k = 0; k < shards; k++) {
+            double ang = k * TAU / shards + k * 0.41D;
+            double r = Math.max(0.5D, front - 1.0D - (k % 4) * 1.2D);
+            double lift = Math.sin(Math.min(Math.PI, age * 0.12D + k * 0.15D)) * 3.0D;
+            Vec3 p = floor.add(Math.cos(ang) * r, 0.5D + lift, Math.sin(ang) * r);
+            PrayerVfxPrimitives.crystal(m, out, p, new Vec3(Math.cos(ang), 0.6D, Math.sin(ang)), 0.7D, 0.18D,
+                    0.6F, 0.25F, 1.0F, 0.8F * fade);
+        }
+
+        // Lightning along the front.
+        int bolts = count(18, detail);
+        for (int i = 0; i < bolts; i++) {
+            double ang = i * TAU / bolts + age * 0.03D;
+            Vec3 a = floor.add(Math.cos(ang) * front, 0.3D, Math.sin(ang) * front);
+            Vec3 b = floor.add(Math.cos(ang + 0.2D) * front * 0.85D, 3.0D, Math.sin(ang + 0.2D) * front * 0.85D);
+            arc(m, out, a, b, (long) Math.floor(age) * 17L + i, 0.5D, 0.75F * fade);
+        }
+    }
+
+    /**
+     * The levitation aura. Intensity (param 0..100) grows while he rises and while the hall is
+     * rebuilt; {@link AbyssalKingVfxEntity#PARAM_WALKING} adds ripples and trails for his walk.
+     */
+    private static void drawAscension(Matrix4fc m, VertexConsumer out, State state) {
+        float age = state.age;
+        double detail = state.detail;
+        double intensity = Math.max(0.15D, Math.min(1.0D, (state.param % AbyssalKingVfxEntity.PARAM_WALKING) / 100.0D));
+        float fadeIn = (float) PrayerVfxPrimitives.smooth(0.0D, 12.0D, age);
+        float k = fadeIn * (float) intensity;
+        if (k <= 0.01F) return;
+        Vec3 feet = state.ownerOffset;
+        Vec3 chest = feet.add(0.0D, 1.6D, 0.0D);
+        double pulse = 0.5D + 0.5D * Math.sin(age * 0.25D);
+
+        // Energy rising from the floor to him.
+        if (state.ground > 0.4D) {
+            Vec3 ground = feet.add(0.0D, -state.ground + 0.04D, 0.0D);
+            int streams = count(9, detail);
+            for (int i = 0; i < streams; i++) {
+                double cycle = 26.0D;
+                double phase = ((age + i * 2.9D) % cycle) / cycle;
+                double ang = i * TAU / streams + age * 0.02D;
+                double radius = (2.6D + intensity) * (1.0D - phase * 0.75D);
+                double h = state.ground * phase;
+                Vec3 p = ground.add(Math.cos(ang) * radius, h, Math.sin(ang) * radius);
+                Vec3 tail = ground.add(Math.cos(ang - 0.15D) * (radius + 0.25D), Math.max(0.0D, h - 0.9D),
+                        Math.sin(ang - 0.15D) * (radius + 0.25D));
+                float a = (float) Math.sin(phase * Math.PI) * k;
+                PrayerVfxGeometry.taperedTube(m, out, p, tail, 0.08D, 0.0D, VR, VG, VB, 0.6F * a);
+                CrimsonColossusVfxPrimitives.drawEnergyOrb(m, out, p, 0.06D, 1.0F, 0.85F, 1.0F, 0.85F * a);
+            }
+            PrayerVfxGeometry.taperedTube(m, out, ground, feet, 0.9D * intensity, 0.2D, 0.40F, 0.08F, 0.8F, 0.12F * k);
+        }
+
+        // Aura: flame-like petals of void licking upward around him.
+        int petals = Math.max(5, count(12, detail));
+        for (int i = 0; i < petals; i++) {
+            double ang = i * TAU / petals + Math.sin(age * 0.05D + i) * 0.2D;
+            double flick = 0.7D + 0.3D * Math.sin(age * 0.33D + i * 1.7D);
+            double radius = 0.75D + 0.2D * Math.sin(age * 0.1D + i);
+            Vec3 base = feet.add(Math.cos(ang) * radius, 0.1D, Math.sin(ang) * radius);
+            Vec3 tip = base.add(Math.cos(ang) * 0.2D, (1.8D + 1.4D * intensity) * flick, Math.sin(ang) * 0.2D);
+            PrayerVfxGeometry.taperedTube(m, out, base, tip, 0.28D, 0.0D, 0.40F, 0.07F, 0.85F, 0.30F * k);
+            PrayerVfxGeometry.taperedTube(m, out, base, base.lerp(tip, 0.7D), 0.1D, 0.0D, 0.9F, 0.6F, 1.0F, 0.55F * k);
+        }
+        PrayerVfxGeometry.ellipsoid(m, out, feet.add(0.0D, 1.35D, 0.0D),
+                new Vec3(1.15D + 0.15D * pulse, 1.85D + 0.15D * pulse, 1.15D + 0.15D * pulse),
+                count(8, detail) + 3, count(14, detail) + 4, 0.45F, 0.10F, 0.85F, 0.14F * k, age * 0.05D);
+
+        // Three tilted orbits of motes with trails.
+        for (int ring = 0; ring < 3; ring++) {
+            double tiltA = ring * 2.094D + 0.4D;
+            Vec3 normal = new Vec3(Math.sin(tiltA) * 0.55D, 1.0D, Math.cos(tiltA) * 0.55D).normalize();
+            Vec3 u = PrayerVfxPrimitives.safeNormalize(normal.cross(new Vec3(1.0D, 0.0D, 0.0D)), new Vec3(0, 0, 1));
+            Vec3 v = normal.cross(u);
+            double radius = 1.6D + ring * 0.45D;
+            double speed = 0.09D + ring * 0.03D;
+            int motes = Math.max(2, count(5, detail));
+            for (int j = 0; j < motes; j++) {
+                double a = age * speed + j * TAU / motes;
+                Vec3 p = chest.add(u.scale(Math.cos(a) * radius)).add(v.scale(Math.sin(a) * radius));
+                Vec3 prev = chest.add(u.scale(Math.cos(a - 0.45D) * radius)).add(v.scale(Math.sin(a - 0.45D) * radius));
+                PrayerVfxGeometry.taperedTube(m, out, p, prev, 0.06D, 0.0D, 0.8F, 0.4F, 1.0F, 0.6F * k);
+                CrimsonColossusVfxPrimitives.drawEnergyOrb(m, out, p, 0.1D, 1.0F, 0.9F, 1.0F, 0.9F * k);
+            }
+            PrayerVfxPrimitives.ringPlane(m, out, chest, normal, radius, 0.012D, age * speed, 0.7F, 0.35F, 1.0F, 0.3F * k);
+        }
+
+        // Levitating fragments drifting around him.
+        int fragments = count(8, detail);
+        for (int i = 0; i < fragments; i++) {
+            double ang = i * TAU / fragments + age * 0.03D;
+            double r = 2.6D + 0.5D * Math.sin(i * 1.3D);
+            double h = 0.3D + (i % 4) * 0.7D + 0.25D * Math.sin(age * 0.07D + i);
+            Vec3 p = feet.add(Math.cos(ang) * r, h, Math.sin(ang) * r);
+            Vec3 axis = new Vec3(Math.sin(age * 0.05D + i), 1.0D, Math.cos(age * 0.04D + i));
+            PrayerVfxPrimitives.crystal(m, out, p, axis, 0.45D, 0.14D, 0.55F, 0.22F, 0.95F, 0.75F * k);
+        }
+
+        // Pulses and distortion rings expanding from him.
+        for (int i = 0; i < 2; i++) {
+            double cycle = 34.0D;
+            double phase = ((age + i * 17.0D) % cycle) / cycle;
+            double r = 0.8D + 5.5D * phase;
+            float a = (float) (1.0D - phase) * k;
+            PrayerVfxPrimitives.ringPlane(m, out, chest.add(0.0D, -0.6D, 0.0D), PrayerVfxPrimitives.UP, r, 0.08D,
+                    age * 0.05D, 0.8F, 0.45F, 1.0F, 0.55F * a);
+            if (detail > 0.55D) {
+                PrayerVfxGeometry.wireSphere(m, out, chest, 0.6D + 2.5D * phase, 12, age * 0.04D, 0.7F, 0.3F, 1.0F,
+                        0.18F * a, 0.025D);
+            }
+        }
+
+        // Purple arcs between the aura and the orbits.
+        int arcs = 1 + (int) (intensity * 4.0D * detail);
+        for (int i = 0; i < arcs; i++) {
+            long seed = (long) Math.floor(age / 3.0D) * 53L + i * 211L;
+            double a1 = CrimsonColossusVfxPrimitives.rnd((int) (seed & 0x7FFFFFFF)) * TAU;
+            Vec3 from = chest.add(Math.cos(a1) * 0.5D, (i % 3) * 0.5D - 0.6D, Math.sin(a1) * 0.5D);
+            Vec3 to = chest.add(Math.cos(a1 + 0.9D) * 2.2D, (i % 2) * 1.0D - 0.3D, Math.sin(a1 + 0.9D) * 2.2D);
+            arc(m, out, from, to, seed, 0.3D, 0.75F * k);
+        }
+
+        // Crown halo.
+        PrayerVfxPrimitives.ringPlane(m, out, feet.add(0.0D, 3.0D, 0.0D), PrayerVfxPrimitives.UP, 0.6D, 0.03D,
+                age * 0.2D, 0.95F, 0.7F, 1.0F, 0.85F * k);
+    }
+
+    /** A rune ripple left where his foot touched the air. */
+    private static void drawStep(Matrix4fc m, VertexConsumer out, float age, int duration) {
+        float fade = PrayerVfxPrimitives.fade(age, Math.max(1, duration), 1, 12);
+        if (fade <= 0.01F) return;
+        double t = Math.min(1.0D, age / Math.max(1.0D, duration));
+        Vec3 c = new Vec3(0.0D, -0.12D, 0.0D);
+        PrayerVfxPrimitives.circleSigil(m, out, c, 0.9D + 0.6D * t, age * 0.1D, 0.9F * fade, VR, VG, VB);
+        PrayerVfxPrimitives.runeHalo(m, out, c.add(0.0D, -0.01D, 0.0D), 0.7D + 0.4D * t, -age * 0.12D, 0.8F * fade,
+                0.95F, 0.6F, 1.0F);
+        double r = 0.4D + 3.2D * t;
+        CrimsonColossusVfxPrimitives.drawShockwaveRing(m, out, c, Math.max(0.02D, r - 0.25D), r, 0.0D, 40,
+                0.85F, 0.5F, 1.0F, 0.7F * fade);
+        PrayerVfxPrimitives.starburst(m, out, c, PrayerVfxPrimitives.UP, 0.8D * (1.0D - t), fade, 0.95F, 0.7F, 1.0F);
+    }
+
+    /** A jagged violet arc with a white core. */
+    private static void arc(Matrix4fc m, VertexConsumer out, Vec3 from, Vec3 to, long seed, double amplitude, float alpha) {
+        if (alpha <= 0.01F) return;
+        java.util.List<Vec3> points = PrayerVfxPrimitives.jagged(from, to, 7, seed, amplitude);
+        for (int i = 0; i + 1 < points.size(); i++) {
+            Vec3 a = points.get(i);
+            Vec3 b = points.get(i + 1);
+            PrayerVfxGeometry.tube(m, out, a, b, 0.07D, 0.55F, 0.15F, 0.95F, 0.4F * alpha);
+            PrayerVfxGeometry.tube(m, out, a, b, 0.022D, 1.0F, 0.9F, 1.0F, 0.95F * alpha);
+        }
+    }
+
     public static final class State extends EntityRenderState {
         int kind;
         float age;
         int duration;
         long seed;
         Vec3 ownerOffset = Vec3.ZERO;
+        int param;
+        /** Distance from the owner's feet down to the floor; -1 when none within reach. */
+        double ground = -1.0D;
+        /** Level of detail 0.3..1: particle setting, frame rate and distance. */
+        double detail = 1.0D;
     }
 }

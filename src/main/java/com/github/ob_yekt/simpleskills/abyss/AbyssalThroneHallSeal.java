@@ -85,6 +85,13 @@ final class AbyssalThroneHallSeal {
     private AbyssalKingVfxEntity rifts;
     private final Set<UUID> engaged = new HashSet<>();
     private int sealBatch = 1;
+    /**
+     * Cells the King's restoration will rebuild from the castle's own fragments: the rock seal
+     * leaves them to it (two reconstructions never fight over a cell) and closes whatever is
+     * still open once the rebuild is over ({@link #sealRemaining}).
+     */
+    @org.jetbrains.annotations.Nullable
+    private java.util.function.Predicate<BlockPos> deferred;
 
     AbyssalThroneHallSeal(AbyssalFallenKingEntity king) {
         this.king = king;
@@ -149,6 +156,39 @@ final class AbyssalThroneHallSeal {
         }
     }
 
+    void deferTo(@org.jetbrains.annotations.Nullable java.util.function.Predicate<BlockPos> rebuiltCells) {
+        this.deferred = rebuiltCells;
+    }
+
+    /** Rock seal positions currently standing: never mistaken for Abyss growth. */
+    Set<BlockPos> placedCells() {
+        return new HashSet<>(this.placed);
+    }
+
+    /**
+     * After the rebuild: seals every exit still open (doors, wing passages and any cell the
+     * restoration could not reach), with the usual bottom-up rock wave.
+     */
+    void sealRemaining(ServerLevel level,
+                       @org.jetbrains.annotations.Nullable java.util.function.Predicate<BlockPos> stillPending) {
+        this.deferred = stillPending;
+        if (this.state == STATE_OPEN) return;
+        Set<BlockPos> queued = new HashSet<>(this.pending);
+        List<BlockPos> before = new ArrayList<>(this.pending);
+        this.pending.clear();
+        collectOpenings(level);
+        for (BlockPos pos : before) {
+            if (!this.pending.contains(pos)) this.pending.add(pos);
+        }
+        if (this.pending.isEmpty()) return;
+        this.pending.sort(Comparator.comparingInt(BlockPos::getY));
+        if (this.state == STATE_SEALED || queued.size() != this.pending.size()) {
+            this.state = STATE_SEALING;
+            this.stateTicks = 0;
+            this.sealBatch = Math.max(1, (this.pending.size() + SEAL_TICKS - 1) / SEAL_TICKS);
+        }
+    }
+
     boolean isSealed() {
         return this.state != STATE_OPEN;
     }
@@ -157,7 +197,7 @@ final class AbyssalThroneHallSeal {
      * Server tick. {@code throneFeet} is the King's saved throne position; {@code fighting} is true
      * while the King is awake and fighting.
      */
-    void tick(ServerLevel level, BlockPos throneFeet, boolean fighting) {
+    void tick(ServerLevel level, BlockPos throneFeet, boolean fighting, boolean hallVerified) {
         this.stateTicks++;
         BlockPos newCenter = throneFeet.offset(0, -THRONE_OFFSET_Y, -THRONE_OFFSET_Z);
 
@@ -173,7 +213,7 @@ final class AbyssalThroneHallSeal {
                 spawnRifts(level);
                 return;
             }
-            if (fighting && anyPlayerInside(level, newCenter) && isThroneHall(level, newCenter)) {
+            if (fighting && anyPlayerInside(level, newCenter) && (hallVerified || isThroneHall(level, newCenter))) {
                 this.center = newCenter;
                 beginSeal(level);
             }
@@ -329,7 +369,9 @@ final class AbyssalThroneHallSeal {
     private void addIfAir(ServerLevel level, Set<BlockPos> found, BlockPos.MutableBlockPos pos, int dx, int dy, int dz) {
         pos.set(this.center.getX() + dx, this.center.getY() + dy, this.center.getZ() + dz);
         if (level.isLoaded(pos) && level.getBlockState(pos).isAir()) {
-            found.add(pos.immutable());
+            BlockPos cell = pos.immutable();
+            if (this.deferred != null && this.deferred.test(cell)) return;
+            found.add(cell);
         }
     }
 
@@ -476,7 +518,7 @@ final class AbyssalThroneHallSeal {
      * Only a King standing in a generated castle seals anything: the gold aisle in front of the
      * throne must be there, so a command-spawned King never walls up random terrain.
      */
-    private static boolean isThroneHall(Level level, BlockPos hallCenter) {
+    static boolean isThroneHall(Level level, BlockPos hallCenter) {
         int gold = 0;
         for (int dz : new int[]{-10, -2, 6, 14, 22, 30}) {
             if (level.getBlockState(hallCenter.offset(0, 0, dz)).is(Blocks.GOLD_BLOCK)) gold++;
