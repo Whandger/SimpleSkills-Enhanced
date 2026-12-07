@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.ContainerUser;
 import net.minecraft.world.entity.player.Inventory;
@@ -13,6 +14,8 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 /** Persistent six-row (54-slot) container with native loot-table support. */
 public final class AbyssalChestBlockEntity extends RandomizableContainerBlockEntity {
@@ -51,6 +54,28 @@ public final class AbyssalChestBlockEntity extends RandomizableContainerBlockEnt
                 }
             }
             if (changed) setChanged();
+        }
+    }
+
+    /**
+     * Persist the pending loot table (worldgen chests) or the stored items. Without this, chests
+     * generated in proto-chunks lose their LootTable reference as soon as the chunk is serialized,
+     * and player-stored items vanish on chunk reload.
+     */
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        if (!trySaveLootTable(output)) {
+            ContainerHelper.saveAllItems(output, items);
+        }
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
+        if (!tryLoadLootTable(input)) {
+            ContainerHelper.loadAllItems(input, items);
         }
     }
 

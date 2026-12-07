@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "id": "simpleskills",
   "version": "${version}",
-  "name": "SimpleSkills Enhanced",
-  "description": "An enhanced fork of SimpleSkills featuring expanded skill progression, gathering mechanics, combat improvements, and an interactive fishing minigame.",
+  "name": "Rune Legacy",
+  "description": "A fantasy RPG progression mod featuring skills, professions, gathering, combat improvements, magic, equipment progression, bosses, and immersive gameplay mechanics.",
   "authors": [
-    "obyekt",
-    "Whandger"
+    "Whandger",
+    "obyekt (Original SimpleSkills Creator)"
   ],
   "contact": {
     "homepage": "https://steamcommunity.com/id/obujekuto/",
