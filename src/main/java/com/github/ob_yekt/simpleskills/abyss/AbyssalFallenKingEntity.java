@@ -887,10 +887,10 @@ public class AbyssalFallenKingEntity extends Monster {
                 .add(side.scale(0.34D))
                 .add(look.scale(0.28D));
 
-        PrayerVfxEntity visual = PrayerVisualEffects.play(
-                serverLevel, hand, targetPoint, ability, BOSS_PRAYER_LEVEL, this);
-        visual.setKingSpellPayload(this.getUUID(), areaSpell ? null : target.getUUID(),
-                targetPoint, ability, BOSS_PRAYER_LEVEL);
+        UUID kingTarget = areaSpell ? null : target.getUUID();
+        PrayerVisualEffects.play(serverLevel, hand, targetPoint, ability, BOSS_PRAYER_LEVEL, this,
+                visual -> visual.setKingSpellPayload(this.getUUID(), kingTarget, targetPoint, ability,
+                        BOSS_PRAYER_LEVEL));
 
     }
 

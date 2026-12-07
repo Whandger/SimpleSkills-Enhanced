@@ -37,6 +37,8 @@ public final class FxCanvas {
     private final boolean matter;
     private final float lit;
     public final boolean active;
+    /** MATTER sem o escurecimento da luz do local: corpo de chama, que emite a própria luz. */
+    private boolean emissive;
 
     // Base de billboard calculada por basisAt().
     private double rX, rY, rZ, uX, uY, uZ;
@@ -63,8 +65,14 @@ public final class FxCanvas {
 
     // ---- Vértices ----------------------------------------------------------------------------------
 
+    /** Liga/desliga o modo emissivo da camada MATTER (cor não escurece com a luz do local). */
+    public FxCanvas emissive(boolean on) {
+        this.emissive = on;
+        return this;
+    }
+
     private void v(double x, double y, double z, int c, float a) {
-        float k = matter ? lit : 1f;
+        float k = matter && !emissive ? lit : 1f;
         float alpha = a < 0 ? 0 : (a > 1 ? 1 : a);
         out.addVertex(m, (float) x, (float) y, (float) z)
                 .setColor(((c >> 16) & 255) / 255f * k, ((c >> 8) & 255) / 255f * k, (c & 255) / 255f * k, alpha);

@@ -63,12 +63,13 @@ public final class StormFx {
         }
     }
 
-    // 22. LIGHTNING_BOLT — a mão crepita e uma célula de nuvem escura se forma sobre o alvo; um líder
-    //     fraco desce, e no tick do golpe o raio principal cai do céu, re-descarrega duas vezes e
-    //     deixa o chão queimado.
+    // 22. LIGHTNING_BOLT — a mão crepita enquanto a carga se acumula; pouco antes do golpe uma célula
+    //     de nuvem escura se forma sobre o alvo, um líder fraco desce e no tick do golpe o raio
+    //     principal cai do céu, re-descarrega duas vezes e deixa o chão queimado.
     private static void lightningBolt(FxFrame f, FxCanvas g, FxCanvas k) {
         double a = f.age, h = f.hit(0), s = a - h;
         double tx = f.dx, ty = f.dy, tz = f.dz, gy = f.destGround, skyY = ty + 13;
+        double arrive = Math.max(1.0, h - 3);
         float pre = (float) envelope(a, 0, 3, h, h + 2);
         for (int c = 0; c < 2; c++) {
             long sd = f.seed + c * 13L + (long) (a / 2);
@@ -76,19 +77,19 @@ public final class StormFx {
                     f.hz + signed(sd, 0, 3) * 0.5, sd, 2, 0.45, 0.012, WHITE, ARC, pre * 0.8f, 0, 0);
         }
         g.glow(f.hx, f.hy, f.hz, 0.35, ARC, BLUE, 0.6f * pre);
-        float cloud = (float) envelope(a, 0, 8, h + 4, f.duration);
+        // a nuvem só se forma pouco antes do golpe e se desfaz depois dele
+        float cloud = (float) envelope(a, arrive - 0.5, h + 1, h + 6, f.duration);
         for (int i = 0; i < f.count(10, 5); i++) {
             double x = tx + signed(f.seed, i, 4) * 2.2, z = tz + signed(f.seed, i, 5) * 2.2;
             double y = skyY + signed(f.seed, i, 6) * 0.4;
-            double r = (1.2 + 0.8 * hash(f.seed, i, 7)) * outCubic(ramp(0, 8, a - i * 0.4));
+            double r = (1.2 + 0.8 * hash(f.seed, i, 7)) * outCubic(ramp(arrive - 0.5, h + 2, a - i * 0.15));
             k.glow(x, y, z, r, CLOUD, CLOUD_LIGHT, 0.7f * cloud);
-            double inner = Math.max(flash(a - 4 - hash(f.seed, i, 8) * 8, 0.3, 1.2), flash(s, 0.2, 2.5));
+            double inner = Math.max(flash(a - arrive - hash(f.seed, i, 8) * 3, 0.3, 1.2), flash(s, 0.2, 2.5));
             g.glow(x, y - 0.2, z, r * 0.8, ARC, DEEP, (float) (0.35 * inner * cloud));
         }
-        if (s > -4 && s < 0) {
-            double u = ramp(-4, 0, s);
-            double lx = tx, ly = lerp(skyY, ty, u), lz = tz;
-            g.lightning(tx, skyY, tz, lx, ly, lz, f.seed + (long) (a * 1.5), 3, 0.3, 0.02, ARC, BLUE, 0.35f, 0, 0);
+        if (s > -1.5 && s < 0) {
+            double u = ramp(-1.5, 0, s);
+            g.lightning(tx, skyY, tz, tx, lerp(skyY, ty, u), tz, f.seed + (long) (a * 1.5), 3, 0.3, 0.02, ARC, BLUE, 0.4f, 0, 0);
         }
         if (s < 0) return;
         for (int r = 0; r < RESTRIKES.length; r++) {

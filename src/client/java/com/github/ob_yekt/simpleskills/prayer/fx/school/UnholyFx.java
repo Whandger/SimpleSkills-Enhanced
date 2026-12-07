@@ -123,10 +123,14 @@ public final class UnholyFx {
         double[] uv = FxKit.perp(nx, ny, nz);
         double ux = uv[0], uy = uv[1], uz = uv[2], vx = uv[3], vy = uv[4], vz = uv[5];
         int pts = Math.min(40, 10 + (int) (len * 3));
+        // o fio sai da mão e alcança o alvo em 4 ticks; só então o alvo começa a sangrar energia
+        double reach = outCubic(ramp(0, 4, a));
+        double u0 = 1 - reach;
+        float arrived = (float) smooth(3, 5, a);
         for (int r = 0; r < 3; r++) {
             g.begin();
             for (int i = 0; i < pts; i++) {
-                double u = i / (double) (pts - 1);
+                double u = u0 + reach * i / (double) (pts - 1);
                 double ang = r * TAU / 3 + u * 7 - a * 0.45;
                 double rad = 0.22 * Math.sin(Math.PI * u) + 0.03;
                 double x = tx + nx * len * u + (ux * Math.cos(ang) + vx * Math.sin(ang)) * rad;
@@ -139,12 +143,13 @@ public final class UnholyFx {
         }
         k.begin();
         for (int i = 0; i < pts; i++) {
-            double u = i / (double) (pts - 1);
+            double u = u0 + reach * i / (double) (pts - 1);
             k.point(tx + nx * len * u, ty + ny * len * u, tz + nz * len * u, 0.18, BLOOD_DARK, 0.35f * life);
         }
         k.ribbon();
         for (int b = 0; b < f.count(10, 4); b++) {
             double u = (a * 0.045 + hash(f.seed, b, 3)) % 1.0;
+            if (u < u0) continue;
             double ang = hash(f.seed, b, 4) * TAU + u * 7;
             double rad = 0.16 * Math.sin(Math.PI * u);
             double x = tx + nx * len * u + (ux * Math.cos(ang) + vx * Math.sin(ang)) * rad;
@@ -153,12 +158,12 @@ public final class UnholyFx {
             k.glow(x, y, z, 0.09, BLOOD, BLOOD_DARK, 0.9f * life);
             g.glow(x, y, z, 0.12, BLOOD_HOT, BLOOD, 0.45f * life);
         }
-        g.glow(tx, ty, tz, 0.9 + 0.1 * Math.sin(a * 0.5), BLOOD, BLOOD_DARK, 0.4f * life);
+        g.glow(tx, ty, tz, 0.9 + 0.1 * Math.sin(a * 0.5), BLOOD, BLOOD_DARK, 0.4f * life * arrived);
         for (int w = 0; w < 6; w++) {
             double u = (a * 0.03 + hash(f.seed, w, 5)) % 1.0;
             double ang = hash(f.seed, w, 6) * TAU;
             k.glow(tx + Math.cos(ang) * (0.3 + u * 0.4), ty - 0.4 + u * 1.2, tz + Math.sin(ang) * (0.3 + u * 0.4),
-                    0.14 + u * 0.12, SHADOW, SMOKE, (float) (0.5 * life * Math.sin(Math.PI * u)));
+                    0.14 + u * 0.12, SHADOW, SMOKE, (float) (0.5 * life * arrived * Math.sin(Math.PI * u)));
         }
         double beat = Math.pow(Math.max(0, Math.sin(a * 0.42)), 6);
         g.glow(0, 0, 0, 0.45 + 0.25 * beat, BLOOD_HOT, BLOOD, (float) (life * (0.45 + 0.4 * beat)));
@@ -524,7 +529,7 @@ public final class UnholyFx {
                 }
             }
             case LIFE_DRAIN -> {
-                if (t < e.duration - 10 && t % 2 == 0) e.burst(FxEmit.dust(0xB0101E, 1.1f), e.dx, e.dy, e.dz, 2, 0.4, 0.02);
+                if (t >= 4 && t < e.duration - 10 && t % 2 == 0) e.burst(FxEmit.dust(0xB0101E, 1.1f), e.dx, e.dy, e.dz, 2, 0.4, 0.02);
             }
             case CURSE_OF_WEAKNESS -> {
                 if (t == e.hit(0)) e.burst(ParticleTypes.WITCH, e.dx, e.dy + 0.6, e.dz, 12, 0.5, 0.08);

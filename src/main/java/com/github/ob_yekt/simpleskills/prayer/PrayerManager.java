@@ -323,12 +323,14 @@ public final class PrayerManager {
         if (ability == PrayerAbility.SHADOWSTEP)
             origin = castStart;
 
-        PrayerVfxEntity visual = PrayerVisualEffects.play(serverLevel, origin, impact, ability, level, player);
-        if (impactTick > 0) {
-            UUID targetUuid = (!areaSpell && lockedTarget != null) ? lockedTarget.getUUID() : null;
-            visual.setSpellPayload(player.getUUID(), targetUuid, impact, ability, level, impactTick);
-            visual.setFreeAim(freeAim);
-        }
+        // Payload antes do spawn: o cliente recebe dono e alvo já no primeiro pacote.
+        UUID targetUuid = (!areaSpell && lockedTarget != null) ? lockedTarget.getUUID() : null;
+        PrayerVisualEffects.play(serverLevel, origin, impact, ability, level, player, visual -> {
+            if (impactTick > 0) {
+                visual.setSpellPayload(player.getUUID(), targetUuid, impact, ability, level, impactTick);
+                visual.setFreeAim(freeAim);
+            }
+        });
 
         // 3. Apply cooldown & grant XP (a cada cast válido; a recarga já limita a
         // frequência)

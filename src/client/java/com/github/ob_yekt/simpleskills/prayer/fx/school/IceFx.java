@@ -147,11 +147,13 @@ public final class IceFx {
             double u = outCubic(ramp(0, 3, a));
             g.energyBeam(0, 0, 0, tx * u, f.dy * u, tz * u, 0.05, WHITE, ICE, 0.2f, 0.8f);
         }
-        float frost = (float) envelope(a, 2, 8, breakT, f.duration);
-        k.disc(tx, gy + 0.03, tz, 0, 1, 0, 1.7 * outCubic(ramp(2, 10, a)), FROST, FROST, 0.6f * frost, 0.15f * frost,
+        // a geada e as estacas só nascem quando o raio de gelo toca o alvo (a = 3)
+        if (a >= 3) FxKit.impactFlash(g, tx, f.dy, tz, a - 3, 0.35, WHITE, ICE, f.seed + 5);
+        float frost = (float) envelope(a, 3, 9, breakT, f.duration);
+        k.disc(tx, gy + 0.03, tz, 0, 1, 0, 1.7 * outCubic(ramp(3, 11, a)), FROST, FROST, 0.6f * frost, 0.15f * frost,
                 0.3, f.seed);
         int stakes = 8;
-        double close = outBack(ramp(2, h, a));
+        double close = outBack(ramp(3, Math.max(h, 4), a));
         for (int i = 0; i < stakes; i++) {
             long sd = f.seed + i;
             double ang = TAU * i / stakes + signed(sd, 0, 8) * 0.12;
@@ -165,7 +167,7 @@ public final class IceFx {
                 shatterSmall(f, g, k, (bx + ex) * 0.5, (gy + tipY) * 0.5, (bz + ez) * 0.5, sb - hash(sd, 0, 10) * 3 - 1, sd);
                 continue;
             }
-            crystal(g, k, bx, gy - 0.05, bz, ex, tipY, ez, 0.17, alive * (float) ramp(2, 4, a), sd, a);
+            crystal(g, k, bx, gy - 0.05, bz, ex, tipY, ez, 0.17, alive * (float) ramp(3, 5, a), sd, a);
         }
         if (s >= 0) {
             FxKit.impactFlash(g, tx, top, tz, s, 0.6, WHITE, ICE, f.seed);

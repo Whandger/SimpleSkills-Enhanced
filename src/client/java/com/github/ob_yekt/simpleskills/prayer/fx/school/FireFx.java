@@ -189,54 +189,220 @@ public final class FireFx {
                 SMOKE_DARK, SMOKE_LIGHT, 0.4f * life);
     }
 
-    // 29. INFERNO — um tornado de fogo: sete línguas em espiral sobem estreitando, brasas giram em
-    //     volta, fumaça escapa pelo topo e o chão em volta arde; os golpes fazem o vórtice pulsar.
+    // 29. INFERNO — tornado de fogo. O funil cresce do chão: base estreita, boca larga
+    //     no alto, eixo serpenteando. O que vende a subida em espiral são as chamas presas a hélices:
+    //     cada uma nasce no pé do funil, sobe girando em volta do eixo e deixa um rastro ao longo do
+    //     próprio caminho, então o olho lê a direção. Camadas internas giram mais rápido que as
+    //     externas. Corpo de chama translúcido (vermelhos fundos) por baixo, brilho aditivo por cima;
+    //     no chão, um tapete de fogo é sugado em espiral para a base; no topo o fogo vira fumaça. Cada
+    //     golpe manda uma onda de fogo subindo pela coluna. No fim a base se descola e o funil se desfaz.
+    private static final double INF_HEIGHT = 12.0;
+    private static final double[] WAVE_U = new double[16];
+    private static final double[] WAVE_P = new double[16];
+    static final int DEEP_RED = 0x8A1606, CHAR = 0x3A0E06;
+
+    /** Raio do funil na altura relativa u (0 chão, 1 topo). */
+    private static double infRadius(double u) {
+        return 0.8 + 3.3 * Math.pow(clamp01(u), 1.5);
+    }
+
+    /** Desvio do eixo na altura u: serpenteia devagar, mais solto em cima. */
+    private static double infAxisX(long seed, double a, double u) {
+        return fbm(seed, a * 0.03 + u * 0.9) * 1.1 * u;
+    }
+
+    private static double infAxisZ(long seed, double a, double u) {
+        return fbm(seed ^ 0x5A5AL, a * 0.03 + u * 0.9) * 1.1 * u;
+    }
+
+    /** Reforço da onda de fogo dos golpes na altura u. */
+    private static double infWave(int waves, double u) {
+        double b = 0;
+        for (int i = 0; i < waves; i++) {
+            double d = u - WAVE_U[i];
+            b = Math.max(b, WAVE_P[i] * Math.exp(-d * d / 0.012));
+        }
+        return b;
+    }
+
     private static void inferno(FxFrame f, FxCanvas g, FxCanvas k) {
         double a = f.age, gy = f.originGround;
-        float life = (float) envelope(a, 0, 8, f.duration - 12, f.duration);
+        long sd = f.seed;
+        double a0 = a;
+        double formT = Math.max(5, f.hit(0));
+        float life = (float) envelope(a, 0, 3, f.duration - 12, f.duration);
+        if (life <= 0.004f) return;
+        double grow = outCubic(ramp(0, formT, a0));
+        double height = INF_HEIGHT * grow;
+        double lift = inCubic(ramp(f.duration - 16, f.duration, a));
+        double uBase = lift * 0.7;
+        float grounded = (float) (1 - lift);
+
+        int waves = 0;
         double pulse = 0;
-        for (int i = 0; i < f.hitCount(); i++) pulse = Math.max(pulse, flash(a - f.hit(i), 1.0, 3.5));
-        double grow = outCubic(ramp(0, 10, a));
-        double height = 7.5 * grow;
-        g.groundGlow(0, gy + 0.04, 0, 6.2, EMBER, 0.4f * life, 0.35, f.seed);
-        k.disc(0, gy + 0.03, 0, 0, 1, 0, 5.5, SCORCH, SCORCH, 0.45f * life, 0f, 0.2, f.seed);
-        g.groundRing(0, gy + 0.05, 0, 6.2, 0.3, ORANGE, 0.35f * life, 0.6, f.seed, a * 0.02);
-        for (int t = 0; t < 7; t++) {
+        for (int i = 0; i < f.hitCount() && waves < WAVE_U.length; i++) {
+            double ws = a - f.hit(i);
+            pulse = Math.max(pulse, flash(ws, 0.8, 3.5));
+            if (ws < 0 || ws > 10) continue;
+            WAVE_U[waves] = ws / 7.0;
+            WAVE_P[waves] = 1 - ws / 10.0;
+            waves++;
+        }
+
+        // ---- chão: queimado, brasa, borda da área e golpes -------------------------------------
+        k.disc(0, gy + 0.03, 0, 0, 1, 0, 5.2 * grow, SCORCH, SCORCH, 0.5f * life, 0.08f * life, 0.25, sd);
+        g.groundGlow(0, gy + 0.04, 0, 5.8 * grow, EMBER, (float) ((0.3 + 0.25 * pulse) * life * (0.4 + 0.6 * grounded)),
+                0.35, sd);
+        g.groundRing(0, gy + 0.05, 0, 6.0, 0.16, RED, 0.2f * life * grounded, 0.7, sd + 1, -a * 0.03);
+        for (int i = 0; i < f.hitCount(); i++) {
+            double hs = a - f.hit(i);
+            FxKit.impactFlash(g, 0, gy + 0.9, 0, hs, 0.9, WHITE_HOT, ORANGE, sd + 50 + i);
+            FxKit.shockwave(g, 0, gy, 0, hs, 5.5, 11, 0.3, ORANGE, 0.45f * life, sd + 60 + i);
+        }
+
+        // ---- tapete de fogo sugado em espiral para a base (mostra a área e a sucção) -----------
+        int streams = f.count(16, 7);
+        for (int w = 0; w < streams; w++) {
+            double lifeT = 16 + 8 * hash(sd, w, 70);
+            double off = hash(sd, w, 71) * lifeT;
+            double tNow = (a0 + off) % lifeT;
+            double born = a0 - tNow;
+            if (born < -0.01) continue;
+            double th0 = hash(sd, w, 72) * TAU;
             g.begin();
-            int pts = 18;
-            for (int i = 0; i < pts; i++) {
-                double u = i / (double) (pts - 1);
-                double ang = t * TAU / 7 + a * 0.32 + u * 5.0;
-                double r = lerp(2.6, 0.8, u) * (1 + 0.15 * fbm(f.seed + t, a * 0.2 - u * 2));
-                double w = (0.5 * (1 - u) + 0.08) * (1 + 0.3 * pulse);
-                g.point(Math.cos(ang) * r, gy + u * height, Math.sin(ang) * r, w, ramp3(WHITE_HOT, ORANGE, RED, u),
-                        (float) (life * (0.85 - 0.6 * u) * (0.8 + 0.4 * pulse)));
+            for (int j = 6; j >= 0; j--) {
+                double tj = tNow - j * 0.9;
+                if (tj < 0) continue;
+                double p = tj / lifeT;
+                double rr = 0.9 + 5.3 * Math.pow(1 - p, 1.3);
+                double ang = th0 + p * 4.2 + born * 0.05;
+                double y = gy + 0.12 + Math.pow(p, 3) * 1.6;
+                double fadeA = smooth(0, 0.12, p) * (1 - smooth(0.85, 1, p)) * (1 - j / 7.0);
+                g.point(Math.cos(ang) * rr, y, Math.sin(ang) * rr, 0.16 + 0.2 * p, ramp3(YELLOW, ORANGE, RED, 1 - p),
+                        (float) (0.75 * fadeA * life * grounded));
             }
             g.ribbon();
         }
-        g.beam(0, gy, 0, 0, gy + height, 0, 1.6, 0.6, ORANGE, 0.35f * life, 0f);
-        for (int e = 0; e < f.count(30, 12); e++) {
-            double ph = (a * 0.02 + hash(f.seed, e, 9)) % 1.0;
-            double ang = hash(f.seed, e, 10) * TAU + a * 0.35 + ph * 6;
-            double r = lerp(3.2, 1.2, ph) + 0.4 * signed(f.seed, e, 11);
-            g.glow(Math.cos(ang) * r, gy + ph * height * 1.1, Math.sin(ang) * r, 0.07, YELLOW, EMBER,
-                    (float) (life * Math.sin(Math.PI * ph)));
+        // poeira e detritos sugados (matéria iluminada pela cena)
+        for (int d = 0; d < f.count(20, 8); d++) {
+            double ph = (a0 * 0.04 + hash(sd, d, 42)) % 1.0;
+            double rad = 6.2 - 5.4 * inQuad(ph);
+            double ang = hash(sd, d, 43) * TAU + ph * TAU * 1.3 + a * 0.05;
+            double y = gy + 0.15 + inCubic(ph) * 3.0;
+            float da = life * grounded * (float) Math.sin(Math.PI * ph);
+            k.glow(Math.cos(ang) * rad, y, Math.sin(ang) * rad, 0.13 + 0.14 * hash(sd, d, 44), ROCK, SMOKE_LIGHT, 0.8f * da);
         }
-        FxKit.loopPuffs(k, 0, gy + height, 0, f.seed + 5, f.count(12, 4), a, 24, 2.0, 0.35, 2.5, 0.8, 2.0,
-                SMOKE_DARK, SMOKE_LIGHT, 0.55f * life);
+        FxKit.loopPuffs(k, 0, gy + 0.3, 0, sd + 9, f.count(10, 4), a, 18, 2.6, 0.15, 0.8, 0.5, 1.5, ROCK, SMOKE_LIGHT,
+                0.32f * life * grounded);
+
+        if (height < 0.1) return;
+
+        // ---- corpo do funil: lâminas translúcidas em vermelho fundo (não lavam no aditivo) --------
+        k.emissive(true);
+        int sheets = f.count(7, 4);
+        for (int sh = 0; sh < sheets; sh++) {
+            double phase0 = TAU * sh / sheets + signed(sd, sh, 20) * 0.3;
+            k.begin();
+            for (int i = 0; i < 16; i++) {
+                double u = lerp(uBase, 0.95, i / 15.0);
+                double flick = fbm(sd + sh * 7L, a * 0.22 - u * 2.2);
+                double ang = phase0 + a * 0.3 + u * 1.6 * TAU;
+                double r = infRadius(u) * (0.92 + 0.12 * flick);
+                double w = (0.55 + 1.1 * u) * (0.85 + 0.3 * flick);
+                float al = (float) (life * (0.32 + 0.12 * flick) * (1 - smooth(0.7, 0.95, u))
+                        * (lift > 0 ? smooth(uBase, uBase + 0.08, u) : 1));
+                k.point(infAxisX(sd, a, u) + Math.cos(ang) * r, gy + u * height, infAxisZ(sd, a, u) + Math.sin(ang) * r,
+                        w, ramp3(ORANGE, DEEP_RED, CHAR, clamp01(u * 1.1)), al);
+            }
+            k.ribbon();
+        }
+        // núcleo: coluna lenta e larga, quente embaixo
+        k.begin();
+        g.begin();
+        for (int i = 0; i < 14; i++) {
+            double u = lerp(uBase, 0.9, i / 13.0);
+            double boost = infWave(waves, u);
+            double x = infAxisX(sd, a, u), y = gy + u * height, z = infAxisZ(sd, a, u);
+            k.point(x, y, z, 0.9 + 1.4 * u, ramp3(YELLOW, ORANGE, DEEP_RED, u), (float) (life * 0.45 * (1 - u)));
+            g.point(x, y, z, (0.45 + 0.7 * u) * (1 + 0.5 * boost), ramp3(WHITE_HOT, YELLOW, ORANGE, u * 1.2),
+                    (float) Math.min(1, life * (0.55 * (1 - u) + 0.6 * boost)));
+        }
+        k.ribbon();
+        g.ribbon();
+        k.emissive(false);
+        g.glow(infAxisX(sd, a, uBase), gy + (uBase + 0.06) * height, infAxisZ(sd, a, uBase), 2.6, YELLOW, ORANGE,
+                (float) Math.min(1, (0.38 + 0.4 * pulse) * life));
+
+        // ---- chamas subindo em hélice, com rastro ao longo do caminho ----------------------------
+        int wisps = f.count(34, 14);
+        for (int w = 0; w < wisps; w++) {
+            double lifeT = 20 + 10 * hash(sd, w, 50);
+            double off = hash(sd, w, 51) * lifeT;
+            double tNow = (a0 + off) % lifeT;
+            double born = a0 - tNow;
+            if (born < -0.01) continue;
+            double th0 = hash(sd, w, 52) * TAU;
+            double rf = 0.7 + 0.45 * hash(sd, w, 53);
+            // camada interna gira mais rápido que a externa
+            double spin = (0.62 - 0.3 * (rf - 0.7) / 0.45) * (0.9 + 0.2 * hash(sd, w, 54));
+            double big = 0.8 + 0.5 * hash(sd, w, 55);
+            g.begin();
+            double hx = 0, hy = 0, hz = 0;
+            float headA = 0;
+            for (int j = 8; j >= 0; j--) {
+                double tj = tNow - j * 0.8;
+                if (tj < 0) continue;
+                double p = tj / lifeT;
+                double u = lerp(uBase, 1.0, 0.92 * p + 0.08 * p * p);
+                double ang = th0 + spin * (born + tj);
+                double r = infRadius(u) * rf;
+                double boost = infWave(waves, u);
+                double x = infAxisX(sd, a, u) + Math.cos(ang) * r, y = gy + u * height;
+                double z = infAxisZ(sd, a, u) + Math.sin(ang) * r;
+                double fadeA = smooth(0, 0.08, p) * (1 - smooth(0.62, 0.95, p));
+                double tail = 1 - j / 9.0;
+                float al = (float) Math.min(1, life * fadeA * tail * (0.85 + 0.5 * boost));
+                g.point(x, y, z, (0.14 + 0.32 * u) * big * (0.35 + 0.65 * tail) * (1 + 0.5 * boost),
+                        ramp3(WHITE_HOT, ORANGE, RED, clamp01(p * 1.15 - 0.2 * boost)), al);
+                if (j == 0) { hx = x; hy = y; hz = z; headA = al; }
+            }
+            g.ribbon();
+            if (headA > 0.02f) g.glow(hx, hy, hz, 0.25 + 0.3 * big, YELLOW, ORANGE, 0.5f * headA);
+        }
+
+        // ---- brasas arremessadas para fora conforme sobem ---------------------------------------
+        for (int e = 0; e < f.count(26, 10); e++) {
+            double ph = (a0 * 0.035 + hash(sd, e, 33)) % 1.0;
+            double u = lerp(uBase, 1.0, ph);
+            double ang = hash(sd, e, 34) * TAU + a * 0.5 + ph * 8;
+            double r = infRadius(u) * (1.1 + 1.0 * ph * ph);
+            g.glow(infAxisX(sd, a, u) + Math.cos(ang) * r, gy + u * height * 1.12, infAxisZ(sd, a, u) + Math.sin(ang) * r,
+                    0.07, YELLOW, EMBER, (float) (life * Math.sin(Math.PI * ph)));
+        }
+
+        // ---- o fogo vira fumaça no alto: anel de fuligem girando e coroa subindo ------------------
+        for (int m = 0; m < f.count(8, 4); m++) {
+            double ang = TAU * m / 8 + a * 0.18 + signed(sd, m, 60) * 0.3;
+            double u = 0.92 + 0.08 * hash(sd, m, 61);
+            double r = infRadius(u) * (1.05 + 0.2 * noise(sd + m, a * 0.05));
+            k.glow(infAxisX(sd, a, u) + Math.cos(ang) * r, gy + u * height + 0.4, infAxisZ(sd, a, u) + Math.sin(ang) * r,
+                    1.4 + 0.6 * hash(sd, m, 62), SMOKE_DARK, SMOKE_LIGHT, 0.45f * life);
+        }
+        FxKit.loopPuffs(k, infAxisX(sd, a, 1), gy + height * 0.98, infAxisZ(sd, a, 1), sd + 5, f.count(14, 5), a, 26,
+                3.4, 0.3, 3.2, 1.0, 2.8, SMOKE_DARK, SMOKE_LIGHT, 0.6f * life);
     }
 
     // 30. METEOR — o céu se acende e uma rocha em chamas risca o céu na diagonal, com rastro de fogo
-    //     e fumaça; o círculo no chão avisa onde vai cair. No golpe: explosão, cogumelo de fumaça,
+    //     e fumaça; o chão só clareia quando ela já está chegando. No golpe: explosão, cogumelo de fumaça,
     //     estilhaços de rocha e cratera queimada.
     private static void meteor(FxFrame f, FxCanvas g, FxCanvas k) {
         double a = f.age, h = f.hit(0), s = a - h, gy = f.originGround;
         double ang = hash(f.seed, 0, 12) * TAU;
         double sx = Math.cos(ang) * 12, sy = gy + 34, sz = Math.sin(ang) * 12;
         double ty = gy + 0.4;
-        float warn = (float) envelope(a, 0, 6, h, h + 2);
-        g.groundRing(0, gy + 0.05, 0, 9.2, 0.25, RED, 0.45f * warn * (float) (0.6 + 0.4 * Math.sin(a * 0.5)), 0.5, f.seed, 0);
-        g.groundGlow(0, gy + 0.04, 0, 3.0, ORANGE, (float) (0.4 * smooth(h - 14, h, a)) * warn, 0.3, f.seed);
+        // sem aviso no chão: só o clarão da rocha se aproximando ilumina o ponto nos últimos ticks
+        float approach = (float) (smooth(h - 8, h, a) * (1 - ramp(h, h + 2, a)));
+        g.groundGlow(0, gy + 0.04, 0, 3.0, ORANGE, 0.4f * approach, 0.3, f.seed);
         if (s < 0) {
             double u = inQuad(ramp(h - 22, h, a));
             if (a < h - 22) {
@@ -299,10 +465,21 @@ public final class FireFx {
                 if (e.isHit(t)) e.area(ParticleTypes.LAVA, 0, 0.1, 0, 4, 3, 0.1);
             }
             case INFERNO -> {
-                if (t < e.duration - 12 && t % 2 == 0) {
-                    e.ring(ParticleTypes.FLAME, 0, 0.3 + e.rnd() * 5, 0, 1.2 + e.rnd() * 1.4, 3, 0.05, 0.12);
+                if (t < e.duration - 12) {
+                    // chamas nascendo na parede do funil com velocidade tangente + subida (sobem girando)
+                    double u = e.rnd();
+                    double r = 0.8 + 3.3 * Math.pow(u, 1.5);
+                    double ang = e.rnd() * Math.PI * 2;
+                    double cs = Math.cos(ang), sn = Math.sin(ang);
+                    double swirl = 0.22;
+                    e.at(ParticleTypes.FLAME, cs * r, 0.3 + u * 11, sn * r, -sn * swirl, 0.12 + e.rnd() * 0.06, cs * swirl);
+                    if (t % 3 == 0) e.groundDust(0, 0, 0, 3, 5.0, 0.08);
                 }
-                if (e.isHit(t)) e.area(ParticleTypes.LARGE_SMOKE, 0, 6.5, 0, 1.5, 2, 0.06);
+                if (e.isHit(t)) {
+                    e.ring(ParticleTypes.FLAME, 0, 0.4, 0, 1.2, 12, 0.18, 0.25);
+                    e.burst(ParticleTypes.LAVA, 0, 0.6, 0, 3, 0.6, 0.2);
+                    e.area(ParticleTypes.LARGE_SMOKE, 0, 12.0, 0, 3.0, 3, 0.06);
+                }
             }
             case METEOR -> {
                 if (t == e.hit(0)) {

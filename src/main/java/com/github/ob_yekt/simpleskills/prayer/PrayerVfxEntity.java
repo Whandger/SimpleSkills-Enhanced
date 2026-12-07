@@ -163,11 +163,15 @@ public final class PrayerVfxEntity extends Entity {
 
         Vec3 center;
         if (payloadAbility != null && impactPos != null) {
-            if (PrayerLighting.isProjectile(ability) && life < peak) {
+            // Magias que saem da mão (ou caem do céu) levam a luz junto até o primeiro contato:
+            // nada acende no ponto da mira antes de o feitiço chegar lá.
+            boolean travels = PrayerLighting.isProjectile(ability) || PrayerVisualEffects.travelsFromHand(ability);
+            int arrival = impactTicks.length > 0 ? impactTicks[0] : peak;
+            if (travels && life < arrival) {
                 Entity caster = casterUuid != null ? server.getEntity(casterUuid) : null;
                 Vec3 from = ability == PrayerAbility.METEOR ? impactPos.add(0, 12, 0)
                         : (caster != null ? caster.getEyePosition() : impactPos);
-                double p = Math.min(1.0, life / (double) Math.max(1, peak));
+                double p = Math.min(1.0, life / (double) Math.max(1, arrival));
                 center = from.add(impactPos.subtract(from).scale(p));
             } else {
                 center = impactPos.add(0, 0.5, 0);

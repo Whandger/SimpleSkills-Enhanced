@@ -101,42 +101,53 @@ public final class DivineFx {
         g.glow(0, 1.15, 0, 0.9 + 0.5 * outCubic((a - 24) / 10), CREAM, GOLD, (float) (0.55 * pulse));
     }
 
-    // 3. HOLY_BOLT — um halo se abre sobre o alvo e sete lanças de luz caem do céu em sequência,
-    //    cada uma no tick exato do seu golpe, com estrela de contato e faíscas douradas.
+    // 3. HOLY_BOLT — lanças de luz saem da mão em sequência, sobem num arco e mergulham no alvo,
+    //    cada uma no tick exato do seu golpe, com estrela de contato e faíscas douradas; depois do
+    //    primeiro golpe um halo coroa o alvo.
     private static void holyBolt(FxFrame f, FxCanvas g) {
         double a = f.age;
         double tx = f.dx, ty = f.dy, tz = f.dz, gy = f.destGround;
         int hits = f.hitCount();
-        double last = f.hit(hits - 1);
-        // mão: lampejo de conjuração
-        FxKit.impactFlash(g, 0, 0, 0, a, 0.28, WHITE, GOLD, f.seed);
-        // halo de mira sobre o alvo
-        float haloA = (float) envelope(a, 0, 3, last + 2, last + 12);
-        double hy = ty + 3.4;
-        g.ring(tx, hy, tz, 0, 1, 0, 0.95 * outBack(ramp(0, 4, a)), 0.08, GOLD, 0.75f * haloA, 0.3, f.seed, a * 0.12);
-        g.ring(tx, hy + 0.02, tz, 0, 1, 0, 0.62, 0.035, CREAM, 0.6f * haloA, 0.5, f.seed + 3, -a * 0.2);
-        g.glow(tx, hy, tz, 0.9, GOLD, AMBER, 0.25f * haloA);
+        double first = f.hit(0), last = f.hit(hits - 1);
+        double len = f.reach();
+        // Cada lança nasce na mão, sobe num arco e mergulha no alvo exatamente no tick do golpe.
+        // Nada aparece no alvo antes da primeira lança chegar.
         for (int i = 0; i < hits; i++) {
             double h = f.hit(i), s = a - h;
-            if (s < -1.6 || s > 12) continue;
+            double travel = Math.max(1.2, Math.min(h, 3.0));
+            if (s < -travel || s > 12) continue;
+            double launch = s + travel;
+            FxKit.impactFlash(g, 0, 0, 0, launch, 0.22, WHITE, GOLD, f.seed + 40 + i);
             double jx = signed(f.seed, i, 6) * 0.3, jz = signed(f.seed, i, 7) * 0.3;
-            double ang = hash(f.seed, i, 8) * TAU;
-            double sx = tx + Math.cos(ang) * 1.4, sy = ty + 11, sz = tz + Math.sin(ang) * 1.4;
             double ex = tx + jx, ey = ty + signed(f.seed, i, 9) * 0.25, ez = tz + jz;
-            double head = s < 0 ? outCubic((s + 1.6) / 1.6) : 1;
-            double hx = lerp(sx, ex, head), hyy = lerp(sy, ey, head), hz = lerp(sz, ez, head);
-            float bodyA = (float) (s < 0 ? 1 : Math.exp(-s / 2.8));
-            double w = 0.07 * (s < 0 ? 1 : Math.max(0.25, 1 - s / 10));
-            g.energyBeam(sx, sy, sz, hx, hyy, hz, w, WHITE, GOLD, 0f, bodyA);
-            if (s >= 0) {
-                FxKit.impactFlash(g, ex, ey, ez, s, 0.45, WHITE, GOLD, f.seed + i);
-                g.sparks(ex, ey, ez, f.seed + i * 13L, f.count(7, 3), s, 9, 0.22, 0, 1, 0, 0.85, 0.03, 0.12,
-                        0.025, 1.6, WHITE, AMBER, 0.9f);
+            double side = signed(f.seed, i, 8) * (0.6 + len * 0.12);
+            double sideX = -tz / Math.max(0.1, len) * side, sideZ = tx / Math.max(0.1, len) * side;
+            double cx = tx * 0.5 + sideX, cy = Math.max(0, ty) * 0.5 + 1.6 + len * 0.22, cz = tz * 0.5 + sideZ;
+            if (s < 0) {
+                double u = ramp(0, travel, launch);
+                u = 0.35 * u + 0.65 * u * u;
+                double hx = FxKit.bez(0, cx, ex, u), hy = FxKit.bez(0, cy, ey, u), hz = FxKit.bez(0, cz, ez, u);
+                FxKit.arcTrail(g, 0, 0, 0, cx, cy, cz, ex, ey, ez, Math.max(0, u - 0.4), u, 0.16, WHITE, GOLD, 0.9f);
+                g.orb(hx, hy, hz, 0.12, WHITE, GOLD, 1f);
+                g.glow(hx, hy, hz, 0.55, GOLD, AMBER, 0.45f);
+                continue;
             }
+            // rastro fantasma dissolvendo depois do golpe
+            float ghost = (float) Math.exp(-s / 2.2);
+            FxKit.arcTrail(g, 0, 0, 0, cx, cy, cz, ex, ey, ez, 0.45, 1.0, 0.12 * ghost + 0.02, CREAM, GOLD, 0.6f * ghost);
+            FxKit.impactFlash(g, ex, ey, ez, s, 0.45, WHITE, GOLD, f.seed + i);
+            g.sparks(ex, ey, ez, f.seed + i * 13L, f.count(7, 3), s, 9, 0.22, 0, 1, 0, 0.85, 0.03, 0.12,
+                    0.025, 1.6, WHITE, AMBER, 0.9f);
         }
-        double fs = a - f.hit(0);
+        // halo que coroa o alvo depois do primeiro golpe
+        float haloA = (float) envelope(a, first, first + 2, last + 2, last + 12);
+        double hy = ty + 1.6;
+        g.ring(tx, hy, tz, 0, 1, 0, 0.75 * outBack(ramp(first, first + 4, a)), 0.06, GOLD, 0.7f * haloA, 0.3, f.seed, a * 0.12);
+        g.ring(tx, hy + 0.02, tz, 0, 1, 0, 0.5, 0.03, CREAM, 0.55f * haloA, 0.5, f.seed + 3, -a * 0.2);
+        g.glow(tx, hy, tz, 0.8, GOLD, AMBER, 0.22f * haloA);
+        double fs = a - first;
         FxKit.shockwave(g, tx, gy, tz, fs, 2.2, 14, 0.18, GOLD, 0.55f, f.seed);
-        g.groundGlow(tx, gy + 0.03, tz, 1.4, AMBER, (float) (0.35 * envelope(a, f.hit(0), f.hit(0) + 2, last, last + 18)),
+        g.groundGlow(tx, gy + 0.03, tz, 1.4, AMBER, (float) (0.35 * envelope(a, first, first + 2, last, last + 18)),
                 0.3, f.seed);
     }
 

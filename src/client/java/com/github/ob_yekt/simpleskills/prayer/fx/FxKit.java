@@ -153,6 +153,31 @@ public final class FxKit {
         }
     }
 
+    /** Curva de Bézier quadrática num eixo: a início, c controle, b fim. */
+    public static double bez(double a, double c, double b, double u) {
+        double v = 1 - u;
+        return v * v * a + 2 * u * v * c + u * u * b;
+    }
+
+    /**
+     * Fita ao longo de uma Bézier quadrática (A, C, B) entre u0 e u1: afina e esfria do u1 (cabeça)
+     * para o u0 (cauda). Serve de rastro para projéteis que fazem arco.
+     */
+    public static void arcTrail(FxCanvas g, double ax, double ay, double az, double cx, double cy, double cz,
+                                double bx, double by, double bz, double u0, double u1, double width,
+                                int head, int tail, float a) {
+        if (u1 - u0 < 1.0E-3 || a <= 0.004f) return;
+        int pts = 12;
+        g.begin();
+        for (int i = 0; i < pts; i++) {
+            double k = i / (double) (pts - 1);
+            double u = lerp(u0, u1, k);
+            g.point(bez(ax, cx, bx, u), bez(ay, cy, by, u), bez(az, cz, bz, u), width * (0.15 + 0.85 * k),
+                    mixColor(tail, head, k), (float) (a * Math.pow(k, 1.3)));
+        }
+        g.ribbon();
+    }
+
     /** Vetores perpendiculares a uma direção unitária {ux,uy,uz,vx,vy,vz}. */
     public static double[] perp(double nx, double ny, double nz) {
         double rx, ry, rz;
