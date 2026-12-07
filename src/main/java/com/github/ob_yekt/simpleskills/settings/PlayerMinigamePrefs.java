@@ -9,9 +9,9 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Preferências de minigame de cada jogador, enviadas pelo cliente.
+ * Preferências de cada jogador (minigames e aimbot de Oração), enviadas pelo cliente.
  *
- * Sem registro (cliente antigo ou sem o mod), os minigames ficam ligados, então o comportamento
+ * Sem registro (cliente antigo ou sem o mod), tudo fica ligado, então o comportamento
  * padrão não muda. Fica só em memória: o cliente reenvia a preferência ao entrar no servidor.
  */
 public final class PlayerMinigamePrefs {
@@ -41,5 +41,11 @@ public final class PlayerMinigamePrefs {
     public static boolean isEnchantingMinigameOn(UUID playerId) {
         MinigameSettingsPayload prefs = BY_PLAYER.get(playerId);
         return prefs == null || prefs.enchantingMinigame();
+    }
+
+    /** Aimbot das magias de Oração: a magia trava no alvo e o persegue. Desligado = mira livre. */
+    public static boolean isPrayerAimbotOn(UUID playerId) {
+        MinigameSettingsPayload prefs = BY_PLAYER.get(playerId);
+        return prefs == null || prefs.prayerAimbot();
     }
 }

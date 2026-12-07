@@ -5,7 +5,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 
-/** Envia ao servidor as preferências de minigame ao entrar e sempre que o jogador muda uma delas. */
+/** Envia ao servidor as preferências de minigame e de mira das magias ao entrar e sempre que o jogador muda uma delas. */
 public final class MinigameSettingsSync {
     private MinigameSettingsSync() {}
 
@@ -17,6 +17,7 @@ public final class MinigameSettingsSync {
     public static void push() {
         if (!ClientPlayNetworking.canSend(MinigameSettingsPayload.TYPE)) return;
         ClientPlayNetworking.send(new MinigameSettingsPayload(
-                ClientConfig.isFishingMinigameEnabled(), ClientConfig.isEnchantingMinigameEnabled()));
+                ClientConfig.isFishingMinigameEnabled(), ClientConfig.isEnchantingMinigameEnabled(),
+                ClientConfig.isPrayerAimbotEnabled()));
     }
 }

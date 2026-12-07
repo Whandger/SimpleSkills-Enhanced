@@ -17,7 +17,7 @@ import java.util.Locale;
  * Woodcutting, Defense, Level and Game tabs edit server-owned progression settings (operators only).
  */
 public final class ClientSettingsScreen extends Screen {
-    private static final int PANEL_WIDTH = 560;
+    private static final int PANEL_WIDTH = 620;
     private static final int PANEL_HEIGHT = 320;
 
     private static final int SIDE = 14;
@@ -66,6 +66,7 @@ public final class ClientSettingsScreen extends Screen {
     private static final int DISABLED = 0xFF586171;
 
     enum Tab {
+        PRAYER("skill.simpleskills.name.prayer"),
         CRAFTING("gui.simpleskills.settings.tab.crafting"),
         FISHING("skill.simpleskills.name.fishing"),
         ENCHANTING("skill.simpleskills.name.enchanting"),
@@ -107,7 +108,7 @@ public final class ClientSettingsScreen extends Screen {
         }
     }
 
-    private Tab activeTab = Tab.CRAFTING;
+    private Tab activeTab = Tab.PRAYER;
     private LevelCategory activeLevelCategory = LevelCategory.TOOLS;
     private float uiScale = 1.0F;
     private int panelLeft;
@@ -192,6 +193,11 @@ public final class ClientSettingsScreen extends Screen {
 
     private void drawActiveTab(GuiGraphicsExtractor graphics, double localX, double localY) {
         switch (activeTab) {
+            case PRAYER -> drawToggleTab(graphics, localX, localY,
+                    "gui.simpleskills.settings.prayer.aimbot",
+                    "gui.simpleskills.settings.prayer.aimbot_desc",
+                    "gui.simpleskills.settings.prayer.aimbot_off",
+                    ClientConfig.isPrayerAimbotEnabled());
             case CRAFTING -> drawToggleTab(graphics, localX, localY,
                     "gui.simpleskills.settings.crafting.reveal",
                     "gui.simpleskills.settings.crafting.reveal_desc",
@@ -536,6 +542,10 @@ public final class ClientSettingsScreen extends Screen {
         if (!inside(localX, localY, BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H)) return false;
 
         switch (activeTab) {
+            case PRAYER -> {
+                ClientConfig.setPrayerAimbotEnabled(!ClientConfig.isPrayerAimbotEnabled());
+                MinigameSettingsSync.push();
+            }
             case CRAFTING -> ClientConfig.setCraftingRevealEnabled(!ClientConfig.isCraftingRevealEnabled());
             case FISHING -> {
                 ClientConfig.setFishingMinigameEnabled(!ClientConfig.isFishingMinigameEnabled());

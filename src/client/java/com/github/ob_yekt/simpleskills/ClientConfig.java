@@ -29,6 +29,8 @@ public class ClientConfig {
         public boolean fishingMinigameEnabled = true;
         /** Minigame de infusão de runas. Desligado = encantamento resolvido automaticamente. Padrão: ligado. */
         public boolean enchantingMinigameEnabled = true;
+        /** Aimbot das magias de Oração: trava no alvo e o persegue. Desligado = mira livre. Padrão: ligado. */
+        public boolean prayerAimbotEnabled = true;
     }
 
     private static Config config = new Config();
@@ -108,6 +110,15 @@ public class ClientConfig {
 
     public static void setEnchantingMinigameEnabled(boolean enabled) {
         config.enchantingMinigameEnabled = enabled;
+        save();
+    }
+
+    public static boolean isPrayerAimbotEnabled() {
+        return config.prayerAimbotEnabled;
+    }
+
+    public static void setPrayerAimbotEnabled(boolean enabled) {
+        config.prayerAimbotEnabled = enabled;
         save();
     }
 }

@@ -58,6 +58,8 @@ public final class PrayerVfxEntity extends Entity {
     private boolean kingSpellPayload = false;
     private int[] impactTicks = new int[0];
     private int nextImpact = 0;
+    /** Magia sem alvo travado (aimbot desligado): o golpe acerta quem estiver no ponto de impacto. */
+    private boolean freeAim = false;
     private boolean lightEnabled = true;
 
     // Client-side cache para manter a última posição caso o alvo morra no meio da animação
@@ -113,6 +115,10 @@ public final class PrayerVfxEntity extends Entity {
         setSpellPayload(casterUuid, targetUuid, impactPos, ability, prayerLevel,
                 ability != null ? ability.impactTick() : -1);
         this.kingSpellPayload = true;
+    }
+
+    public void setFreeAim(boolean freeAim) {
+        this.freeAim = freeAim;
     }
 
     public void setTargetId(int targetId) {
@@ -213,7 +219,7 @@ public final class PrayerVfxEntity extends Entity {
                                 impactPos, payloadAbility, prayerLevel, 1.0f / impactTicks.length);
                     } else {
                         PrayerManager.executeDelayedImpact(server, casterUuid, targetUuid, impactPos,
-                                payloadAbility, prayerLevel, 1.0f / impactTicks.length);
+                                payloadAbility, prayerLevel, 1.0f / impactTicks.length, freeAim);
                     }
                 }
                 if (nextImpact >= impactTicks.length) impactFired = true;
