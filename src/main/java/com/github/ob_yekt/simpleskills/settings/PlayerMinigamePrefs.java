@@ -9,10 +9,11 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Preferências de cada jogador (minigames e aimbot de Oração), enviadas pelo cliente.
+ * Preferências de cada jogador (minigames, mira e Friendly Fire de Oração), enviadas pelo cliente.
  *
- * Sem registro (cliente antigo ou sem o mod), tudo fica ligado, então o comportamento
- * padrão não muda. Fica só em memória: o cliente reenvia a preferência ao entrar no servidor.
+ * Sem registro (cliente antigo ou sem o mod), minigames e mira automática ficam ligados,
+ * enquanto Friendly Fire permanece desligado. Fica só em memória: o cliente reenvia as
+ * preferências ao entrar no servidor.
  */
 public final class PlayerMinigamePrefs {
     private static final Map<UUID, MinigameSettingsPayload> BY_PLAYER = new ConcurrentHashMap<>();
@@ -47,5 +48,11 @@ public final class PlayerMinigamePrefs {
     public static boolean isPrayerAimbotOn(UUID playerId) {
         MinigameSettingsPayload prefs = BY_PLAYER.get(playerId);
         return prefs == null || prefs.prayerAimbot();
+    }
+
+    /** Friendly Fire das magias de Oração: desligado por padrão. */
+    public static boolean isPrayerFriendlyFireOn(UUID playerId) {
+        MinigameSettingsPayload prefs = BY_PLAYER.get(playerId);
+        return prefs != null && prefs.prayerFriendlyFire();
     }
 }

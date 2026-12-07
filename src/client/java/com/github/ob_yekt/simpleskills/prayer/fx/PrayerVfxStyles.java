@@ -14,22 +14,22 @@ import com.github.ob_yekt.simpleskills.prayer.PrayerVisualEffects;
  * Cada efeito trava o estilo no primeiro frame, então os dois sistemas nunca desenham a mesma magia.
  */
 public enum PrayerVfxStyles {
-    OLD_SKILLS("Old Skills", "gui.simpleskills.settings.prayer.vfx.old_skills", new LegacyPrayerVfxStyle()),
-    NEW_SKILL("New Skill", "gui.simpleskills.settings.prayer.vfx.new_skill", new ModernPrayerVfxStyle());
+    OLD_SKILLS("gui.simpleskills.settings.prayer.vfx.vanilla_like", "gui.simpleskills.settings.prayer.vfx.vanilla_like_desc", new LegacyPrayerVfxStyle()),
+    NEW_SKILL("gui.simpleskills.settings.prayer.vfx.more_effects", "gui.simpleskills.settings.prayer.vfx.more_effects_desc", new ModernPrayerVfxStyle());
 
-    public static final PrayerVfxStyles DEFAULT = NEW_SKILL;
+    public static final PrayerVfxStyles DEFAULT = OLD_SKILLS;
 
-    private final String displayName;
+    private final String displayNameKey;
     private final String descriptionKey;
     private final PrayerVfxStyle style;
 
-    PrayerVfxStyles(String displayName, String descriptionKey, PrayerVfxStyle style) {
-        this.displayName = displayName;
+    PrayerVfxStyles(String displayNameKey, String descriptionKey, PrayerVfxStyle style) {
+        this.displayNameKey = displayNameKey;
         this.descriptionKey = descriptionKey;
         this.style = style;
     }
 
-    public String displayName() { return displayName; }
+    public String displayNameKey() { return displayNameKey; }
     public String descriptionKey() { return descriptionKey; }
     public PrayerVfxStyle style() { return style; }
 

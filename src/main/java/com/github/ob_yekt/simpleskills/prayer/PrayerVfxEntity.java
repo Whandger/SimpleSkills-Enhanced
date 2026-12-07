@@ -60,6 +60,7 @@ public final class PrayerVfxEntity extends Entity {
     private int nextImpact = 0;
     /** Magia sem alvo travado (aimbot desligado): o golpe acerta quem estiver no ponto de impacto. */
     private boolean freeAim = false;
+    private boolean friendlyFire = false;
     private boolean lightEnabled = true;
 
     /**
@@ -131,6 +132,10 @@ public final class PrayerVfxEntity extends Entity {
 
     public void setFreeAim(boolean freeAim) {
         this.freeAim = freeAim;
+    }
+
+    public void setFriendlyFire(boolean friendlyFire) {
+        this.friendlyFire = friendlyFire;
     }
 
     public void setTargetId(int targetId) {
@@ -237,7 +242,7 @@ public final class PrayerVfxEntity extends Entity {
                                 impactPos, payloadAbility, prayerLevel, 1.0f / impactTicks.length);
                     } else {
                         PrayerManager.executeDelayedImpact(server, casterUuid, targetUuid, impactPos,
-                                payloadAbility, prayerLevel, 1.0f / impactTicks.length, freeAim);
+                                payloadAbility, prayerLevel, 1.0f / impactTicks.length, freeAim, friendlyFire);
                     }
                 }
                 if (nextImpact >= impactTicks.length) impactFired = true;
@@ -279,24 +284,25 @@ public final class PrayerVfxEntity extends Entity {
                 primaryTarget.needsSync = true;
             }
 
-            // Puxa todos os mobs numa área 4x4 ao redor do alvo atingido
+            // Puxa entidades numa área 4x4; outros jogadores só entram com Friendly Fire ativo.
             AABB suctionBox = AABB.ofSize(impactPos, 4.0, 3.5, 4.0);
-            List<LivingEntity> nearbyMobs = server.getEntitiesOfClass(LivingEntity.class, suctionBox,
-                    e -> e != caster && e != primaryTarget && e.isAlive() && !(e instanceof Player));
+            List<LivingEntity> nearbyEntities = server.getEntitiesOfClass(LivingEntity.class, suctionBox,
+                    e -> e != caster && e != primaryTarget && e.isAlive()
+                            && (friendlyFire || !(e instanceof Player)));
 
-            for (LivingEntity mob : nearbyMobs) {
-                Vec3 mobCenter = mob.position().add(0, mob.getBbHeight() * 0.5, 0);
-                Vec3 pull = impactPos.subtract(mobCenter);
+            for (LivingEntity entity : nearbyEntities) {
+                Vec3 entityCenter = entity.position().add(0, entity.getBbHeight() * 0.5, 0);
+                Vec3 pull = impactPos.subtract(entityCenter);
                 double dist = pull.length();
                 if (dist > 0.28) {
                     double strength = Math.min(0.42, 0.16 + (1.0 - Math.min(1.0, dist / 2.8)) * 0.22);
                     Vec3 dir = pull.normalize().scale(strength);
-                    mob.setDeltaMovement(mob.getDeltaMovement().scale(0.35).add(dir.x, Math.max(dir.y, 0.04), dir.z));
+                    entity.setDeltaMovement(entity.getDeltaMovement().scale(0.35).add(dir.x, Math.max(dir.y, 0.04), dir.z));
                 } else {
-                    mob.setDeltaMovement(Vec3.ZERO);
+                    entity.setDeltaMovement(Vec3.ZERO);
                 }
-                mob.fallDistance = 0;
-                mob.needsSync = true;
+                entity.fallDistance = 0;
+                entity.needsSync = true;
             }
 
             if (life % 2 == 0) {

@@ -35,6 +35,7 @@ public final class ClientSettingsScreen extends Screen {
     private static final int BUTTON_Y = 60;
     private static final int HUD_ROW2_Y = 106;
     private static final int PRAYER_ROW2_Y = 132;
+    private static final int PRAYER_ROW3_Y = 184;
 
     private static final int STEP_W = 20;
     private static final int STEP_H = 16;
@@ -224,16 +225,21 @@ public final class ClientSettingsScreen extends Screen {
 
     private void drawToggleTab(GuiGraphicsExtractor graphics, double localX, double localY,
                                String titleKey, String descKey, String offKey, boolean on) {
-        graphics.text(this.font, Component.translatable(titleKey), SIDE + 2, BUTTON_Y + 5, TEXT, true);
-        graphics.text(this.font, Component.translatable(descKey), SIDE + 2, 86, MUTED, false);
-        graphics.text(this.font, Component.translatable(offKey), SIDE + 2, 98, DIM, false);
+        drawToggleRow(graphics, localX, localY, BUTTON_Y, titleKey, descKey, offKey, on);
+    }
 
-        boolean hover = inside(localX, localY, BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H);
+    private void drawToggleRow(GuiGraphicsExtractor graphics, double localX, double localY, int rowY,
+                               String titleKey, String descKey, String offKey, boolean on) {
+        graphics.text(this.font, Component.translatable(titleKey), SIDE + 2, rowY + 5, TEXT, true);
+        graphics.text(this.font, Component.translatable(descKey), SIDE + 2, rowY + 26, MUTED, false);
+        graphics.text(this.font, Component.translatable(offKey), SIDE + 2, rowY + 38, DIM, false);
+
+        boolean hover = inside(localX, localY, BUTTON_X, rowY, BUTTON_W, BUTTON_H);
         int border = on ? (hover ? GOLD_BRIGHT : ON_GREEN) : (hover ? 0xFFFF9AA4 : OFF_RED);
-        drawButton(graphics, BUTTON_Y, border, hover);
+        drawButton(graphics, rowY, border, hover);
         Component label = Component.translatable(
                 on ? "gui.simpleskills.settings.state_on" : "gui.simpleskills.settings.state_off");
-        centeredIn(graphics, label, BUTTON_X, BUTTON_Y + 5, BUTTON_W, border);
+        centeredIn(graphics, label, BUTTON_X, rowY + 5, BUTTON_W, border);
     }
 
     private void drawPrayerTab(GuiGraphicsExtractor graphics, double localX, double localY) {
@@ -253,8 +259,14 @@ public final class ClientSettingsScreen extends Screen {
         boolean hover = inside(localX, localY, BUTTON_X, PRAYER_ROW2_Y, BUTTON_W, BUTTON_H);
         int border = hover ? GOLD_BRIGHT : GOLD_DARK;
         drawButton(graphics, PRAYER_ROW2_Y, border, hover);
-        centeredIn(graphics, Component.literal(style.displayName()), BUTTON_X, PRAYER_ROW2_Y + 5, BUTTON_W,
+        centeredIn(graphics, Component.translatable(style.displayNameKey()), BUTTON_X, PRAYER_ROW2_Y + 5, BUTTON_W,
                 GOLD_BRIGHT);
+
+        drawToggleRow(graphics, localX, localY, PRAYER_ROW3_Y,
+                "gui.simpleskills.settings.prayer.friendly_fire",
+                "gui.simpleskills.settings.prayer.friendly_fire_desc",
+                "gui.simpleskills.settings.prayer.friendly_fire_off",
+                ClientConfig.isPrayerFriendlyFireEnabled());
     }
 
     private void drawWarning(GuiGraphicsExtractor graphics, String key, int y) {
@@ -553,6 +565,11 @@ public final class ClientSettingsScreen extends Screen {
         if (activeTab == Tab.LEVEL) return clickLevelTab(localX, localY);
         if (activeTab == Tab.DEFENSE) return clickDefenseTab(localX, localY);
 
+        if (activeTab == Tab.PRAYER && inside(localX, localY, BUTTON_X, PRAYER_ROW3_Y, BUTTON_W, BUTTON_H)) {
+            ClientConfig.setPrayerFriendlyFireEnabled(!ClientConfig.isPrayerFriendlyFireEnabled());
+            MinigameSettingsSync.push();
+            return true;
+        }
         if (activeTab == Tab.PRAYER && inside(localX, localY, BUTTON_X, PRAYER_ROW2_Y, BUTTON_W, BUTTON_H)) {
             ClientConfig.setPrayerVfxStyle(PrayerVfxStyles.active().next().name());
             return true;

@@ -31,11 +31,13 @@ public class ClientConfig {
         public boolean enchantingMinigameEnabled = true;
         /** Aimbot das magias de Oração: trava no alvo e o persegue. Desligado = mira livre. Padrão: ligado. */
         public boolean prayerAimbotEnabled = true;
+        /** Permite que as magias de Oração causem dano a outros jogadores. Padrão: desligado. */
+        public boolean prayerFriendlyFireEnabled = false;
         /**
-         * Sistema visual das magias de Oração ("OLD_SKILLS" ou "NEW_SKILL"; ver PrayerVfxStyles).
+         * Sistema visual das magias de Oração ("OLD_SKILLS" ou "NEW_SKILL"; padrão: "OLD_SKILLS").
          * Texto em vez de enum: um valor desconhecido (versão futura/antiga) cai no padrão sem quebrar o arquivo.
          */
-        public String prayerVfxStyle = "NEW_SKILL";
+        public String prayerVfxStyle = "OLD_SKILLS";
     }
 
     private static Config config = new Config();
@@ -124,6 +126,15 @@ public class ClientConfig {
 
     public static void setPrayerAimbotEnabled(boolean enabled) {
         config.prayerAimbotEnabled = enabled;
+        save();
+    }
+
+    public static boolean isPrayerFriendlyFireEnabled() {
+        return config.prayerFriendlyFireEnabled;
+    }
+
+    public static void setPrayerFriendlyFireEnabled(boolean enabled) {
+        config.prayerFriendlyFireEnabled = enabled;
         save();
     }
 

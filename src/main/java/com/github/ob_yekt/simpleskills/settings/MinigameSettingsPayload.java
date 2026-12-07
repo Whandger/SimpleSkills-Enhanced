@@ -9,7 +9,7 @@ import net.minecraft.resources.Identifier;
 
 /** Cliente -> servidor: preferências do jogador na tecla O (abas Oração, Pesca e Encantamento). */
 public record MinigameSettingsPayload(boolean fishingMinigame, boolean enchantingMinigame,
-                                      boolean prayerAimbot) implements CustomPacketPayload {
+                                      boolean prayerAimbot, boolean prayerFriendlyFire) implements CustomPacketPayload {
     public static final Type<MinigameSettingsPayload> TYPE = new Type<>(
             Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "minigame_settings"));
     public static final StreamCodec<RegistryFriendlyByteBuf, MinigameSettingsPayload> CODEC =
@@ -17,6 +17,7 @@ public record MinigameSettingsPayload(boolean fishingMinigame, boolean enchantin
                     ByteBufCodecs.BOOL, MinigameSettingsPayload::fishingMinigame,
                     ByteBufCodecs.BOOL, MinigameSettingsPayload::enchantingMinigame,
                     ByteBufCodecs.BOOL, MinigameSettingsPayload::prayerAimbot,
+                    ByteBufCodecs.BOOL, MinigameSettingsPayload::prayerFriendlyFire,
                     MinigameSettingsPayload::new);
 
     @Override
