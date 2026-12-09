@@ -35,6 +35,16 @@ public final class AbyssalKingVfxEntity extends Entity {
     public static final int KIND_RIFTS = 0;
     public static final int KIND_FLIGHT = 1;
     public static final int KIND_SHOCKWAVE = 2;
+    /** Awakening: void energy converging on the King (follows him). */
+    public static final int KIND_CHARGE = 3;
+    /** The awakening blast: rings, shock wall and dome sweeping the hall. */
+    public static final int KIND_BURST = 4;
+    /** Levitation aura while he rises, rebuilds the hall and walks down the air (follows him). */
+    public static final int KIND_ASCENSION = 5;
+    /** A rune ripple left under each step of his walk through the air. */
+    public static final int KIND_STEP = 6;
+    /** {@link #KIND_ASCENSION} param: + this when he is walking down toward the player. */
+    public static final int PARAM_WALKING = 1000;
 
     public static void register() { /* Forces registration before the registries freeze. */ }
 
@@ -55,6 +65,9 @@ public final class AbyssalKingVfxEntity extends Entity {
     private static final EntityDataAccessor<Integer> DURATION =
             SynchedEntityData.defineId(AbyssalKingVfxEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> OWNER =
+            SynchedEntityData.defineId(AbyssalKingVfxEntity.class, EntityDataSerializers.INT);
+    /** Kind-specific value; for ASCENSION the intensity 0..100 (+ PARAM_WALKING). */
+    private static final EntityDataAccessor<Integer> PARAM =
             SynchedEntityData.defineId(AbyssalKingVfxEntity.class, EntityDataSerializers.INT);
 
     private int life;
@@ -78,10 +91,20 @@ public final class AbyssalKingVfxEntity extends Entity {
     public int life() { return Math.max(this.life, this.entityData.get(LIFE)); }
     public int duration() { return this.entityData.get(DURATION); }
     public int ownerId() { return this.entityData.get(OWNER); }
+    public int param() { return this.entityData.get(PARAM); }
+
+    public void setParam(int value) {
+        if (this.entityData.get(PARAM) != value) this.entityData.set(PARAM, value);
+    }
+
+    private boolean followsOwner() {
+        int kind = kind();
+        return kind == KIND_FLIGHT || kind == KIND_CHARGE || kind == KIND_ASCENSION;
+    }
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(KIND, KIND_RIFTS).define(LIFE, 0).define(DURATION, 0).define(OWNER, -1);
+        builder.define(KIND, KIND_RIFTS).define(LIFE, 0).define(DURATION, 0).define(OWNER, -1).define(PARAM, 0);
     }
 
     @Override
@@ -91,7 +114,7 @@ public final class AbyssalKingVfxEntity extends Entity {
         if (this.level().isClientSide()) return;
 
         if (this.life % 5 == 0 || this.life < 5) this.entityData.set(LIFE, this.life);
-        if (kind() == KIND_FLIGHT) {
+        if (followsOwner()) {
             Entity owner = this.level().getEntity(ownerId());
             if (owner == null || !owner.isAlive()) {
                 discard();

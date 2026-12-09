@@ -66,7 +66,7 @@ public final class AbyssalKingPrisonVfx {
             int kingState,
             float awakeningProgress
     ) {
-        if (kingState == AbyssalFallenKingEntity.STATE_ACTIVE) {
+        if (kingState == AbyssalFallenKingEntity.STATE_ACTIVE || kingState == AbyssalFallenKingEntity.STATE_ASCENDANT) {
             return;
         }
 
