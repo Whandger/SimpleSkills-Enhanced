@@ -85,6 +85,7 @@
     "FISHING.TropicalFishVariantMixin",
     "FURNACES.AbstractFurnaceScreenHandlerMixin",
     "FURNACES.FurnaceOutputSlotMixin",
+    "FURNACES.FryingPanFurnaceFuelMixin",
     "LORE.CraftingResultInventoryMixin",
     "LORE.ItemEntityMixin",
     "LORE.PlayerInventoryMixin",

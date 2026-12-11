@@ -133,9 +133,11 @@ public final class FryingPanContent {
                 } else {
                     pan.tryFlip(player);
                 }
+                // SUCCESS cancels normal block breaking while food is in the pan and sends the flip to the server.
+                return net.minecraft.world.InteractionResult.SUCCESS;
             }
-            // SUCCESS cancels normal block breaking and sends the left-click to the server.
-            return net.minecraft.world.InteractionResult.SUCCESS;
+            // Allow breaking an empty frying pan normally even when holding the spatula.
+            return net.minecraft.world.InteractionResult.PASS;
         });
     }
 

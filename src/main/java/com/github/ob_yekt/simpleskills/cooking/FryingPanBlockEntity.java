@@ -457,7 +457,8 @@ public final class FryingPanBlockEntity extends BlockEntity {
 
         boolean wasPerfect = perfectFlip;
         FryingPanQuality collectedQuality = quality;
-        int awardedXp = (level instanceof ServerLevel serverLevel) ? awardCookingXpIfPossible(serverLevel) : 0;
+        int awardedXp = (level instanceof ServerLevel serverLevel)
+                ? awardCookingXpIfPossible(serverLevel, player) : 0;
 
         ItemStack result = items.get(0).copy();
         ItemStack ghost = result.copyWithCount(1);
@@ -836,22 +837,26 @@ public final class FryingPanBlockEntity extends BlockEntity {
         stack.set(DataComponents.LORE, new ItemLore(lines));
     }
 
-    private int awardCookingXpIfPossible(ServerLevel level) {
-        if (xpAwarded || !ready || baseXp <= 0 || cookOwner == null
-                || quality == FryingPanQuality.BURNT) return 0;
-        ServerPlayer owner = level.getServer().getPlayerList().getPlayer(cookOwner);
-        if (owner == null) return 0;
+    private int awardCookingXpIfPossible(ServerLevel level, @Nullable Player collector) {
+        if (xpAwarded || !ready || baseXp <= 0 || quality == FryingPanQuality.BURNT) return 0;
+        ServerPlayer recipient = cookOwner != null
+                ? level.getServer().getPlayerList().getPlayer(cookOwner)
+                : null;
+        if (recipient == null && collector instanceof ServerPlayer sp) {
+            recipient = sp;
+        }
+        if (recipient == null) return 0;
 
         float perfectMultiplier = perfectFlip ? 1.5F : 1.0F;
         int xp = Math.max(1, Math.round(baseXp * 2.0F * quality.xpMultiplier() * perfectMultiplier));
-        String uuid = owner.getStringUUID();
+        String uuid = recipient.getStringUUID();
         DatabaseManager db = DatabaseManager.getInstance();
         db.ensurePlayerInitialized(uuid);
         DatabaseManager.SkillData before = db.getAllSkills(uuid).get(Skills.COOKING.getId());
         int beforeXp = before != null ? before.xp() : 0;
 
         // Grant XP and keep level-up effects without clobbering our combined collection + XP actionbar message
-        XPManager.addXPWithoutGainNotification(owner, Skills.COOKING, xp);
+        XPManager.addXPWithoutGainNotification(recipient, Skills.COOKING, xp);
 
         DatabaseManager.SkillData after = db.getAllSkills(uuid).get(Skills.COOKING.getId());
         int gained = after != null ? Math.max(0, after.xp() - beforeXp) : xp;

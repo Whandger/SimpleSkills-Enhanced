@@ -53,9 +53,18 @@ public abstract class SpatulaFirstPersonRendererMixin {
         this.simpleskills$applySpatulaArmTransform(poseStack, arm, inverseArmHeight);
 
         if (SpatulaClientAnimation.isFlipAction()) {
-            // Phase 1 (0..0.38): dip forward & under the meat; Phase 2 (0.38..0.75): crisp upward flick;
-            // Phase 3 (0.75..1.0): settle back smoothly.
-            float dip = t < 0.38F ? Mth.sin((t / 0.38F) * (float) (Math.PI * 0.5)) : 1.0F;
+            // Phase 1 (0..0.38): dip forward & under the meat; Phase 2 (0.38..0.72): crisp upward flick;
+            // Phase 3 (0.72..1.0): ease dip and pitch smoothly back to rest (zero snap at t = 1.0).
+            float dip;
+            if (t < 0.38F) {
+                dip = Mth.sin((t / 0.38F) * (float) (Math.PI * 0.5));
+            } else if (t < 0.72F) {
+                dip = 1.0F;
+            } else {
+                float u = (t - 0.72F) / 0.28F;
+                float smooth = u * u * (3.0F - 2.0F * u);
+                dip = 1.0F - smooth;
+            }
             float flick = t >= 0.35F ? Mth.sin(Mth.clamp((t - 0.35F) / 0.65F, 0.0F, 1.0F) * (float) Math.PI) : 0.0F;
             float env = Mth.sin(t * (float) Math.PI);
 

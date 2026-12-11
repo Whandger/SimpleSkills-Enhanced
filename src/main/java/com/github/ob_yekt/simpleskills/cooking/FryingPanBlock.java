@@ -76,6 +76,8 @@ public final class FryingPanBlock extends BaseEntityBlock {
 
     @Override
     public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+        // Intentionally allows unlit furnaces/campfires so the pan does not break when fuel runs out;
+        // actual cooking heat is gated separately by FryingPanBlockEntity.isHeatSourceActive().
         BlockState support = level.getBlockState(pos.below());
         boolean heatBlock = support.getBlock() instanceof AbstractFurnaceBlock
                 || support.getBlock() instanceof CampfireBlock;

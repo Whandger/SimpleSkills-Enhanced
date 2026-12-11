@@ -25,13 +25,29 @@ public enum FryingPanQuality {
     public float xpMultiplier() { return xpMultiplier; }
     public String translationKey() { return "item.simpleskills.frying_pan.quality." + id; }
 
-    /** Cooking skill compresses timing errors toward the ideal five-second flip point. */
+    /**
+     * Cooking skill widens the ideal five-second flip window and delays burning,
+     * while preserving every doneness tier (never skipping RARE and always matching burnThreshold).
+     */
     public static FryingPanQuality fromFlipTick(int ticks, int cookingLevel) {
         // No Cooking level can turn an almost raw side into a cooked one instantly.
         if (ticks < 40) return RAW;
+        int burnAt = burnThreshold(cookingLevel);
+        if (ticks >= burnAt) return BURNT;
+
         int level = Math.max(0, Math.min(99, cookingLevel));
-        float errorScale = 1.0F - level * 0.0055F;
-        int adjustedTicks = Math.round(TARGET_TICKS + (ticks - TARGET_TICKS) * errorScale);
+        int adjustedTicks;
+        if (ticks <= TARGET_TICKS) {
+            // Smoothly curve [40..100] toward 100 with Cooking level so ticks == 40 stays RARE (40)
+            // while higher levels reach MEDIUM_RARE and MEDIUM more forgivingly.
+            float frac = (ticks - 40.0F) / (float) (TARGET_TICKS - 40);
+            float exponent = 1.0F - (level / 99.0F) * 0.45F;
+            adjustedTicks = Math.round(40.0F + (float) Math.pow(frac, exponent) * (TARGET_TICKS - 40));
+        } else {
+            // Map (100..burnAt) linearly onto (100..150] so burning agrees 100% with burnThreshold().
+            float overFrac = (ticks - TARGET_TICKS) / (float) Math.max(1, burnAt - TARGET_TICKS);
+            adjustedTicks = Math.min(150, Math.round(TARGET_TICKS + overFrac * 50.0F));
+        }
         return fromAdjustedTicks(adjustedTicks);
     }
 
