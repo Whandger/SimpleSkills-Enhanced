@@ -51,6 +51,7 @@ import com.github.ob_yekt.simpleskills.shields.GlowstoneShields;
 import com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager;
 import com.github.ob_yekt.simpleskills.celestial.CelestialAltarContent;
 import com.github.ob_yekt.simpleskills.grinder.OreGrinderContent;
+import com.github.ob_yekt.simpleskills.cooking.FryingPanContent;
 import com.github.ob_yekt.simpleskills.celestial.CelestialAltarManager;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 
@@ -81,6 +82,7 @@ public class Simpleskills implements ModInitializer {
 		CrimsonColossusEntity.register();
 		FishingItems.register();
 		FishingSpeciesRegistration.register();
+		FryingPanContent.register();
 
 		// Blocks must be registered during initialization, before the registries freeze.
 		ModBlocks.register();

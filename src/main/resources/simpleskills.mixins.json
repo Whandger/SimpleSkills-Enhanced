@@ -85,6 +85,7 @@
     "FISHING.TropicalFishVariantMixin",
     "FURNACES.AbstractFurnaceScreenHandlerMixin",
     "FURNACES.FurnaceOutputSlotMixin",
+    "FURNACES.FryingPanFurnaceFuelMixin",
     "LORE.CraftingResultInventoryMixin",
     "LORE.ItemEntityMixin",
     "LORE.PlayerInventoryMixin",
@@ -92,7 +93,8 @@
     "SMITHING.AnvilScreenHandlerMixin",
     "SMITHING.ForgingScreenHandlerMixin",
     "SMITHING.SmithingScreenHandlerMixin",
-    "KatanaDisableVanillaAttackMixin"
+    "KatanaDisableVanillaAttackMixin",
+    "FoodPouchDisableAttackMixin"
   ],
   "plugin": "com.github.ob_yekt.simpleskills.mixin.MixinPlugin",
   "injectors": {
@@ -112,7 +114,11 @@
     "KatanaPlayerItemInHandLayerMixin",
     "KatanaPlayerModelMixin",
     "KatanaFirstPersonHandsAndItemsRendererMixin",
+    "SpatulaFirstPersonRendererMixin",
+    "FoodPouchFirstPersonRendererMixin",
+    "FoodPouchThirdPersonLayerMixin",
     "KatanaMinecraftAttackMixin",
+    "FoodPouchMinecraftAttackMixin",
     "KatanaAttackIndicatorHudMixin"
   ]
 }
