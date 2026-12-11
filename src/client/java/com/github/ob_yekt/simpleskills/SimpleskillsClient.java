@@ -22,6 +22,9 @@ import com.github.ob_yekt.simpleskills.celestial.CelestialAltarVisualPayload;
 import com.github.ob_yekt.simpleskills.grinder.OreGrinderContent;
 import com.github.ob_yekt.simpleskills.grinder.OreGrinderRenderer;
 import com.github.ob_yekt.simpleskills.grinder.OreGrinderScreen;
+import com.github.ob_yekt.simpleskills.cooking.FryingPanContent;
+import com.github.ob_yekt.simpleskills.cooking.FryingPanRenderer;
+import com.github.ob_yekt.simpleskills.cooking.SpatulaClientAnimation;
 import com.github.ob_yekt.simpleskills.crafting.TranscendentVisionPayload;
 import com.github.ob_yekt.simpleskills.crafting.TranscendentVisionHud;
 import com.github.ob_yekt.simpleskills.crafting.WorldbreakerPreviewPayload;
@@ -92,6 +95,8 @@ public class SimpleskillsClient implements ClientModInitializer {
         MenuScreens.register(AbyssContent.ABYSSAL_CHEST_MENU_TYPE, AbyssalChestScreen::new);
         MenuScreens.register(AbyssContent.ABYSSAL_DOUBLE_CHEST_MENU_TYPE, AbyssalChestScreen::new);
         BlockEntityRenderers.register(OreGrinderContent.BLOCK_ENTITY_TYPE, OreGrinderRenderer::new);
+        BlockEntityRenderers.register(FryingPanContent.BLOCK_ENTITY_TYPE, FryingPanRenderer::new);
+        FryingPanContent.setClientSpatulaActionListener(SpatulaClientAnimation::trigger);
         EntityRendererRegistry.register(PrayerVfxEntity.TYPE, PrayerVfxRenderer::new);
         EntityRendererRegistry.register(com.github.ob_yekt.simpleskills.abyss.AbyssalKingVfxEntity.TYPE,
                 com.github.ob_yekt.simpleskills.abyss.client.AbyssalKingVfxRenderer::new);

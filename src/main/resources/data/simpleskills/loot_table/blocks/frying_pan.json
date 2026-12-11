@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "simpleskills:frying_pan"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "simpleskills:blocks/frying_pan"
+}

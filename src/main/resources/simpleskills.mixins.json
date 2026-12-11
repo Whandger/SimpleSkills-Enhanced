@@ -112,6 +112,7 @@
     "KatanaPlayerItemInHandLayerMixin",
     "KatanaPlayerModelMixin",
     "KatanaFirstPersonHandsAndItemsRendererMixin",
+    "SpatulaFirstPersonRendererMixin",
     "KatanaMinecraftAttackMixin",
     "KatanaAttackIndicatorHudMixin"
   ]

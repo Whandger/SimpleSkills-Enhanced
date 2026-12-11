@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "simpleskills:block/frying_pan"
+    },
+    "facing=east": {
+      "model": "simpleskills:block/frying_pan",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "simpleskills:block/frying_pan",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "simpleskills:block/frying_pan",
+      "y": 270
+    }
+  }
+}
