@@ -5,13 +5,17 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -34,13 +38,17 @@ public final class FryingPanContent {
             Registries.ITEM, Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "fried_egg"));
     private static final ResourceKey<Item> BURNT_FOOD_KEY = ResourceKey.create(
             Registries.ITEM, Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "burnt_food"));
+    private static final ResourceKey<Item> FOOD_POUCH_KEY = ResourceKey.create(
+            Registries.ITEM, Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "food_pouch"));
 
     public static Block BLOCK;
     public static Item ITEM;
     public static Item SPATULA;
     public static Item FRIED_EGG;
     public static Item BURNT_FOOD;
+    public static Item FOOD_POUCH;
     public static BlockEntityType<FryingPanBlockEntity> BLOCK_ENTITY_TYPE;
+    public static MenuType<FoodPouchMenu> FOOD_POUCH_MENU_TYPE;
 
     /** Client-only listener for triggering the custom first-person spatula flip/collect motion. */
     @Nullable
@@ -83,15 +91,26 @@ public final class FryingPanContent {
                 new SpatulaItem(new Item.Properties().setId(SPATULA_KEY).stacksTo(1)));
         FRIED_EGG = registerFood(FRIED_EGG_KEY, 4, 5.0F);
         BURNT_FOOD = registerFood(BURNT_FOOD_KEY, 1, 0.1F);
+        FOOD_POUCH = Registry.register(BuiltInRegistries.ITEM, FOOD_POUCH_KEY,
+                new FoodPouchItem(new Item.Properties().setId(FOOD_POUCH_KEY).stacksTo(1)));
 
         BLOCK_ENTITY_TYPE = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
                 Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "frying_pan"),
                 new BlockEntityType<>(FryingPanBlockEntity::new, Set.of(BLOCK)));
 
+        FOOD_POUCH_MENU_TYPE = Registry.register(BuiltInRegistries.MENU,
+                Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "food_pouch"),
+                new MenuType<>(FoodPouchMenu::new, FeatureFlagSet.of()));
+
+        PayloadTypeRegistry.serverboundPlay().register(OpenFoodPouchPayload.TYPE, OpenFoodPouchPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(OpenFoodPouchPayload.TYPE, (payload, context) ->
+                context.server().execute(() -> FoodPouchItem.openForPlayer(context.player())));
+
         FryingPanRecipes.registerDefaults();
         registerSpatulaAttackInteraction();
 
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FOOD_AND_DRINKS).register(entries -> {
+            entries.accept(FOOD_POUCH);
             entries.accept(FRIED_EGG);
             entries.accept(BURNT_FOOD);
         });

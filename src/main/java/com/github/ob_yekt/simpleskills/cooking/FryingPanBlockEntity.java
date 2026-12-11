@@ -770,6 +770,7 @@ public final class FryingPanBlockEntity extends BlockEntity {
             }
         }
         CookingMeatVisuals.applyDonenessModel(result, rawItem, quality);
+        CookingQualityData.write(result, quality, perfectFlip, getCookingLevel());
         addQualityLore(result);
         if (perfectFlip && quality != FryingPanQuality.BURNT) {
             CookingPerfectBuffs.applyRandomPerfectBuff(result, getCookingLevel(), level.getRandom());
@@ -801,6 +802,7 @@ public final class FryingPanBlockEntity extends BlockEntity {
         Item rawItem = getRawIngredientItem();
         ItemStack burntStack = new ItemStack(FryingPanContent.BURNT_FOOD);
         CookingMeatVisuals.applyDonenessModel(burntStack, rawItem, FryingPanQuality.BURNT);
+        CookingQualityData.write(burntStack, FryingPanQuality.BURNT, false, getCookingLevel());
         items.set(0, burntStack);
         items.set(1, ItemStack.EMPTY);
         quality = FryingPanQuality.BURNT;

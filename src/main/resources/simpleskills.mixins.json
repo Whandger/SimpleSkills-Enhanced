@@ -92,7 +92,8 @@
     "SMITHING.AnvilScreenHandlerMixin",
     "SMITHING.ForgingScreenHandlerMixin",
     "SMITHING.SmithingScreenHandlerMixin",
-    "KatanaDisableVanillaAttackMixin"
+    "KatanaDisableVanillaAttackMixin",
+    "FoodPouchDisableAttackMixin"
   ],
   "plugin": "com.github.ob_yekt.simpleskills.mixin.MixinPlugin",
   "injectors": {
@@ -113,7 +114,10 @@
     "KatanaPlayerModelMixin",
     "KatanaFirstPersonHandsAndItemsRendererMixin",
     "SpatulaFirstPersonRendererMixin",
+    "FoodPouchFirstPersonRendererMixin",
+    "FoodPouchThirdPersonLayerMixin",
     "KatanaMinecraftAttackMixin",
+    "FoodPouchMinecraftAttackMixin",
     "KatanaAttackIndicatorHudMixin"
   ]
 }

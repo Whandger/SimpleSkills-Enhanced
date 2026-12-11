@@ -897,5 +897,19 @@
   "ui.simpleskills.frying_pan.quality.medium_well": "M-BEM",
   "ui.simpleskills.frying_pan.quality.well_done": "BEM",
   "ui.simpleskills.frying_pan.quality.burnt": "QUEIM",
-  "item.simpleskills.spatula.hint.repeat": "Pode virar quantas vezes quiser: cada lado guarda seu próprio ponto."
+  "item.simpleskills.spatula.hint.repeat": "Pode virar quantas vezes quiser: cada lado guarda seu próprio ponto.",
+  "item.simpleskills.food_pouch": "Bolsa de Comida",
+  "item.simpleskills.food_pouch.capacity": "Guardado: %s/%s slots (%s itens)",
+  "item.simpleskills.food_pouch.next": "Próxima mordida: %s",
+  "item.simpleskills.food_pouch.empty_hint": "Vazia — Botão esquerdo para guardar comida.",
+  "item.simpleskills.food_pouch.hint.open": "Botão esquerdo: abrir a Bolsa de Comida (27 slots).",
+  "item.simpleskills.food_pouch.hint.eat": "Segure botão direito: comer automaticamente o melhor alimento.",
+  "item.simpleskills.food_pouch.hint.sort": "Ordena automaticamente do melhor ao pior por ponto, nutrição e buffs.",
+  "message.simpleskills.food_pouch.empty": "Sua Bolsa de Comida está vazia.",
+  "message.simpleskills.food_pouch.full": "Você já está sem fome.",
+  "message.simpleskills.food_pouch.next_food": "Próximo: %s",
+  "ui.simpleskills.food_pouch.next_label": "Próx.",
+  "ui.simpleskills.food_pouch.sorted": "✦ Ordenado!",
+  "ui.simpleskills.food_pouch.auto_sort_badge": "Auto-Ordem",
+  "tooltip.simpleskills.food_pouch.nutrition": "Nutrição: +%s  •  Saturação: %s"
 }

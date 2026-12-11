@@ -22,6 +22,7 @@ import com.github.ob_yekt.simpleskills.celestial.CelestialAltarVisualPayload;
 import com.github.ob_yekt.simpleskills.grinder.OreGrinderContent;
 import com.github.ob_yekt.simpleskills.grinder.OreGrinderRenderer;
 import com.github.ob_yekt.simpleskills.grinder.OreGrinderScreen;
+import com.github.ob_yekt.simpleskills.cooking.FoodPouchScreen;
 import com.github.ob_yekt.simpleskills.cooking.FryingPanContent;
 import com.github.ob_yekt.simpleskills.cooking.FryingPanRenderer;
 import com.github.ob_yekt.simpleskills.cooking.SpatulaClientAnimation;
@@ -94,6 +95,7 @@ public class SimpleskillsClient implements ClientModInitializer {
         MenuScreens.register(OreGrinderContent.MENU_TYPE, OreGrinderScreen::new);
         MenuScreens.register(AbyssContent.ABYSSAL_CHEST_MENU_TYPE, AbyssalChestScreen::new);
         MenuScreens.register(AbyssContent.ABYSSAL_DOUBLE_CHEST_MENU_TYPE, AbyssalChestScreen::new);
+        MenuScreens.register(FryingPanContent.FOOD_POUCH_MENU_TYPE, FoodPouchScreen::new);
         BlockEntityRenderers.register(OreGrinderContent.BLOCK_ENTITY_TYPE, OreGrinderRenderer::new);
         BlockEntityRenderers.register(FryingPanContent.BLOCK_ENTITY_TYPE, FryingPanRenderer::new);
         FryingPanContent.setClientSpatulaActionListener(SpatulaClientAnimation::trigger);

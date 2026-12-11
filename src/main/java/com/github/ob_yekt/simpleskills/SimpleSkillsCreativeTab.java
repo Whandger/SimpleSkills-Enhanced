@@ -45,6 +45,7 @@ public final class SimpleSkillsCreativeTab {
                     output.accept(OreGrinderContent.ITEM);
                     output.accept(FryingPanContent.ITEM);
                     output.accept(FryingPanContent.SPATULA);
+                    output.accept(FryingPanContent.FOOD_POUCH);
                     for (var abyssItem : AbyssContent.creativeItems()) output.accept(abyssItem);
                     for (var kingItem : AbyssalKingItems.creativeItems()) output.accept(kingItem);
                     for (var katana : AbyssalKatanaItems.creativeItems()) output.accept(katana);

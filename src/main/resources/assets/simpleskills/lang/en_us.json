@@ -897,5 +897,19 @@
   "ui.simpleskills.frying_pan.quality.medium_well": "M-WELL",
   "ui.simpleskills.frying_pan.quality.well_done": "WELL",
   "ui.simpleskills.frying_pan.quality.burnt": "BURN",
-  "item.simpleskills.spatula.hint.repeat": "Flip as often as needed: each side keeps its own doneness."
+  "item.simpleskills.spatula.hint.repeat": "Flip as often as needed: each side keeps its own doneness.",
+  "item.simpleskills.food_pouch": "Food Pouch",
+  "item.simpleskills.food_pouch.capacity": "Stored: %s/%s slots (%s items)",
+  "item.simpleskills.food_pouch.next": "Next bite: %s",
+  "item.simpleskills.food_pouch.empty_hint": "Empty — Left-click to store food.",
+  "item.simpleskills.food_pouch.hint.open": "Left-click: open the 27-slot Food Pouch.",
+  "item.simpleskills.food_pouch.hint.eat": "Hold right-click: automatically eat the best food inside.",
+  "item.simpleskills.food_pouch.hint.sort": "Auto-sorts food from best to worst by quality, nutrition & buffs.",
+  "message.simpleskills.food_pouch.empty": "Your Food Pouch is empty.",
+  "message.simpleskills.food_pouch.full": "You are already full.",
+  "message.simpleskills.food_pouch.next_food": "Next up: %s",
+  "ui.simpleskills.food_pouch.next_label": "Next",
+  "ui.simpleskills.food_pouch.sorted": "✦ Sorted!",
+  "ui.simpleskills.food_pouch.auto_sort_badge": "Auto-Sort",
+  "tooltip.simpleskills.food_pouch.nutrition": "Nutrition: +%s  •  Saturation: %s"
 }
