@@ -968,10 +968,10 @@
   "item.simpleskills.seraphic_feather": "Pena Seráfica",
   "item.simpleskills.seraphic_elytra": "Asas Seráficas (Elytra)",
   "item.simpleskills.seraphic_elytra.desc": "Asas brancas de anjo forjadas com Penas Seráficas.",
-  "item.simpleskills.seraphic_elytra.boost": "Pressione Pular planando (ou Agachar+Pular) para impulso vertical sem foguetes.",
+  "item.simpleskills.seraphic_elytra.boost": "Clique direito no ar para impulso frontal grátis (mais rápido que foguetes!). Agachar+Pular para decolar.",
   "item.simpleskills.seraphic_blade": "Lâmina Seráfica",
   "item.simpleskills.seraphic_blade.desc": "Forjada com Quartzo Celestial e Penas Seráficas.",
-  "item.simpleskills.seraphic_blade.bonus": "Causa dano mágico sagrado (Holy) adicional em cada golpe.",
+  "item.simpleskills.seraphic_blade.bonus": "Ataca duas vezes: libera um corte de luz atravessando o inimigo e iluminando o ambiente.",
   "item.simpleskills.celestial_seraphim_spawn_egg": "Ovo Gerador de Serafim Celestial",
   "skill.simpleskills.prayer.ability.astral_alignment": "Alinhamento Astral",
   "gui.simpleskills.prayer.locked_seraphim": "Derrote o Serafim Celestial",
@@ -984,5 +984,13 @@
   "message.simpleskills.seraphim.astrolabe": "§6Os três anéis se alinham! Acerte o Núcleo Radiante por baixo para interromper!",
   "message.simpleskills.seraphim.interrupted": "§bINTERRUPÇÃO CRÍTICA! O Serafim Celestial cai atordoado!",
   "message.simpleskills.seraphim.phase2": "§6Fase II — Julgamento dos Céus! Correntes de vento ascendentes tomam a arena!",
-  "message.simpleskills.seraphim.victory": "§6[Rune Legacy] §eO Serafim Celestial ascende! Desbloqueou §fAlinhamento Astral§e, §fPenas Seráficas§e e o título §6Aquele que Não Temeu§e!"
+  "message.simpleskills.seraphim.victory": "§6[Rune Legacy] §eO Serafim Celestial ascende! Desbloqueou §fAlinhamento Astral§e, §fPenas Seráficas§e e o título §6Aquele que Não Temeu§e!",
+  "hud.simpleskills.seraphim.phase1": "Fase I",
+  "hud.simpleskills.seraphim.phase2": "Fase II",
+  "hud.simpleskills.seraphim.core_exposed": "Núcleo Exposto!",
+  "hud.simpleskills.seraphim.stunned": "Atordoado!",
+  "hud.simpleskills.seraphim.astrolabe": "Alinhamento!",
+  "gui.simpleskills.lore.page.12.title": "As Inscrições do Altar",
+  "gui.simpleskills.lore.page.12.author": "Inscrições achadas nos baús da ilha",
+  "gui.simpleskills.lore.page.12.body": "Nos baús espalhados pela ilha suspensa, restam tábuas gastas deixadas pelos antigos zeladores do santuário. Elas falam dos espíritos elementais que rondam o lago prismático e das quatro orbes que carregam: Sagrada, Fogo, Gelo e Trovão.\n\nOs escritos sugerem que, unidas em cruz ao redor de um bloco de Quartzo Celestial, essas orbes podem despertar um catalisador esquecido — e que oferecê-lo ao altar no centro do grande coliseu talvez desperte o guardião que vigia acima das nuvens."
 }

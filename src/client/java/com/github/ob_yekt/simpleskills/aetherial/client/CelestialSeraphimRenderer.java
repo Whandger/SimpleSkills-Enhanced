@@ -64,8 +64,11 @@ public final class CelestialSeraphimRenderer
         state.coreExposed = entity.isCoreExposed();
         state.age = entity.tickCount + partialTick;
         state.partialTick = partialTick;
+        state.attackParam = entity.attackParam();
         state.worldPos = entity.getPosition(partialTick);
-        state.floorLocalY = entity.arenaFloorY() - state.worldPos.y;
+        state.arenaCenter = entity.arenaCenter();
+        state.starCenter = entity.starCenter();
+        state.floorLocalY = state.arenaCenter.y - state.worldPos.y;
         var player = Minecraft.getInstance().player;
         state.playerOffset = player != null
                 ? player.getEyePosition(partialTick).subtract(state.worldPos)
@@ -284,6 +287,12 @@ public final class CelestialSeraphimRenderer
         if (s.bossState == CelestialSeraphimEntity.STATE_ASTROLABE_CHARGE
                 || s.bossState == CelestialSeraphimEntity.STATE_ASTROLABE_FIRE) {
             drawAstrolabeVfx(m, out, s, coreCenter);
+        } else if (s.bossState == CelestialSeraphimEntity.STATE_SPIN_EYE_LASERS) {
+            drawSpinEyeLasersVfx(m, out, s, coreCenter);
+        } else if (s.bossState == CelestialSeraphimEntity.STATE_SWEEPING_PILLARS) {
+            drawSweepingPillarsVfx(m, out, s);
+        } else if (s.bossState == CelestialSeraphimEntity.STATE_PRISMATIC_STARFALL) {
+            drawPrismaticStarfallVfx(m, out, s, coreCenter);
         }
 
         // Death Cinematic Stage 3 (3.5s-5.0s / ticks 70..100): Ender-Dragon-style Celestial Light Beams!
@@ -389,6 +398,105 @@ public final class CelestialSeraphimRenderer
         }
     }
 
+    /** Rapidly spinning rings firing blazing cyan-gold lasers angled straight down across player height! */
+    private static void drawSpinEyeLasersVfx(Matrix4fc m, VertexConsumer out, State s, Vec3 coreCenter) {
+        float t = s.stateTick + s.partialTick;
+        float fire = PrayerVfxPrimitives.fade(t, CelestialSeraphimEntity.SPIN_LASER_TICKS, 8, 8);
+        if (fire <= 0.01F) return;
+
+        float[] oE = new float[3], mE = new float[3], iE = new float[3];
+        CelestialSeraphimEntity.computeRingEulerAngles(s.bossState, s.stateTick, s.phase, s.age, oE, mE, iE);
+        double floorLocalY = s.floorLocalY;
+
+        for (int e = 0; e < CelestialSeraphimEntity.EYE_COUNT; e++) {
+            if ((s.activeEyes & (1 << e)) == 0) continue;
+            double rad = e < 3 ? CelestialSeraphimEntity.OUTER_RING_R
+                    : (e < 6 ? CelestialSeraphimEntity.MIDDLE_RING_R : CelestialSeraphimEntity.INNER_RING_R);
+            double la = e < 3 ? e * (Math.PI * 2.0 / 3.0)
+                    : (e < 6 ? (e - 3) * (Math.PI * 2.0 / 3.0) + Math.PI / 3.0 : (e - 6) * Math.PI + Math.PI * 0.5);
+            float[] eu = e < 3 ? oE : (e < 6 ? mE : iE);
+            Vector3f local = new Vector3f((float) (Math.cos(la) * rad), 0.0F, (float) (Math.sin(la) * rad));
+            new Matrix3f().rotationYXZ(eu[1], eu[0], eu[2]).transform(local);
+
+            Vec3 eyePos = coreCenter.add(local.x, local.y, local.z);
+            Vec3 dir = CelestialSeraphimEntity.computeSpinLaserDir(eyePos, coreCenter, floorLocalY);
+            Vec3 end = eyePos.add(dir.scale(68.0D));
+
+            PrayerVfxGeometry.taperedTube(m, out, eyePos, end, 0.36, 0.62, 0.56F, 0.85F, 0.96F, 0.52F * fire);
+            PrayerVfxGeometry.taperedTube(m, out, eyePos, end, 0.16, 0.26, 1.00F, 0.94F, 0.55F, 0.88F * fire);
+            PrayerVfxGeometry.taperedTube(m, out, eyePos, end, 0.06, 0.10, 1.00F, 1.00F, 0.98F, 0.98F * fire);
+            PrayerVfxPrimitives.starburst(m, out, eyePos, dir, 1.15, 0.90F * fire, 0.60F, 0.90F, 1.0F);
+        }
+    }
+
+    /** 4 sequential directional waves of grounded Light Pillars matching exact server damage positions! */
+    private static void drawSweepingPillarsVfx(Matrix4fc m, VertexConsumer out, State s) {
+        float t = s.stateTick + s.partialTick;
+        int waveLen = 32;
+        int wave = Math.min(3, Math.max(0, (int) ((t - 1.0F) / waveLen)));
+        float waveTick = (t - 1.0F) - wave * waveLen;
+        if (waveTick < 0.0F) return;
+
+        float fade = PrayerVfxPrimitives.fade(waveTick, waveLen, 4, 4);
+        if (fade <= 0.01F) return;
+
+        double frac = Mth.clamp((waveTick - 4.0D) / 26.0D, 0.0D, 1.0D);
+        for (int i = 0; i < 9; i++) {
+            Vec3 worldPos = CelestialSeraphimEntity.computeSweepingPillarWorldPos(
+                    s.arenaCenter, s.attackParam, wave, frac, i);
+            Vec3 bot = worldPos.subtract(s.worldPos).add(0.0D, 0.08D, 0.0D);
+            Vec3 top = bot.add(0.0D, 34.0D, 0.0D);
+
+            PrayerVfxGeometry.taperedTube(m, out, bot, top, 2.25, 1.55, 1.00F, 0.84F, 0.28F, 0.46F * fade);
+            PrayerVfxGeometry.taperedTube(m, out, bot, top, 0.92, 0.65, 1.00F, 0.98F, 0.82F, 0.94F * fade);
+            PrayerVfxPrimitives.ringPlane(m, out, bot, PrayerVfxPrimitives.UP, 2.65D, 0.22D, s.age * 0.18D + i,
+                    1.00F, 0.92F, 0.50F, 0.92F * fade);
+        }
+    }
+
+    /** 12 falling prismatic celestial stars targeting near the player right on the arena floor! */
+    private static void drawPrismaticStarfallVfx(Matrix4fc m, VertexConsumer out, State s, Vec3 coreCenter) {
+        float t = s.stateTick + s.partialTick;
+        float[][] starPalette = {
+                {1.00F, 0.88F, 0.35F}, {0.42F, 0.88F, 1.00F}, {1.00F, 0.55F, 0.88F},
+                {0.62F, 1.00F, 0.72F}, {0.72F, 0.58F, 1.00F}, {1.00F, 0.72F, 0.36F}
+        };
+
+        for (int i = 0; i < 12; i++) {
+            int impactTick = 20 + i * 4;
+            int startTick = impactTick - 18;
+            if (t < startTick || t > impactTick + 10) continue;
+
+            Vec3 off = CelestialSeraphimEntity.prismaticStarOffset(s.attackParam, i);
+            Vec3 groundPt = s.starCenter.add(off.x, 0.12D, off.z).subtract(s.worldPos);
+            float[] col = starPalette[i % starPalette.length];
+
+            if (t < impactTick) {
+                // Crisp ground star-sigil right on floorY + streaking star comet descending onto the target!
+                double p = (t - startTick) / 18.0D;
+                PrayerVfxPrimitives.ringPlane(m, out, groundPt, PrayerVfxPrimitives.UP,
+                        3.5D * (1.0D - p * 0.28D), 0.16D, s.age * 0.25D + i,
+                        col[0], col[1], col[2], (float) (0.85D * Math.min(1.0, p * 2.5)));
+                PrayerVfxPrimitives.starburst(m, out, groundPt.add(0, 0.08, 0), PrayerVfxPrimitives.UP,
+                        1.4D + p * 1.2D, (float) (0.55D * p), col[0], col[1], col[2]);
+
+                Vec3 skyStart = groundPt.add(Math.cos(i * 1.7) * 12.0D, 38.0D, Math.sin(i * 1.7) * 12.0D);
+                Vec3 starPos = skyStart.lerp(groundPt, p * p);
+                Vec3 tailPos = skyStart.lerp(groundPt, Math.max(0.0, p * p - 0.18D));
+                PrayerVfxGeometry.taperedTube(m, out, tailPos, starPos, 0.14, 0.55, col[0], col[1], col[2], 0.92F);
+                PrayerVfxPrimitives.starburst(m, out, starPos, PrayerVfxPrimitives.UP, 1.85D, 1.0F, 1.0F, 1.0F, 0.96F);
+            } else {
+                // Crisp Prismatic Starburst right on the ground!
+                float bp = (t - impactTick) / 10.0F;
+                float ba = (1.0F - bp) * (1.0F - bp);
+                PrayerVfxPrimitives.starburst(m, out, groundPt.add(0, 0.5, 0), PrayerVfxPrimitives.UP,
+                        1.8D + bp * 4.4D, ba, col[0], col[1], col[2]);
+                PrayerVfxPrimitives.ringPlane(m, out, groundPt.add(0, 0.18, 0), PrayerVfxPrimitives.UP,
+                        0.8D + bp * 4.2D, 0.22D, s.age * 0.2D + i, 1.0F, 0.96F, 0.80F, 0.92F * ba);
+            }
+        }
+    }
+
     // =========================================================================
     // ORIENTED 3D BOX HELPER (shaded faces for crisp Minecraft voxel look)
     // =========================================================================
@@ -437,7 +545,10 @@ public final class CelestialSeraphimRenderer
         public boolean coreExposed;
         public float age;
         public float partialTick;
+        public int attackParam;
         public Vec3 worldPos = Vec3.ZERO;
+        public Vec3 arenaCenter = Vec3.ZERO;
+        public Vec3 starCenter = Vec3.ZERO;
         public double floorLocalY = -16.0D;
         public Vec3 playerOffset = new Vec3(0.0, 0.0, 20.0);
     }

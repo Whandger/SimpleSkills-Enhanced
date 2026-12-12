@@ -16,9 +16,13 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Manages the 150x150 Refractor Sky Arena floated directly above the Colosseum during
@@ -36,6 +40,8 @@ public final class SeraphimArenaManager {
     private static final int HALF = AetherialWorldgen.BOSS_ARENA_HALF; // 75 -> 150x150
     private static final int WALL_HEIGHT = AetherialWorldgen.BOSS_ARENA_WALL_HEIGHT; // 60 blocks high
 
+    public static final int INACTIVITY_TIMEOUT_TICKS = 400; // 20 seconds without attacking/engaging a player
+
     private static final Map<UUID, ArenaInstance> ACTIVE = new HashMap<>();
     private static boolean registered;
 
@@ -50,6 +56,20 @@ public final class SeraphimArenaManager {
     public static boolean isArenaActiveNear(ServerLevel level, BlockPos pos) {
         for (ArenaInstance arena : ACTIVE.values()) {
             if (arena.level == level && arena.altarPos.distSqr(pos) < 200.0D * 200.0D) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True if the world coordinate is inside any active 150x150 Seraphim sky arena. */
+    public static boolean isInsideAnyArena(ServerLevel level, double x, double y, double z) {
+        for (ArenaInstance arena : ACTIVE.values()) {
+            if (arena.level == level
+                    && Math.abs(x - arena.cx) <= HALF + 4
+                    && Math.abs(z - arena.cz) <= HALF + 4
+                    && y >= arena.floorY - 4
+                    && y <= arena.floorY + WALL_HEIGHT + 4) {
                 return true;
             }
         }
@@ -106,12 +126,35 @@ public final class SeraphimArenaManager {
             clearBox(level, cx, floorY, cz, 6);
             return false;
         }
-        boss.setPos(cx + 0.5D, floorY + 19.0D, cz - 10.5D);
-        boss.setArenaAnchor(new BlockPos(cx, floorY, cz));
+        boss.setPos(cx + 0.5D, floorY + 12.0D, cz - 10.5D);
+        boss.setSkyArena(new BlockPos(cx, floorY, cz));
         level.addFreshEntity(boss);
 
         ACTIVE.put(boss.getUUID(), new ArenaInstance(level, boss.getUUID(), altarPos, cx, floorY, cz, 6));
         return true;
+    }
+
+    /** Re-attaches a reloaded Celestial Seraphim to the arena manager so its Refractor box can never be orphaned. */
+    public static void ensureTracked(ServerLevel level, CelestialSeraphimEntity boss, BlockPos anchor) {
+        if (ACTIVE.containsKey(boss.getUUID())) return;
+        ACTIVE.put(boss.getUUID(), new ArenaInstance(
+                level, boss.getUUID(), anchor, anchor.getX(), anchor.getY(), anchor.getZ(), WALL_HEIGHT));
+    }
+
+    /** Immediately despawns the boss and tears down its entire 150x150 Refractor sky arena. */
+    public static void despawnAndClear(ServerLevel level, CelestialSeraphimEntity boss) {
+        ArenaInstance arena = ACTIVE.remove(boss.getUUID());
+        if (!boss.isRemoved()) {
+            boss.discard();
+        }
+        if (arena != null) {
+            teardownArena(arena);
+        } else {
+            BlockPos anchor = boss.getArenaAnchor();
+            if (anchor != null) {
+                clearBox(level, anchor.getX(), anchor.getY(), anchor.getZ(), WALL_HEIGHT);
+            }
+        }
     }
 
     private static void onWorldTick(ServerLevel level) {
@@ -142,30 +185,63 @@ public final class SeraphimArenaManager {
                 }
             }
 
-            // Check boss status & player presence
-            var ent = level.getEntity(arena.bossUuid);
-            boolean bossGone = !(ent instanceof CelestialSeraphimEntity boss) || boss.isRemoved();
-            boolean anyPlayerInside = false;
+            // Kill/remove ANY non-player mob inside the 150x150 sky arena (except the Celestial Seraphim & its parts!)
+            if ((level.getGameTime() % 5L) == 0L) {
+                AABB arenaBox = new AABB(
+                        arena.cx - HALF - 1, arena.floorY - 2, arena.cz - HALF - 1,
+                        arena.cx + HALF + 1, arena.floorY + WALL_HEIGHT + 2, arena.cz + HALF + 1);
+                for (LivingEntity mob : level.getEntitiesOfClass(
+                        LivingEntity.class, arenaBox,
+                        e -> !(e instanceof Player) && !(e instanceof CelestialSeraphimEntity))) {
+                    mob.discard();
+                }
+            }
+
+            // Check boss status & valid combat player presence
+            Entity ent = level.getEntity(arena.bossUuid);
+            boolean centerLoaded = level.isLoaded(new BlockPos(arena.cx, arena.floorY, arena.cz));
+            CelestialSeraphimEntity boss = (ent instanceof CelestialSeraphimEntity s && !s.isRemoved()) ? s : null;
+            boolean bossDefeatedOrGone = centerLoaded && boss == null;
+
+            boolean anyValidCombatPlayer = false;
             for (ServerPlayer player : level.players()) {
-                if (!player.isAlive() || player.isSpectator()) continue;
-                if (Math.abs(player.getX() - arena.cx) <= HALF + 4
-                        && Math.abs(player.getZ() - arena.cz) <= HALF + 4
-                        && player.getY() >= arena.floorY - 4
-                        && player.getY() <= arena.floorY + WALL_HEIGHT + 6) {
-                    anyPlayerInside = true;
+                if (!player.isAlive() || player.isSpectator() || player.isCreative()) continue;
+                if (Math.abs(player.getX() - arena.cx) <= HALF + 6
+                        && Math.abs(player.getZ() - arena.cz) <= HALF + 6
+                        && player.getY() >= arena.floorY - 8
+                        && player.getY() <= arena.floorY + WALL_HEIGHT + 8) {
+                    anyValidCombatPlayer = true;
                     break;
                 }
             }
 
-            if (anyPlayerInside) {
+            if (anyValidCombatPlayer) {
                 arena.emptyTicks = 0;
             } else {
                 arena.emptyTicks++;
             }
 
-            if (bossGone || arena.emptyTicks > 160) {
-                if (!bossGone && ent instanceof CelestialSeraphimEntity boss) {
+            // Timeout triggers if:
+            // 1. Boss is dead/removed while arena chunk is loaded, OR
+            // 2. Boss went 20 full seconds (400 ticks) without attacking a player (while not in death cinematic), OR
+            // 3. No valid targetable player is inside the arena for 20 full seconds (even if chunks unloaded!)
+            boolean bossIdleTimeout = boss != null
+                    && !boss.isDyingCinematic()
+                    && boss.getTicksSinceLastAttack() >= INACTIVITY_TIMEOUT_TICKS;
+            boolean arenaEmptyTimeout = arena.emptyTicks >= INACTIVITY_TIMEOUT_TICKS;
+
+            if (bossDefeatedOrGone || bossIdleTimeout || arenaEmptyTimeout) {
+                if (boss != null && !boss.isRemoved()) {
                     boss.discard();
+                }
+                // Also discard any Seraphim lingering in the arena box (e.g. if chunks just reloaded on timeout)
+                if (arenaEmptyTimeout || bossIdleTimeout) {
+                    AABB arenaBox = new AABB(
+                            arena.cx - HALF - 4, arena.floorY - 8, arena.cz - HALF - 4,
+                            arena.cx + HALF + 4, arena.floorY + WALL_HEIGHT + 8, arena.cz + HALF + 4);
+                    for (CelestialSeraphimEntity leftover : level.getEntitiesOfClass(CelestialSeraphimEntity.class, arenaBox)) {
+                        leftover.discard();
+                    }
                 }
                 teardownArena(arena);
                 it.remove();

@@ -958,10 +958,10 @@
   "item.simpleskills.seraphic_feather": "Pluma Seráﬁca",
   "item.simpleskills.seraphic_elytra": "Alas Seráﬁcas (Élitros)",
   "item.simpleskills.seraphic_elytra.desc": "Alas blancas de ángel forjadas con Plumas Seráﬁcas.",
-  "item.simpleskills.seraphic_elytra.boost": "Pulsa Saltar planeando (o Agacharse+Saltar) para impulso vertical sin cohetes.",
+  "item.simpleskills.seraphic_elytra.boost": "Clic derecho volando para impulso frontal gratis (¡más rápido que cohetes!). Agacharse+Saltar para despegar.",
   "item.simpleskills.seraphic_blade": "Espada Seráﬁca",
   "item.simpleskills.seraphic_blade.desc": "Forjada con Cuarzo Celestial y Plumas Seráﬁcas.",
-  "item.simpleskills.seraphic_blade.bonus": "Inflige daño mágico sagrado adicional en cada golpe.",
+  "item.simpleskills.seraphic_blade.bonus": "Ataca dos veces: libera un corte de luz a través del enemigo iluminando el entorno.",
   "item.simpleskills.celestial_seraphim_spawn_egg": "Huevo generador de Serafín Celestial",
   "skill.simpleskills.prayer.ability.astral_alignment": "Alineación Astral",
   "gui.simpleskills.prayer.locked_seraphim": "Derrota al Serafín Celestial",
@@ -974,5 +974,13 @@
   "message.simpleskills.seraphim.astrolabe": "§6¡Los tres anillos se alinean! ¡Golpea el Núcleo desde abajo para interrumpir!",
   "message.simpleskills.seraphim.interrupted": "§b¡INTERRUPCIÓN CRÍTICA! ¡El Serafín Celestial cae aturdido!",
   "message.simpleskills.seraphim.phase2": "§6Fase II — ¡Juicio de los Cielos! ¡Corrientes ascendentes recorren la arena!",
-  "message.simpleskills.seraphim.victory": "§6[Rune Legacy] §e¡El Serafín Celestial asciende! Desbloqueaste §fAlineación Astral§e y el título §6Aquel que No Temió§e!"
+  "message.simpleskills.seraphim.victory": "§6[Rune Legacy] §e¡El Serafín Celestial asciende! Desbloqueaste §fAlineación Astral§e y el título §6Aquel que No Temió§e!",
+  "hud.simpleskills.seraphim.phase1": "Fase I",
+  "hud.simpleskills.seraphim.phase2": "Fase II",
+  "hud.simpleskills.seraphim.core_exposed": "¡Núcleo Expuesto!",
+  "hud.simpleskills.seraphim.stunned": "¡Aturdido!",
+  "hud.simpleskills.seraphim.astrolabe": "¡Alineación!",
+  "gui.simpleskills.lore.page.12.title": "Las Inscripciones del Altar",
+  "gui.simpleskills.lore.page.12.author": "Inscripciones halladas en los cofres de la isla",
+  "gui.simpleskills.lore.page.12.body": "En los cofres repartidos por la isla flotante descansan tablillas gastadas de los antiguos guardianes del santuario. Hablan de los espíritus elementales que rondan la laguna prismática y de los cuatro orbes que portan: Sagrado, Fuego, Hielo y Trueno.\n\nLos grabados sugieren que unir los cuatro orbes en torno a un bloque de Cuarzo Celestial podría formar un catalizador olvidado, y que entregarlo en el altar del gran coliseo tal vez despierte al vigía que duerme sobre las nubes."
 }

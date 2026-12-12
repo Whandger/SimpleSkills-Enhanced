@@ -958,10 +958,10 @@
   "item.simpleskills.seraphic_feather": "Plume Séraphique",
   "item.simpleskills.seraphic_elytra": "Ailes Séraphiques (Élytres)",
   "item.simpleskills.seraphic_elytra.desc": "Ailes d'ange blanches tissées de Plumes Séraphiques.",
-  "item.simpleskills.seraphic_elytra.boost": "Appuyez sur Sauter en planant (ou Accroupi+Sauter) pour une poussée sans fusée.",
+  "item.simpleskills.seraphic_elytra.boost": "Clic droit en vol pour une poussée gratuite (plus rapide que les fusées !). Accroupi+Sauter pour décoller.",
   "item.simpleskills.seraphic_blade": "Lame Séraphique",
   "item.simpleskills.seraphic_blade.desc": "Forgée en Quartz Céleste et Plumes Séraphiques.",
-  "item.simpleskills.seraphic_blade.bonus": "Inflige des dégâts sacrés bonus à chaque coup.",
+  "item.simpleskills.seraphic_blade.bonus": "Frappe deux fois : libère une entaille de lumière traversant la cible et illuminant la zone.",
   "item.simpleskills.celestial_seraphim_spawn_egg": "Oeuf d'apparition de Séraphin Céleste",
   "skill.simpleskills.prayer.ability.astral_alignment": "Alignement Astral",
   "gui.simpleskills.prayer.locked_seraphim": "Vaincre le Séraphin Céleste",
@@ -974,5 +974,13 @@
   "message.simpleskills.seraphim.astrolabe": "§6Les trois anneaux s'alignent ! Frappez le Noyau par-dessous pour interrompre !",
   "message.simpleskills.seraphim.interrupted": "§bINTERRUPTION CRITIQUE ! Le Séraphin Céleste s'écrase étourdi !",
   "message.simpleskills.seraphim.phase2": "§6Phase II — Jugement des Cieux ! Des courants ascendants parcourent l'arène !",
-  "message.simpleskills.seraphim.victory": "§6[Rune Legacy] §eLe Séraphin Céleste s'élève ! §fAlignement Astral§e et le titre §6Celui qui n'a Pas Craint§e débloqués !"
+  "message.simpleskills.seraphim.victory": "§6[Rune Legacy] §eLe Séraphin Céleste s'élève ! §fAlignement Astral§e et le titre §6Celui qui n'a Pas Craint§e débloqués !",
+  "hud.simpleskills.seraphim.phase1": "Phase I",
+  "hud.simpleskills.seraphim.phase2": "Phase II",
+  "hud.simpleskills.seraphim.core_exposed": "Noyau Exposé !",
+  "hud.simpleskills.seraphim.stunned": "Étourdi !",
+  "hud.simpleskills.seraphim.astrolabe": "Alignement !",
+  "gui.simpleskills.lore.page.12.title": "Les Inscriptions de l'Autel",
+  "gui.simpleskills.lore.page.12.author": "Inscriptions trouvées dans les coffres de l'île",
+  "gui.simpleskills.lore.page.12.body": "Dans les coffres dispersés sur l'île flottante reposent des tablettes usées laissées par les anciens gardiens du sanctuaire. Elles évoquent les feux follets élémentaires qui rôdent près du lagon prismatique et les quatre orbes qu'ils portent : Sacré, Feu, Glace et Foudre.\n\nLes gravures laissent entendre qu'en unissant ces quatre orbes autour d'un bloc de Quartz Céleste, on pourrait forger un catalyseur oublié — et qu'en le déposant sur l'autel au cœur du grand colisée, on éveillerait peut-être le veilleur au-dessus des nuages."
 }

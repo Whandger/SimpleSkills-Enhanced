@@ -958,10 +958,10 @@
   "item.simpleskills.seraphic_feather": "ريشة سيرافيمية",
   "item.simpleskills.seraphic_elytra": "أجنحة الملاك السيرافيمية",
   "item.simpleskills.seraphic_elytra.desc": "أجنحة ملاك بيضاء نقية منسوجة من الريش السيرافيمي.",
-  "item.simpleskills.seraphic_elytra.boost": "اضغط قفز أثناء الطيران للدفع العمودي بدون صواريخ.",
+  "item.simpleskills.seraphic_elytra.boost": "انقر بزر الفأرة الأيمن أثناء الطيران للدفع للأمام مجاناً (أسرع من الصواريخ!).",
   "item.simpleskills.seraphic_blade": "نصل سيرافيمي",
   "item.simpleskills.seraphic_blade.desc": "مصنوع من الكوارتز السماوي والريش السيرافيمي.",
-  "item.simpleskills.seraphic_blade.bonus": "يلحق ضرراً سحرياً مقدساً إضافياً في كل ضربة.",
+  "item.simpleskills.seraphic_blade.bonus": "يضرب مرتين: يطلق ضربة نور تقطع العدو وتضيء المكان بضوء أصفر.",
   "item.simpleskills.celestial_seraphim_spawn_egg": "بيضة توليد سيرافيم سماوي",
   "skill.simpleskills.prayer.ability.astral_alignment": "الاصطفاف النجمي",
   "gui.simpleskills.prayer.locked_seraphim": "اهزم السيرافيم السماوي",
@@ -974,5 +974,13 @@
   "message.simpleskills.seraphim.astrolabe": "§6اصطفت الحلقات الثلاث! اضرب النواة المكشوفة من الأسفل لإيقاف الهجوم!",
   "message.simpleskills.seraphim.interrupted": "§bمقاطعة حرجة! السيرافيم السماوي يسقط مذهولاً!",
   "message.simpleskills.seraphim.phase2": "§6المرحلة الثانية — حكم السماء! تيارات رياح صاعدة تعم الساحة!",
-  "message.simpleskills.seraphim.victory": "§6[Rune Legacy] §eيصعد السيرافيم السماوي! تم فتح §fالاصطفاف النجمي§e ولقب §6الذي لم يخشَ§e!"
+  "message.simpleskills.seraphim.victory": "§6[Rune Legacy] §eيصعد السيرافيم السماوي! تم فتح §fالاصطفاف النجمي§e ولقب §6الذي لم يخشَ§e!",
+  "hud.simpleskills.seraphim.phase1": "المرحلة الأولى",
+  "hud.simpleskills.seraphim.phase2": "المرحلة الثانية",
+  "hud.simpleskills.seraphim.core_exposed": "النواة مكشوفة!",
+  "hud.simpleskills.seraphim.stunned": "مذهول!",
+  "hud.simpleskills.seraphim.astrolabe": "المحاذاة!",
+  "gui.simpleskills.lore.page.12.title": "نقوش المذبح",
+  "gui.simpleskills.lore.page.12.author": "نقوش عُثر عليها في صناديق الجزيرة",
+  "gui.simpleskills.lore.page.12.body": "في الصناديق المنتشرة في أنحاء الجزيرة المعلقة ترقد ألواح بالية تركها حراس الملاذ القدماء. تتحدث عن الأرواح العنصرية التي تحوم قرب البحيرة المنشورية والأجرام الأربعة التي تحملها: المقدس، والنار، والجليد، والرعد.\n\nتُلمّح النقوش إلى أن جمع هذه الأجرام الأربعة حول كتلة من الكوارتز السماوي قد يصنع محفزًا منسيًا، وأن تقديمه على المذبح في قلب الكولوسيوم العظيم قد يوقظ الحارس الكامن فوق السحاب."
 }

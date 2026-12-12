@@ -968,10 +968,10 @@
   "item.simpleskills.seraphic_feather": "Seraphic Feather",
   "item.simpleskills.seraphic_elytra": "Seraphic Angel Wings",
   "item.simpleskills.seraphic_elytra.desc": "Pure white angel wings woven from Seraphic Feathers.",
-  "item.simpleskills.seraphic_elytra.boost": "Press Jump while gliding (or Sneak+Jump) for a rocket-free upward surge.",
+  "item.simpleskills.seraphic_elytra.boost": "Right-click in flight for a free forward super-boost (faster than fireworks!). Sneak+Jump to take off.",
   "item.simpleskills.seraphic_blade": "Seraphic Blade",
   "item.simpleskills.seraphic_blade.desc": "Forged from Celestial Quartz and Seraphic Feathers.",
-  "item.simpleskills.seraphic_blade.bonus": "Deals bonus radiant Holy magic damage on every strike.",
+  "item.simpleskills.seraphic_blade.bonus": "Strikes twice: unleashes a radiant light slash through the target, illuminating the area.",
   "item.simpleskills.celestial_seraphim_spawn_egg": "Celestial Seraphim Spawn Egg",
   "skill.simpleskills.prayer.ability.astral_alignment": "Astral Alignment",
   "gui.simpleskills.prayer.locked_seraphim": "Defeat Celestial Seraphim",
@@ -984,5 +984,13 @@
   "message.simpleskills.seraphim.astrolabe": "§6The three rings align! Strike the exposed Radiant Core from below to interrupt!",
   "message.simpleskills.seraphim.interrupted": "§bCRITICAL INTERRUPTION! The Celestial Seraphim crashes stunned!",
   "message.simpleskills.seraphim.phase2": "§6Phase II — Judgment of the Heavens! Updraft wind currents surge across the arena!",
-  "message.simpleskills.seraphim.victory": "§6[Rune Legacy] §eThe Celestial Seraphim ascends! Unlocked §fAstral Alignment§e, §fSeraphic Feathers§e, and the title §6The One Who Feared Not§e!"
+  "message.simpleskills.seraphim.victory": "§6[Rune Legacy] §eThe Celestial Seraphim ascends! Unlocked §fAstral Alignment§e, §fSeraphic Feathers§e, and the title §6The One Who Feared Not§e!",
+  "hud.simpleskills.seraphim.phase1": "Phase I",
+  "hud.simpleskills.seraphim.phase2": "Phase II",
+  "hud.simpleskills.seraphim.core_exposed": "Core Exposed!",
+  "hud.simpleskills.seraphim.stunned": "Stunned!",
+  "hud.simpleskills.seraphim.astrolabe": "Alignment!",
+  "gui.simpleskills.lore.page.12.title": "Inscriptions of the Altar",
+  "gui.simpleskills.lore.page.12.author": "Inscriptions found in the island chests",
+  "gui.simpleskills.lore.page.12.body": "Inside the chests scattered across the floating island lie weathered tablets left by the sanctuary's ancient keepers. They speak of the elemental wisps hovering near the prismatic lagoon and the four orbs they carry: Holy, Fire, Ice, and Thunder.\n\nThe inscriptions suggest that binding all four orbs around a block of Celestial Quartz may forge a forgotten catalyst — and that offering it upon the altar at the heart of the great colosseum might awaken the watcher sleeping above the clouds."
 }

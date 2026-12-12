@@ -1,8 +1,8 @@
 package com.github.ob_yekt.simpleskills.aetherial.item;
 
+import com.github.ob_yekt.simpleskills.aetherial.entity.SeraphicLightSlashEntity;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -16,8 +16,9 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 
 /**
- * Seraphic Blade — Holy weapon forged from Seraphic Feathers and Celestial Quartz.
- * Deals bonus radiant Holy magic damage on every strike with golden celestial sparks.
+ * Seraphic Blade — Divine radiant sword forged from Seraphic Feathers and Celestial Quartz.
+ * Every strike spawns a visible golden-white Light Slash that cuts through the mob a second time
+ * (extra Holy hit!) while illuminating the surrounding area with warm yellow ColorLight.
  */
 public final class SeraphicBladeItem extends Item {
     public SeraphicBladeItem(Properties properties) {
@@ -32,14 +33,22 @@ public final class SeraphicBladeItem extends Item {
     public void hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         super.hurtEnemy(stack, target, attacker);
         if (attacker.level() instanceof ServerLevel server && target.isAlive()) {
-            // Bonus radiant Holy magic damage + celestial spark burst
-            target.damageCooldownTime = 0;
-            target.hurtServer(server, attacker.damageSources().indirectMagic(attacker, attacker), 5.0F);
-            server.sendParticles(ParticleTypes.END_ROD,
-                    target.getX(), target.getY() + target.getBbHeight() * 0.55, target.getZ(),
-                    8, 0.35, 0.35, 0.35, 0.09);
+            // Fully randomized 3D slash angle & position across the mob on every strike!
+            var rng = server.getRandom();
+            float randYaw = rng.nextFloat() * 360.0F;
+            float randPitch = (rng.nextFloat() - 0.5F) * 1.15F;
+            float randRoll = rng.nextFloat() * (float) (Math.PI * 2.0D);
+            double spread = Math.max(0.32D, target.getBbWidth() * 0.48D);
+            net.minecraft.world.phys.Vec3 offset = new net.minecraft.world.phys.Vec3(
+                    (rng.nextDouble() - 0.5D) * spread,
+                    target.getBbHeight() * (0.22D + rng.nextDouble() * 0.62D),
+                    (rng.nextDouble() - 0.5D) * spread
+            );
+            SeraphicLightSlashEntity slash = new SeraphicLightSlashEntity(
+                    server, attacker, target, randYaw, randPitch, randRoll, offset, 8.5F);
+            server.addFreshEntity(slash);
             server.playSound(null, target.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,
-                    SoundSource.PLAYERS, 0.7F, 1.55F);
+                    SoundSource.PLAYERS, 0.75F, 1.75F);
         }
     }
 

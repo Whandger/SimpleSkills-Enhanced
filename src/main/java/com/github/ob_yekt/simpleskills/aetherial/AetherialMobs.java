@@ -5,6 +5,7 @@ import com.github.ob_yekt.simpleskills.aetherial.entity.AetherialHarpyEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.AetherialWispEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.CelestialSeraphimEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.LightSpearEntity;
+import com.github.ob_yekt.simpleskills.aetherial.entity.SeraphicLightSlashEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.SeraphimPartEntity;
 import com.github.ob_yekt.simpleskills.aetherial.item.AngelicRuneItem;
 import com.github.ob_yekt.simpleskills.aetherial.item.SeraphicBladeItem;
@@ -52,6 +53,7 @@ public final class AetherialMobs {
         registered = true;
 
         LightSpearEntity.register();
+        SeraphicLightSlashEntity.register();
         AetherialHarpyEntity.register();
         AetherialWispEntity.register();
         SeraphimPartEntity.register();

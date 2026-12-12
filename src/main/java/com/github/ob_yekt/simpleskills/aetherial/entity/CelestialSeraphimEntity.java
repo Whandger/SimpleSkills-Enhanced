@@ -3,6 +3,7 @@ package com.github.ob_yekt.simpleskills.aetherial.entity;
 import com.github.ob_yekt.simpleskills.Simpleskills;
 import com.github.ob_yekt.simpleskills.aetherial.AetherialMobs;
 import com.github.ob_yekt.simpleskills.aetherial.AetherialWorldgen;
+import com.github.ob_yekt.simpleskills.aetherial.SeraphimArenaManager;
 import com.github.ob_yekt.simpleskills.managers.DatabaseManager;
 import com.github.ob_yekt.simpleskills.prayer.PrayerAbility;
 import com.github.ob_yekt.simpleskills.prayer.PrayerLighting;
@@ -26,28 +27,24 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
-import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
@@ -77,9 +74,15 @@ public class CelestialSeraphimEntity extends Monster {
     public static final int STATE_ASTROLABE_FIRE = 4;   // 4.0s (80 ticks) — Spiral Pillars + Final Solar Climax + Ground Ring!
     public static final int STATE_STUNNED = 5;          // 4.0s (80 ticks) — Dropped near arena floor after critical interruption!
     public static final int STATE_DYING = 6;            // 6.0s (120 ticks) — 4-stage heavenly death cinematic!
+    public static final int STATE_SPIN_EYE_LASERS = 7;  // Every 20s (400t): spins rapidly shooting lasers from all intact eyes!
+    public static final int STATE_SWEEPING_PILLARS = 8; // Every 25s (500t): wall of light pillars sweeps across the arena!
+    public static final int STATE_PRISMATIC_STARFALL = 9; // Rainbow arcs + falling celestial stars!
 
     public static final int ASTROLABE_CHARGE_TICKS = 70; // 3.5s
     public static final int ASTROLABE_FIRE_TICKS = 80;   // 4.0s
+    public static final int SPIN_LASER_TICKS = 66;
+    public static final int SWEEPING_PILLARS_TICKS = 128; // 4 alternating directional waves (32t each!)
+    public static final int PRISMATIC_STARFALL_TICKS = 74;
     public static final int STUN_TICKS = 80;             // 4.0s
     public static final int DEATH_TICKS = 120;           // 6.0s
     public static final int EYE_COUNT = 8;
@@ -104,19 +107,23 @@ public class CelestialSeraphimEntity extends Monster {
             SynchedEntityData.defineId(CelestialSeraphimEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> DATA_ARENA_FLOOR_Y =
             SynchedEntityData.defineId(CelestialSeraphimEntity.class, EntityDataSerializers.FLOAT);
-
-    private final ServerBossEvent bossEvent = new ServerBossEvent(
-            UUID.randomUUID(),
-            Component.translatable("entity.simpleskills.celestial_seraphim"),
-            BossEvent.BossBarColor.YELLOW,
-            BossEvent.BossBarOverlay.NOTCHED_10
-    );
+    private static final EntityDataAccessor<Integer> DATA_ATTACK_PARAM =
+            SynchedEntityData.defineId(CelestialSeraphimEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<org.joml.Vector3fc> DATA_ARENA_CENTER =
+            SynchedEntityData.defineId(CelestialSeraphimEntity.class, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<org.joml.Vector3fc> DATA_STAR_CENTER =
+            SynchedEntityData.defineId(CelestialSeraphimEntity.class, EntityDataSerializers.VECTOR3);
 
     private BlockPos arenaAnchor;
+    private boolean hasSkyArena = false;
+    private int ticksSinceLastAttack = 0;
     private SeraphimPartEntity corePart;
     private final SeraphimPartEntity[] eyeParts = new SeraphimPartEntity[EYE_COUNT];
     private int coreExposedTimer = 0;
-    private int attackCooldown = 50;
+    private int attackCooldown = 25;
+    private int spinLaserTimer = 280;      // First spin eye-laser shortly after start, then every 20s (400 ticks)
+    private int sweepingPillarTimer = 380; // Sweeping light pillars every 25s (500 ticks)
+    private int sweepAxisFlip = 0;
     private int attackCycle = 0;
     private boolean rewardsGranted = false;
 
@@ -163,6 +170,43 @@ public class CelestialSeraphimEntity extends Monster {
     public void setArenaAnchor(BlockPos anchor) {
         this.arenaAnchor = anchor;
         entityData.set(DATA_ARENA_FLOOR_Y, (float) anchor.getY());
+        entityData.set(DATA_ARENA_CENTER, new Vector3f(anchor.getX() + 0.5F, (float) anchor.getY(), anchor.getZ() + 0.5F));
+    }
+
+    public void setSkyArena(BlockPos anchor) {
+        this.hasSkyArena = true;
+        setArenaAnchor(anchor);
+    }
+
+    public BlockPos getArenaAnchor() { return arenaAnchor; }
+    public boolean hasSkyArena() { return hasSkyArena; }
+    public int getTicksSinceLastAttack() { return ticksSinceLastAttack; }
+
+    private void markAttackedPlayer() {
+        this.ticksSinceLastAttack = 0;
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("HasSkyArena", hasSkyArena);
+        if (arenaAnchor != null) {
+            output.putInt("ArenaX", arenaAnchor.getX());
+            output.putInt("ArenaY", arenaAnchor.getY());
+            output.putInt("ArenaZ", arenaAnchor.getZ());
+        }
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.hasSkyArena = input.getBooleanOr("HasSkyArena", false);
+        int ax = input.getIntOr("ArenaX", Integer.MIN_VALUE);
+        if (ax != Integer.MIN_VALUE) {
+            int ay = input.getIntOr("ArenaY", AetherialWorldgen.BOSS_ARENA_FLOOR_Y);
+            int az = input.getIntOr("ArenaZ", 0);
+            setArenaAnchor(new BlockPos(ax, ay, az));
+        }
     }
 
     @Override
@@ -173,7 +217,10 @@ public class CelestialSeraphimEntity extends Monster {
                 .define(DATA_PHASE, 1)
                 .define(DATA_ACTIVE_EYES, 0xFF) // All 8 eyes lit
                 .define(DATA_CORE_EXPOSED, false)
-                .define(DATA_ARENA_FLOOR_Y, (float) AetherialWorldgen.BOSS_ARENA_FLOOR_Y);
+                .define(DATA_ARENA_FLOOR_Y, (float) AetherialWorldgen.BOSS_ARENA_FLOOR_Y)
+                .define(DATA_ATTACK_PARAM, 0)
+                .define(DATA_ARENA_CENTER, new Vector3f(0.0F, (float) AetherialWorldgen.BOSS_ARENA_FLOOR_Y, 0.0F))
+                .define(DATA_STAR_CENTER, new Vector3f(0.0F, (float) AetherialWorldgen.BOSS_ARENA_FLOOR_Y, 0.0F));
     }
 
     public int bossState() { return entityData.get(DATA_BOSS_STATE); }
@@ -182,6 +229,15 @@ public class CelestialSeraphimEntity extends Monster {
     public int activeEyesMask() { return entityData.get(DATA_ACTIVE_EYES); }
     public boolean isCoreExposed() { return entityData.get(DATA_CORE_EXPOSED); }
     public float arenaFloorY() { return entityData.get(DATA_ARENA_FLOOR_Y); }
+    public int attackParam() { return entityData.get(DATA_ATTACK_PARAM); }
+    public Vec3 arenaCenter() {
+        var v = entityData.get(DATA_ARENA_CENTER);
+        return new Vec3(v.x(), v.y(), v.z());
+    }
+    public Vec3 starCenter() {
+        var v = entityData.get(DATA_STAR_CENTER);
+        return new Vec3(v.x(), v.y(), v.z());
+    }
     public boolean isDyingCinematic() { return bossState() == STATE_DYING; }
 
     public Vec3 coreWorldPos() {
@@ -192,6 +248,22 @@ public class CelestialSeraphimEntity extends Monster {
     public static void computeRingEulerAngles(int bossState, int stateTick, int phase, float time,
                                               float[] outOuter, float[] outMid, float[] outInner) {
         float speed = phase >= 2 ? 1.55F : 1.0F;
+        if (bossState == STATE_SPIN_EYE_LASERS) {
+            // Spins rapidly while firing lasers from every intact eye!
+            float spinBoost = stateTick * 0.14F;
+            outOuter[0] = 0.18F * Mth.sin(spinBoost * 0.6F);
+            outOuter[1] = time * 0.031F + spinBoost * 1.35F;
+            outOuter[2] = 0.22F * Mth.cos(spinBoost * 0.5F);
+
+            outMid[0] = -0.25F * Mth.cos(spinBoost * 0.7F);
+            outMid[1] = -time * 0.022F - spinBoost * 1.65F;
+            outMid[2] = 0.18F * Mth.sin(spinBoost * 0.6F);
+
+            outInner[0] = 0.28F * Mth.sin(spinBoost * 0.8F);
+            outInner[1] = time * 0.048F + spinBoost * 2.05F;
+            outInner[2] = -0.20F * Mth.cos(spinBoost * 0.7F);
+            return;
+        }
         // Target free-spinning independent axes
         float oX = time * 0.024F * speed;
         float oY = time * 0.031F * speed;
@@ -290,8 +362,9 @@ public class CelestialSeraphimEntity extends Monster {
         super.tick();
         this.fallDistance = 0.0F;
         if (arenaAnchor == null) {
-            arenaAnchor = new BlockPos(getBlockX(), Math.max(AetherialWorldgen.BOSS_ARENA_FLOOR_Y, getBlockY() - 16), getBlockZ());
-            entityData.set(DATA_ARENA_FLOOR_Y, (float) arenaAnchor.getY());
+            // Find the REAL ground/floor below the boss (works for both Altar Sky Arena & Spawn Egg!)
+            int groundY = findGroundYBelow(blockPosition());
+            setArenaAnchor(new BlockPos(getBlockX(), groundY, getBlockZ()));
         }
 
         if (level().isClientSide()) {
@@ -300,11 +373,27 @@ public class CelestialSeraphimEntity extends Monster {
         }
         if (!(level() instanceof ServerLevel server)) return;
 
-        bossEvent.setProgress(Mth.clamp(getHealth() / getMaxHealth(), 0.0F, 1.0F));
+        if (hasSkyArena && arenaAnchor != null) {
+            SeraphimArenaManager.ensureTracked(server, this, arenaAnchor);
+        }
 
         if (bossState() == STATE_DYING) {
             tickDeathCinematic(server);
             return;
+        }
+
+        ticksSinceLastAttack++;
+        if (hasSkyArena && ticksSinceLastAttack >= SeraphimArenaManager.INACTIVITY_TIMEOUT_TICKS) {
+            SeraphimArenaManager.despawnAndClear(server, this);
+            return;
+        }
+
+        // Actively detect and face nearest valid targetable player
+        List<ServerPlayer> detectedPlayers = arenaPlayers(server);
+        ServerPlayer primaryTarget = findNearestPlayer(detectedPlayers);
+        this.setTarget(primaryTarget);
+        if (primaryTarget != null) {
+            faceTarget(primaryTarget);
         }
 
         ensureSubParts(server);
@@ -313,7 +402,6 @@ public class CelestialSeraphimEntity extends Monster {
         // Check Phase 2 transition (< 50% HP)
         if (phase() == 1 && getHealth() <= getMaxHealth() * 0.5F) {
             entityData.set(DATA_PHASE, 2);
-            bossEvent.setColor(BossEvent.BossBarColor.WHITE);
             triggerPhaseTwoTransition(server);
         }
 
@@ -334,6 +422,8 @@ public class CelestialSeraphimEntity extends Monster {
         tickSacredFirePatches(server);
 
         if (attackCooldown > 0) attackCooldown--;
+        if (spinLaserTimer > 0) spinLaserTimer--;
+        if (sweepingPillarTimer > 0) sweepingPillarTimer--;
         int st = bossState();
         int t = stateTick() + 1;
         entityData.set(DATA_STATE_TICK, t);
@@ -345,6 +435,9 @@ public class CelestialSeraphimEntity extends Monster {
             case STATE_ASTROLABE_CHARGE -> tickAstrolabeCharge(server, t);
             case STATE_ASTROLABE_FIRE -> tickAstrolabeFire(server, t);
             case STATE_STUNNED -> tickStunned(server, t);
+            case STATE_SPIN_EYE_LASERS -> tickSpinEyeLasers(server, t);
+            case STATE_SWEEPING_PILLARS -> tickSweepingPillars(server, t);
+            case STATE_PRISMATIC_STARFALL -> tickPrismaticStarfall(server, t);
             default -> setBossState(STATE_IDLE);
         }
 
@@ -381,6 +474,9 @@ public class CelestialSeraphimEntity extends Monster {
     /** Routes hits on either the 3x3x3 Radiant Core (-1) or an active 1.2x1.2 Ring Eye (0..7). */
     public boolean onPartHit(ServerLevel server, int partIndex, DamageSource source, float amount, Vec3 hitPos) {
         if (isDyingCinematic()) return false;
+        if (source.getEntity() instanceof ServerPlayer attacker && !attacker.isCreative() && !attacker.isSpectator()) {
+            markAttackedPlayer();
+        }
 
         // 1. Hitting one of the 8 Ring Eyes (1.2x1.2 hitbox)
         if (partIndex >= 0 && partIndex < EYE_COUNT) {
@@ -450,81 +546,135 @@ public class CelestialSeraphimEntity extends Monster {
     }
 
     private void tickIdle(ServerLevel server) {
-        // Hover majestically over the center of the 150x150 sky arena
-        double targetX = arenaAnchor.getX() + 0.5D + Math.cos(tickCount * 0.018D) * 14.0D;
-        double targetZ = arenaAnchor.getZ() + 0.5D + Math.sin(tickCount * 0.018D) * 14.0D;
-        double targetY = arenaAnchor.getY() + 14.0D + Math.sin(tickCount * 0.05D) * 2.2D;
-        glideToward(targetX, targetY, targetZ, 0.24D);
-
         List<ServerPlayer> players = arenaPlayers(server);
+        ServerPlayer nearest = findNearestPlayer(players);
+
+        double targetX;
+        double targetZ;
+        double targetY;
+        if (nearest != null) {
+            // Actively track & reposition toward a dynamic combat orbit (~22 blocks away) around the detected player!
+            double ang = tickCount * 0.024D;
+            double desiredX = nearest.getX() + Math.cos(ang) * 22.0D;
+            double desiredZ = nearest.getZ() + Math.sin(ang) * 22.0D;
+            double maxOffset = AetherialWorldgen.BOSS_ARENA_HALF - 18.0D;
+            targetX = Mth.clamp(desiredX, arenaAnchor.getX() - maxOffset, arenaAnchor.getX() + maxOffset);
+            targetZ = Mth.clamp(desiredZ, arenaAnchor.getZ() - maxOffset, arenaAnchor.getZ() + maxOffset);
+            targetY = arenaAnchor.getY() + 10.5D + Math.sin(tickCount * 0.055D) * 2.0D;
+        } else {
+            targetX = arenaAnchor.getX() + 0.5D + Math.cos(tickCount * 0.018D) * 14.0D;
+            targetZ = arenaAnchor.getZ() + 0.5D + Math.sin(tickCount * 0.018D) * 14.0D;
+            targetY = arenaAnchor.getY() + 12.0D + Math.sin(tickCount * 0.05D) * 2.0D;
+        }
+        glideToward(targetX, targetY, targetZ, 0.36D);
+
         if (players.isEmpty()) return;
+
+        // Every 20s (400t): Rapid Spin Eye-Laser Barrage (fires from every intact eye!)
+        if (spinLaserTimer <= 0 && activeEyesMask() != 0) {
+            spinLaserTimer = 400;
+            setBossState(STATE_SPIN_EYE_LASERS);
+            attackCooldown = 42;
+            markAttackedPlayer();
+            server.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2.2F, 1.65F);
+            return;
+        }
+        // Every 25s (500t): Sweeping Wall of Light Pillars across the arena!
+        if (sweepingPillarTimer <= 0) {
+            sweepingPillarTimer = 500;
+            entityData.set(DATA_ATTACK_PARAM, (sweepAxisFlip++) & 1);
+            setBossState(STATE_SWEEPING_PILLARS);
+            attackCooldown = 44;
+            markAttackedPlayer();
+            server.playSound(null, blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 2.2F, 0.9F);
+            return;
+        }
 
         if (attackCooldown <= 0) {
             int pick = attackCycle++;
-            if (phase() >= 2 && (pick % 3 == 0)) {
+            if (phase() >= 2 && (pick % 4 == 0)) {
                 startAstrolabe(server);
+            } else if (pick % 3 == 1) {
+                ServerPlayer target = players.get(random.nextInt(players.size()));
+                entityData.set(DATA_ATTACK_PARAM, random.nextInt(100000));
+                entityData.set(DATA_STAR_CENTER, new Vector3f(
+                        (float) target.getX(), (float) arenaAnchor.getY(), (float) target.getZ()));
+                setBossState(STATE_PRISMATIC_STARFALL);
+                attackCooldown = 48;
+                markAttackedPlayer();
+                server.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 2.2F, 1.35F);
             } else if ((pick & 1) == 0) {
                 setBossState(STATE_EYE_BEAMS);
-                attackCooldown = 78;
+                attackCooldown = 42;
+                markAttackedPlayer();
             } else {
                 setBossState(STATE_ELEMENTAL_BARRAGE);
-                attackCooldown = 84;
+                attackCooldown = 46;
+                markAttackedPlayer();
             }
         }
     }
 
     private void tickEyeBeams(ServerLevel server, int t) {
-        glideToward(arenaAnchor.getX() + 0.5D, arenaAnchor.getY() + 16.0D, arenaAnchor.getZ() + 0.5D, 0.16D);
         List<ServerPlayer> players = arenaPlayers(server);
         if (players.isEmpty() || t > 62) {
             setBossState(STATE_IDLE);
             return;
         }
-        // Active eyes fire telegraphed dodgeable Holy Bolts in rhythmic waves + summon 1 Elemental Wisp occasionally
-        if (t == 12 || t == 32 || t == 52) {
+        ServerPlayer focus = findNearestPlayer(players);
+        if (focus != null) {
+            double maxOff = AetherialWorldgen.BOSS_ARENA_HALF - 18.0D;
+            double gx = Mth.clamp(focus.getX() + Math.cos(tickCount * 0.03) * 18.0, arenaAnchor.getX() - maxOff, arenaAnchor.getX() + maxOff);
+            double gz = Mth.clamp(focus.getZ() + Math.sin(tickCount * 0.03) * 18.0, arenaAnchor.getZ() - maxOff, arenaAnchor.getZ() + maxOff);
+            glideToward(gx, arenaAnchor.getY() + 11.0D, gz, 0.28D);
+        }
+        // Active eyes fire telegraphed dodgeable Holy Bolts with light movement lead
+        if (t == 10 || t == 28 || t == 46) {
+            markAttackedPlayer();
             int mask = activeEyesMask();
             int fired = 0;
-            for (int i = 0; i < EYE_COUNT && fired < 3; i++) {
+            for (int i = 0; i < EYE_COUNT && fired < 4; i++) {
                 if ((mask & (1 << i)) == 0) continue;
                 ServerPlayer target = players.get((i + t) % players.size());
                 Vec3 eyePos = computeEyeWorldPos(i, tickCount);
-                Vec3 aim = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0);
+                Vec3 vel = target.getDeltaMovement();
+                Vec3 aim = target.position().add(vel.x * 4.5, target.getBbHeight() * 0.5, vel.z * 4.5);
                 PrayerVisualEffects.play(server, eyePos, aim, PrayerAbility.HOLY_BOLT, 55, this, v ->
                         v.setMobSpellPayload(getUUID(), target.getUUID(), aim, PrayerAbility.HOLY_BOLT, 18.0F));
                 fired++;
             }
         }
-        if (t == 24 && server.getEntitiesOfClass(AetherialWispEntity.class, getBoundingBox().inflate(85.0)).size() < 2) {
-            AetherialWispEntity wisp = AetherialWispEntity.TYPE.create(server, EntitySpawnReason.REINFORCEMENT);
-            if (wisp != null) {
-                wisp.setVariant(random.nextInt(AetherialWispEntity.VARIANT_COUNT));
-                Vec3 spawn = coreWorldPos().add((random.nextDouble() - 0.5) * 18.0, -4.0, (random.nextDouble() - 0.5) * 18.0);
-                wisp.setPos(spawn.x, spawn.y, spawn.z);
-                server.addFreshEntity(wisp);
-            }
-        }
     }
 
     private void tickElementalBarrage(ServerLevel server, int t) {
-        glideToward(arenaAnchor.getX() + 0.5D, arenaAnchor.getY() + 18.0D, arenaAnchor.getZ() + 0.5D, 0.18D);
         List<ServerPlayer> players = arenaPlayers(server);
         if (players.isEmpty() || t > 70) {
             setBossState(STATE_IDLE);
             return;
         }
+        ServerPlayer focus = findNearestPlayer(players);
+        if (focus != null) {
+            double maxOff = AetherialWorldgen.BOSS_ARENA_HALF - 18.0D;
+            double gx = Mth.clamp(focus.getX() - Math.cos(tickCount * 0.025) * 20.0, arenaAnchor.getX() - maxOff, arenaAnchor.getX() + maxOff);
+            double gz = Mth.clamp(focus.getZ() - Math.sin(tickCount * 0.025) * 20.0, arenaAnchor.getZ() - maxOff, arenaAnchor.getZ() + maxOff);
+            glideToward(gx, arenaAnchor.getY() + 12.0D, gz, 0.28D);
+        }
         // Combined elemental orb volleys (Holy, Fire, Ice, Storm)
         if (t == 10 || t == 26 || t == 42 || t == 58) {
+            markAttackedPlayer();
             PrayerAbility[] spells = { PrayerAbility.HOLY_BOLT, PrayerAbility.FIREBALL, PrayerAbility.ICE_SHARD, PrayerAbility.SPARK };
             PrayerAbility chosen = spells[(t / 16) % spells.length];
             for (ServerPlayer p : players) {
                 Vec3 origin = computeEyeWorldPos((t / 8) % EYE_COUNT, tickCount);
-                Vec3 aim = p.position().add(0.0, p.getBbHeight() * 0.5, 0.0);
+                Vec3 vel = p.getDeltaMovement();
+                Vec3 aim = p.position().add(vel.x * 4.0, p.getBbHeight() * 0.5, vel.z * 4.0);
                 PrayerVisualEffects.play(server, origin, aim, chosen, 60, this, v ->
                         v.setMobSpellPayload(getUUID(), p.getUUID(), aim, chosen, 22.0F));
             }
         }
         // Phase 2 adds telegraphed sky light pillars
         if (phase() >= 2 && (t == 20 || t == 48)) {
+            markAttackedPlayer();
             for (ServerPlayer p : players) {
                 Vec3 strikePos = p.position();
                 PrayerVisualEffects.play(server, strikePos.add(0, 14, 0), strikePos, PrayerAbility.DIVINE_SMITE, 60, this,
@@ -535,7 +685,8 @@ public class CelestialSeraphimEntity extends Monster {
 
     private void startAstrolabe(ServerLevel server) {
         setBossState(STATE_ASTROLABE_CHARGE);
-        attackCooldown = 135;
+        attackCooldown = 110;
+        markAttackedPlayer();
         server.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2.4F, 0.62F);
         server.playSound(null, blockPosition(), SoundEvents.BELL_RESONATE, SoundSource.HOSTILE, 2.2F, 0.72F);
         broadcastToArena(server, "message.simpleskills.seraphim.astrolabe", ChatFormatting.GOLD);
@@ -543,6 +694,12 @@ public class CelestialSeraphimEntity extends Monster {
 
     /** 1. The Alignment (3.5s / 70 ticks): ascends high, locks 3 rings horizontally, opens wings w/ updraft, Core exposed below! */
     private void tickAstrolabeCharge(ServerLevel server, int t) {
+        List<ServerPlayer> players = arenaPlayers(server);
+        if (players.isEmpty()) {
+            setBossState(STATE_IDLE);
+            return;
+        }
+        markAttackedPlayer();
         double highY = arenaAnchor.getY() + 24.0D;
         glideToward(arenaAnchor.getX() + 0.5D, highY, arenaAnchor.getZ() + 0.5D, 0.34D);
 
@@ -570,6 +727,12 @@ public class CelestialSeraphimEntity extends Monster {
 
     /** 2. The Execution (4.0s / 80 ticks): 8 spiraling vertical Pillars of Creation + Sacred Fire + Final Solar Beam & Shockwave! */
     private void tickAstrolabeFire(ServerLevel server, int t) {
+        List<ServerPlayer> players = arenaPlayers(server);
+        if (players.isEmpty()) {
+            setBossState(STATE_IDLE);
+            return;
+        }
+        markAttackedPlayer();
         glideToward(arenaAnchor.getX() + 0.5D, arenaAnchor.getY() + 24.0D, arenaAnchor.getZ() + 0.5D, 0.20D);
         double floorY = arenaAnchor.getY();
 
@@ -639,6 +802,183 @@ public class CelestialSeraphimEntity extends Monster {
         if (t >= STUN_TICKS) {
             setBossState(STATE_IDLE);
         }
+    }
+
+    /** Shared spin-laser direction so every intact eye's beam sweeps directly through player height on the floor! */
+    public static Vec3 computeSpinLaserDir(Vec3 eyePos, Vec3 corePos, double floorY) {
+        Vec3 horiz = new Vec3(eyePos.x - corePos.x, 0.0D, eyePos.z - corePos.z);
+        Vec3 hDir = horiz.lengthSqr() > 1.0E-4 ? horiz.normalize() : new Vec3(1.0D, 0.0D, 0.0D);
+        // Aim through a player-height ring ~22 blocks outward on the arena floor so lasers cut straight across players!
+        Vec3 floorRingTarget = new Vec3(corePos.x + hDir.x * 26.0D, floorY + 0.9D, corePos.z + hDir.z * 26.0D);
+        Vec3 delta = floorRingTarget.subtract(eyePos);
+        return delta.lengthSqr() > 1.0E-4 ? delta.normalize() : hDir;
+    }
+
+    /** Every 20s: Rapidly spins all 3 rings while every intact eye shoots a sweeping laser down across player level! */
+    private void tickSpinEyeLasers(ServerLevel server, int t) {
+        List<ServerPlayer> players = arenaPlayers(server);
+        if (players.isEmpty()) {
+            setBossState(STATE_IDLE);
+            return;
+        }
+        // Drop slightly lower during spin-lasers so beams sweep fiercely across the entire arena floor!
+        ServerPlayer focus = findNearestPlayer(players);
+        double tx = focus != null ? Mth.lerp(0.35D, arenaAnchor.getX() + 0.5D, focus.getX()) : arenaAnchor.getX() + 0.5D;
+        double tz = focus != null ? Mth.lerp(0.35D, arenaAnchor.getZ() + 0.5D, focus.getZ()) : arenaAnchor.getZ() + 0.5D;
+        glideToward(tx, arenaAnchor.getY() + 7.5D, tz, 0.30D);
+        if (t == 10) {
+            markAttackedPlayer();
+            server.playSound(null, blockPosition(), SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.HOSTILE, 2.0F, 1.25F);
+        }
+        // Active firing window (ticks 10..60): check each intact eye's sweeping downward beam
+        if (t >= 10 && t <= 60 && (t % 3 == 0)) {
+            markAttackedPlayer();
+            int mask = activeEyesMask();
+            Vec3 core = coreWorldPos();
+            double floorY = arenaAnchor.getY();
+            for (int i = 0; i < EYE_COUNT; i++) {
+                if ((mask & (1 << i)) == 0) continue;
+                Vec3 eyePos = computeEyeWorldPos(i, tickCount);
+                Vec3 dir = computeSpinLaserDir(eyePos, core, floorY);
+                double len = 68.0D;
+                for (ServerPlayer p : players) {
+                    Vec3 pc = p.position().add(0.0, p.getBbHeight() * 0.5, 0.0);
+                    double proj = pc.subtract(eyePos).dot(dir);
+                    if (proj < 0.0 || proj > len) continue;
+                    Vec3 closest = eyePos.add(dir.scale(proj));
+                    if (pc.distanceToSqr(closest) <= 2.25D * 2.25D) {
+                        p.damageCooldownTime = 0;
+                        p.hurtServer(server, damageSources().indirectMagic(this, this), 11.5F);
+                        server.sendParticles(ParticleTypes.END_ROD, pc.x, pc.y, pc.z, 6, 0.25, 0.25, 0.25, 0.08);
+                    }
+                }
+            }
+        }
+        if (t >= SPIN_LASER_TICKS) {
+            setBossState(STATE_IDLE);
+        }
+    }
+
+    /** Computes exact world (x, z) of pillar i in wave w (0..3) so server damage & client visuals match 100%! */
+    public static Vec3 computeSweepingPillarWorldPos(Vec3 arenaCenter, int param, int wave, double waveFrac, int pillarIdx) {
+        // 4 consecutive waves from alternating sides: +X (L->R), -X (R->L), +Z (N->S), -Z (S->N)
+        int dirMode = (wave + param) & 3;
+        boolean sweepX = (dirMode == 0 || dirMode == 1);
+        boolean reverse = (dirMode == 1 || dirMode == 3);
+        double sweepCoord = reverse ? Mth.lerp(waveFrac, 64.0D, -64.0D) : Mth.lerp(waveFrac, -64.0D, 64.0D);
+        // Shifted lane offset per wave so the dodgeable gaps are ALWAYS in different positions!
+        double laneShift = (((param * 13 + wave * 7) % 13) - 6) * 1.35D;
+        double lane = -60.0D + pillarIdx * 15.0D + laneShift;
+        double wx = arenaCenter.x + (sweepX ? sweepCoord : lane);
+        double wz = arenaCenter.z + (sweepX ? lane : sweepCoord);
+        return new Vec3(wx, arenaCenter.y, wz);
+    }
+
+    /** Every 25s: 4 sequential directional waves of grounded Light Pillars sweeping across the arena with shifting gaps! */
+    private void tickSweepingPillars(ServerLevel server, int t) {
+        List<ServerPlayer> players = arenaPlayers(server);
+        if (players.isEmpty()) {
+            setBossState(STATE_IDLE);
+            return;
+        }
+        glideToward(arenaAnchor.getX() + 0.5D, arenaAnchor.getY() + 14.0D, arenaAnchor.getZ() + 0.5D, 0.22D);
+        int waveLen = 32;
+        int wave = Math.min(3, (t - 1) / waveLen);
+        int waveTick = (t - 1) % waveLen;
+        if (waveTick == 0) {
+            markAttackedPlayer();
+            server.playSound(null, blockPosition(), SoundEvents.BEACON_POWER_SELECT,
+                    SoundSource.HOSTILE, 1.9F, 1.05F + wave * 0.14F);
+        }
+        // Active sweep during ticks 4..30 of each wave
+        if (waveTick >= 4 && waveTick <= 30 && (t % 2 == 0)) {
+            double frac = Mth.clamp((waveTick - 4.0D) / 26.0D, 0.0D, 1.0D);
+            Vec3 center = arenaCenter();
+            int dirMode = (wave + attackParam()) & 3;
+            boolean sweepX = (dirMode == 0 || dirMode == 1);
+            double sign = (dirMode == 1 || dirMode == 3) ? -1.0D : 1.0D;
+
+            for (int i = 0; i < 9; i++) {
+                Vec3 pos = computeSweepingPillarWorldPos(center, attackParam(), wave, frac, i);
+                if (t % 4 == 0) {
+                    server.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y + 0.8, pos.z, 2, 0.4, 1.6, 0.4, 0.04);
+                }
+                for (ServerPlayer p : arenaPlayers(server)) {
+                    if (p.getY() < center.y - 2.0D || p.getY() > center.y + 34.0D) continue;
+                    double dx = p.getX() - pos.x;
+                    double dz = p.getZ() - pos.z;
+                    if (dx * dx + dz * dz <= 2.65D * 2.65D) {
+                        p.damageCooldownTime = 0;
+                        p.hurtServer(server, damageSources().indirectMagic(this, this), 14.0F);
+                        Vec3 push = sweepX ? new Vec3(0.55 * sign, 0.28, 0.0) : new Vec3(0.0, 0.28, 0.55 * sign);
+                        p.setDeltaMovement(p.getDeltaMovement().add(push));
+                        p.needsSync = true;
+                    }
+                }
+            }
+        }
+        if (t >= SWEEPING_PILLARS_TICKS) {
+            setBossState(STATE_IDLE);
+        }
+    }
+
+    /** Deterministic starfall offsets tight around the player's position (3..15 blocks) so stars threaten the player! */
+    public static Vec3 prismaticStarOffset(int seed, int index) {
+        long h = AetherialWorldgen.mix64(seed * 0x9E3779B97F4A7C15L ^ (index * 0x517CC1B727220A95L));
+        double ang = (Long.remainderUnsigned(h, 10000L) / 10000.0D) * Math.PI * 2.0D;
+        double rad = index == 0 ? 1.5D : (3.0D + (Long.remainderUnsigned(h >>> 16, 10000L) / 10000.0D) * 13.0D);
+        return new Vec3(Math.cos(ang) * rad, 0.0D, Math.sin(ang) * rad);
+    }
+
+    /** 12 telegraphed falling prismatic celestial stars landing right on the ground near the player! */
+    private void tickPrismaticStarfall(ServerLevel server, int t) {
+        List<ServerPlayer> players = arenaPlayers(server);
+        if (players.isEmpty()) {
+            setBossState(STATE_IDLE);
+            return;
+        }
+        glideToward(arenaAnchor.getX() + 0.5D, arenaAnchor.getY() + 14.0D, arenaAnchor.getZ() + 0.5D, 0.20D);
+        int seed = attackParam();
+        Vec3 sCenter = starCenter();
+        double floorY = sCenter.y;
+
+        // 12 stars fall staggered between tick 20 and tick 64 (each telegraphed on the ground for 18 ticks!)
+        for (int i = 0; i < 12; i++) {
+            int impactTick = 20 + i * 4;
+            if (t == impactTick) {
+                markAttackedPlayer();
+                Vec3 off = prismaticStarOffset(seed, i);
+                double sx = sCenter.x + off.x;
+                double sz = sCenter.z + off.z;
+                server.playSound(null, BlockPos.containing(sx, floorY + 1, sz),
+                        SoundEvents.FIREWORK_ROCKET_TWINKLE, SoundSource.HOSTILE, 1.3F, 1.25F + (i % 4) * 0.12F);
+                server.sendParticles(ParticleTypes.FIREWORK, sx, floorY + 0.5, sz, 18, 0.8, 0.4, 0.8, 0.18);
+                server.sendParticles(ParticleTypes.END_ROD, sx, floorY + 0.7, sz, 10, 0.6, 0.5, 0.6, 0.12);
+                for (ServerPlayer p : arenaPlayers(server)) {
+                    double dx = p.getX() - sx;
+                    double dz = p.getZ() - sz;
+                    if (dx * dx + dz * dz <= 3.6D * 3.6D && p.getY() >= floorY - 2.0D && p.getY() <= floorY + 5.0D) {
+                        p.damageCooldownTime = 0;
+                        p.hurtServer(server, damageSources().indirectMagic(this, this), 14.5F);
+                    }
+                }
+            }
+        }
+        if (t >= PRISMATIC_STARFALL_TICKS) {
+            setBossState(STATE_IDLE);
+        }
+    }
+
+    private int findGroundYBelow(BlockPos start) {
+        BlockPos.MutableBlockPos p = start.mutable();
+        int minY = Math.max(level().getMinY(), start.getY() - 60);
+        for (int y = start.getY(); y >= minY; y--) {
+            p.setY(y);
+            if (!level().getBlockState(p).isAir()) {
+                return y + 1;
+            }
+        }
+        return start.getY();
     }
 
     private void triggerPhaseTwoTransition(ServerLevel server) {
@@ -711,7 +1051,6 @@ public class CelestialSeraphimEntity extends Monster {
     private void startDeathCinematic(ServerLevel server) {
         setBossState(STATE_DYING);
         this.firePatches.clear();
-        bossEvent.setProgress(0.0F);
         // Remove hitboxes immediately during death cinematic
         if (corePart != null) corePart.discard();
         for (int i = 0; i < EYE_COUNT; i++) {
@@ -792,7 +1131,13 @@ public class CelestialSeraphimEntity extends Monster {
         if (rewardsGranted) return;
         rewardsGranted = true;
 
-        List<ServerPlayer> challengers = arenaPlayers(server);
+        List<ServerPlayer> challengers = new ArrayList<>();
+        for (ServerPlayer p : server.players()) {
+            if (!p.isAlive() || p.isSpectator()) continue;
+            if (p.distanceToSqr(this) <= 130.0D * 130.0D) {
+                challengers.add(p);
+            }
+        }
         int featherCount = 2 + random.nextInt(3); // 2-4 Seraphic Feathers
         for (ServerPlayer player : challengers) {
             DatabaseManager db = DatabaseManager.getInstance();
@@ -838,14 +1183,44 @@ public class CelestialSeraphimEntity extends Monster {
     private List<ServerPlayer> arenaPlayers(ServerLevel server) {
         List<ServerPlayer> out = new ArrayList<>();
         for (ServerPlayer p : server.players()) {
-            if (!p.isAlive() || p.isSpectator()) continue;
-            if (Math.abs(p.getX() - arenaAnchor.getX()) <= AetherialWorldgen.BOSS_ARENA_HALF + 8
-                    && Math.abs(p.getZ() - arenaAnchor.getZ()) <= AetherialWorldgen.BOSS_ARENA_HALF + 8
-                    && p.getY() >= arenaAnchor.getY() - 8) {
-                out.add(p);
+            if (!p.isAlive() || p.isSpectator() || p.isCreative()) continue;
+            if (hasSkyArena) {
+                if (Math.abs(p.getX() - arenaAnchor.getX()) <= AetherialWorldgen.BOSS_ARENA_HALF + 10
+                        && Math.abs(p.getZ() - arenaAnchor.getZ()) <= AetherialWorldgen.BOSS_ARENA_HALF + 10
+                        && p.getY() >= arenaAnchor.getY() - 12
+                        && p.getY() <= arenaAnchor.getY() + AetherialWorldgen.BOSS_ARENA_WALL_HEIGHT + 12) {
+                    out.add(p);
+                }
+            } else {
+                if (p.distanceToSqr(this) <= 112.0D * 112.0D) {
+                    out.add(p);
+                }
             }
         }
         return out;
+    }
+
+    private ServerPlayer findNearestPlayer(List<ServerPlayer> players) {
+        ServerPlayer best = null;
+        double bestDistSq = Double.MAX_VALUE;
+        for (ServerPlayer p : players) {
+            double d = p.distanceToSqr(this);
+            if (d < bestDistSq) {
+                bestDistSq = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    private void faceTarget(ServerPlayer target) {
+        double dx = target.getX() - getX();
+        double dz = target.getZ() - getZ();
+        float desiredYaw = (float) (Mth.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+        float nextYaw = Mth.approachDegrees(this.getYRot(), desiredYaw, 8.0F);
+        this.setYRot(nextYaw);
+        this.yBodyRot = nextYaw;
+        this.yHeadRot = nextYaw;
     }
 
     private void broadcastToArena(ServerLevel server, String key, ChatFormatting fmt) {
@@ -861,18 +1236,6 @@ public class CelestialSeraphimEntity extends Monster {
     }
 
     @Override
-    public void startSeenByPlayer(ServerPlayer player) {
-        super.startSeenByPlayer(player);
-        this.bossEvent.addPlayer(player);
-    }
-
-    @Override
-    public void stopSeenByPlayer(ServerPlayer player) {
-        super.stopSeenByPlayer(player);
-        this.bossEvent.removePlayer(player);
-    }
-
-    @Override
     public void remove(RemovalReason reason) {
         if (level() instanceof ServerLevel) {
             PrayerLighting.release(getUUID());
@@ -881,7 +1244,6 @@ public class CelestialSeraphimEntity extends Monster {
                 if (eyeParts[i] != null) eyeParts[i].discard();
             }
         }
-        this.bossEvent.removeAllPlayers();
         super.remove(reason);
     }
 
