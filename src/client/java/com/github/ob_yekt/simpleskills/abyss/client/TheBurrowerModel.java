@@ -158,17 +158,25 @@ public final class TheBurrowerModel extends EntityModel<TheBurrowerRenderState> 
         // Sink body smoothly into the floor when burrowed / stalking / retreating!
         float tremor = state.burrowState == TheBurrowerEntity.STATE_STALKING
                 ? Mth.sin(age * 1.8F) * 0.65F : 0.0F;
-        this.rootBody.y = 17.0F + depth * 12.5F + tremor;
-        this.rootBody.xRot = state.burrowState == TheBurrowerEntity.STATE_EMERGING ? -0.35F
-                : (state.burrowState == TheBurrowerEntity.STATE_RETREATING ? 0.42F : 0.0F);
+        this.rootBody.y = 17.0F + depth * 12.5F + tremor
+                + (state.burrowState == TheBurrowerEntity.STATE_DASH_WINDUP ? 1.8F : 0.0F);
+        this.rootBody.xRot = switch (state.burrowState) {
+            case TheBurrowerEntity.STATE_EMERGING -> -0.35F;
+            case TheBurrowerEntity.STATE_RETREATING -> 0.42F;
+            case TheBurrowerEntity.STATE_DASH_WINDUP -> 0.22F;
+            case TheBurrowerEntity.STATE_DASHING -> -0.14F;
+            default -> 0.0F;
+        };
 
         this.head.yRot = (state.yRot * Mth.DEG_TO_RAD) * 0.55F;
         this.head.xRot = (state.xRot * Mth.DEG_TO_RAD) * 0.45F;
 
-        // Wide menacing jaw snap during ambush & melee attacks
+        // Wide menacing jaw snap during ambush, dash, & melee attacks
         float jawOpen = 0.12F + Mth.sin(age * 0.12F) * 0.06F;
-        if (state.burrowState == TheBurrowerEntity.STATE_EMERGING) {
-            jawOpen = 0.72F;
+        if (state.burrowState == TheBurrowerEntity.STATE_EMERGING
+                || state.burrowState == TheBurrowerEntity.STATE_DASH_WINDUP
+                || state.burrowState == TheBurrowerEntity.STATE_DASHING) {
+            jawOpen = 0.74F;
         } else if (state.attackTick > 0) {
             jawOpen = 0.15F + Mth.sin((state.attackTick / 14.0F) * (float) Math.PI) * 0.68F;
         }

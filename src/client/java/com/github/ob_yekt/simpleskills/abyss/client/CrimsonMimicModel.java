@@ -14,9 +14,9 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 /**
- * 3D crystalline arachnid model sculpted with two-tier pointed luminous crimson crystal prisms
- * matching red_crystal_cluster.png's bright faceted appearance. Folds tightly into a pointed
- * crystal cluster when camouflaged on a Red Crystal Block, then unfolds to pounce & chase.
+ * 3D crystalline arachnid sculpted directly after large_red_crystal_bud.png:
+ * one dominant tapered central crystal spire flanked by 4 clean outward-angled side crystal buds,
+ * with sleek crystalline legs tucked seamlessly into the bud base while camouflaged.
  */
 public final class CrimsonMimicModel extends EntityModel<CrimsonMimicRenderState> {
     public static final ModelLayerLocation LAYER_LOCATION = new ModelLayerLocation(
@@ -43,17 +43,17 @@ public final class CrimsonMimicModel extends EntityModel<CrimsonMimicRenderState
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot();
 
-        // Sleek faceted crystalline thorax (UV 32, 28: 7x5x6)
+        // Sleek crystalline thorax (UV 32, 28: 7x5x6)
         PartDefinition body = root.addOrReplaceChild("body",
                 CubeListBuilder.create()
                         .texOffs(32, 28).addBox(-3.5F, -3.0F, -3.0F, 7.0F, 5.0F, 6.0F),
                 PartPose.offset(0.0F, 18.5F, 0.0F));
 
-        // Angular faceted crystalline head (UV 32, 0: 6x5x6) + small pointed crest
+        // Faceted crystalline head (UV 32, 0: 6x5x6) + small crystal crest + fangs
         PartDefinition head = body.addOrReplaceChild("head",
                 CubeListBuilder.create()
                         .texOffs(32, 0).addBox(-3.0F, -2.5F, -5.5F, 6.0F, 5.0F, 6.0F)
-                        .texOffs(16, 0).addBox(-1.0F, -5.2F, -3.5F, 2.0F, 3.0F, 2.0F),
+                        .texOffs(20, 0).addBox(-1.5F, -5.2F, -4.0F, 3.0F, 3.0F, 3.0F),
                 PartPose.offset(0.0F, -0.5F, -3.0F));
 
         head.addOrReplaceChild("left_fang",
@@ -63,22 +63,33 @@ public final class CrimsonMimicModel extends EntityModel<CrimsonMimicRenderState
                 CubeListBuilder.create().texOffs(0, 48).addBox(-0.8F, 0.0F, -1.0F, 1.6F, 3.8F, 1.6F),
                 PartPose.offsetAndRotation(-1.6F, 0.8F, -4.8F, -0.25F, 0.0F, -0.14F));
 
-        // Crystalline abdomen core (UV 12, 14: 8x6x8) crowned with pointed two-tier crystal spires!
+        // Crystalline abdomen root (UV 12, 14: 8x5x8) matching the ruby base of large_red_crystal_bud.png
         PartDefinition abdomen = body.addOrReplaceChild("abdomen",
                 CubeListBuilder.create()
-                        .texOffs(12, 14).addBox(-4.0F, -4.0F, -1.0F, 8.0F, 6.0F, 8.0F),
-                PartPose.offset(0.0F, -0.5F, 2.8F));
+                        .texOffs(12, 14).addBox(-4.0F, -3.5F, -1.0F, 8.0F, 5.0F, 8.0F),
+                PartPose.offset(0.0F, -0.2F, 2.8F));
 
-        // 7 pointed tapered crystal spires matching the iconic red_crystal_cluster crown silhouette
-        addPointedSpire(abdomen, "spire_center", 0.0F, -3.5F, 3.0F, 4.0F, 9.5F, 0.0F, 0.785F, 0.0F, true);
-        addPointedSpire(abdomen, "spire_left",   2.8F, -2.6F, 2.8F, 3.0F, 7.5F, 0.05F, 0.35F, 0.62F, false);
-        addPointedSpire(abdomen, "spire_right", -2.8F, -2.6F, 2.8F, 3.0F, 7.5F, 0.05F, -0.35F, -0.62F, false);
-        addPointedSpire(abdomen, "spire_front",  0.0F, -2.8F, 0.5F, 3.0F, 7.0F, 0.55F, 0.0F, 0.0F, false);
-        addPointedSpire(abdomen, "spire_back",   0.0F, -2.6F, 5.5F, 3.0F, 7.6F, -0.58F, 0.40F, 0.0F, false);
-        addPointedSpire(abdomen, "spire_bl",     2.2F, -2.2F, 5.0F, 2.4F, 5.6F, -0.45F, 0.25F, 0.50F, false);
-        addPointedSpire(abdomen, "spire_br",    -2.2F, -2.2F, 5.0F, 2.4F, 5.6F, -0.45F, -0.25F, -0.50F, false);
+        // Dominant central stepped-pyramid crystal (UV 0,0 shaft + UV 20,0 pointed crown — mirrors large_red_crystal_bud!)
+        PartDefinition mainSpire = abdomen.addOrReplaceChild("main_spire",
+                CubeListBuilder.create()
+                        .texOffs(0, 0).addBox(-2.5F, -9.0F, -2.5F, 5.0F, 9.0F, 5.0F),
+                PartPose.offsetAndRotation(0.0F, -3.0F, 3.0F, 0.0F, 0.785F, 0.0F));
+        PartDefinition mainMid = mainSpire.addOrReplaceChild("main_spire_mid",
+                CubeListBuilder.create()
+                        .texOffs(20, 0).addBox(-1.5F, -4.0F, -1.5F, 3.0F, 4.0F, 3.0F),
+                PartPose.offset(0.0F, -8.6F, 0.0F));
+        mainMid.addOrReplaceChild("main_spire_apex",
+                CubeListBuilder.create()
+                        .texOffs(20, 0).addBox(-0.8F, -2.4F, -0.8F, 1.6F, 2.4F, 1.6F),
+                PartPose.offset(0.0F, -3.6F, 0.0F));
 
-        // 8 sleek faceted crystalline legs (UV 0,32 upper femur, UV 0,40 sharp lower crystal tibia)
+        // 4 clean symmetric outward-angled side buds (just like the twin side buds on large_red_crystal_bud.png!)
+        addSideBud(abdomen, "bud_left",  3.2F, -1.8F, 3.0F,  0.0F,  0.0F,  0.52F);
+        addSideBud(abdomen, "bud_right", -3.2F, -1.8F, 3.0F, 0.0F,  0.0F, -0.52F);
+        addSideBud(abdomen, "bud_front", 0.0F, -1.8F, 0.0F,  0.52F, 0.0F,  0.0F);
+        addSideBud(abdomen, "bud_back",  0.0F, -1.8F, 6.0F, -0.52F, 0.0F,  0.0F);
+
+        // 8 sleek faceted crystalline legs (UV 0,32 upper femur, UV 0,40 sharp lower tibia)
         float[] zOffsets = {-2.2F, -0.6F, 1.0F, 2.6F};
         for (int side = 0; side < 2; side++) {
             float sign = side == 0 ? -1.0F : 1.0F;
@@ -98,24 +109,17 @@ public final class CrimsonMimicModel extends EntityModel<CrimsonMimicRenderState
         return LayerDefinition.create(mesh, 64, 64);
     }
 
-    /** Builds a tapered two-stage pointed crystal prism (base shaft + sharp glowing crystal tip). */
-    private static void addPointedSpire(PartDefinition parent, String name,
-                                        float x, float y, float z,
-                                        float w, float h,
-                                        float rx, float ry, float rz, boolean primary) {
-        float baseH = h * 0.72F;
-        float tipW = w * 0.55F;
-        float tipH = h * 0.34F;
-        PartDefinition spire = parent.addOrReplaceChild(name,
+    private static void addSideBud(PartDefinition parent, String name,
+                                   float x, float y, float z,
+                                   float rx, float ry, float rz) {
+        PartDefinition bud = parent.addOrReplaceChild(name,
                 CubeListBuilder.create()
-                        .texOffs(primary ? 0 : 0, primary ? 0 : 14)
-                        .addBox(-w * 0.5F, -baseH, -w * 0.5F, w, baseH, w),
+                        .texOffs(0, 14).addBox(-1.5F, -7.0F, -1.5F, 3.0F, 7.0F, 3.0F),
                 PartPose.offsetAndRotation(x, y, z, rx, ry, rz));
-        spire.addOrReplaceChild(name + "_tip",
+        bud.addOrReplaceChild(name + "_tip",
                 CubeListBuilder.create()
-                        .texOffs(16, 0)
-                        .addBox(-tipW * 0.5F, -tipH, -tipW * 0.5F, tipW, tipH, tipW),
-                PartPose.offset(0.0F, -baseH + 0.4F, 0.0F));
+                        .texOffs(20, 0).addBox(-0.9F, -2.6F, -0.9F, 1.8F, 2.6F, 1.8F),
+                PartPose.offset(0.0F, -6.6F, 0.0F));
     }
 
     @Override
@@ -125,8 +129,8 @@ public final class CrimsonMimicModel extends EntityModel<CrimsonMimicRenderState
         float reveal = state.revealProgress;
         float cam = 1.0F - reveal;
 
-        // Camouflaged: body sits flush on the crystal block, crystal abdomen centered, head & legs tucked like buds!
-        this.body.y = Mth.lerp(reveal, 21.8F, 17.6F);
+        // Camouflaged: body sits flush on the Red Crystal Block, central crystal spire dead-center
+        this.body.y = Mth.lerp(reveal, 22.0F, 17.6F);
         this.body.z = Mth.lerp(reveal, -2.8F, 0.0F);
         this.body.xRot = state.mimicState == CrimsonMimicEntity.STATE_POUNCING ? -0.35F : 0.0F;
 
@@ -136,7 +140,7 @@ public final class CrimsonMimicModel extends EntityModel<CrimsonMimicRenderState
             this.body.zRot = 0.0F;
         }
 
-        this.abdomen.xRot = Mth.lerp(reveal, 0.04F, 0.14F);
+        this.abdomen.xRot = Mth.lerp(reveal, 0.02F, 0.14F);
         this.head.y = Mth.lerp(reveal, 1.6F, -0.5F);
         this.head.z = Mth.lerp(reveal, 0.4F, -3.0F);
         this.head.xRot = Mth.lerp(reveal, 0.60F, state.xRot * Mth.DEG_TO_RAD);
@@ -157,7 +161,7 @@ public final class CrimsonMimicModel extends EntityModel<CrimsonMimicRenderState
                 float swingY = Mth.cos(gaitPhase) * 0.35F * walkSpeed * reveal;
                 float liftZ = Math.abs(Mth.sin(gaitPhase)) * 0.32F * walkSpeed * reveal;
 
-                // Camouflaged: sleek crystalline legs fold tightly along the crystal cluster like side crystal shards
+                // Camouflaged: fold crystal legs neatly inward so only the large_red_crystal_bud silhouette stands out
                 float camUpperZ = sign * -1.36F;
                 float camUpperY = sign * (j < 2 ? -1.08F : -0.68F);
                 float camShinZ = sign * 2.22F;

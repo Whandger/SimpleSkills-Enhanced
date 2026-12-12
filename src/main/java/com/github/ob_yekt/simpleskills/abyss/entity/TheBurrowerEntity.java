@@ -53,10 +53,14 @@ public final class TheBurrowerEntity extends Monster {
     public static final int STATE_EMERGING = 2;
     public static final int STATE_EXPOSED = 3;
     public static final int STATE_RETREATING = 4;
+    public static final int STATE_DASH_WINDUP = 5;
+    public static final int STATE_DASHING = 6;
 
     public static final int EMERGE_DURATION = 14;
     public static final int EXPOSED_DURATION = 165; // ~8.25s vulnerable combat window
     public static final int RETREAT_DURATION = 24;
+    public static final int DASH_WINDUP_DURATION = 9;
+    public static final int DASH_DURATION = 13;
 
     public static final EntityType<TheBurrowerEntity> TYPE = registerType();
 
@@ -68,7 +72,12 @@ public final class TheBurrowerEntity extends Monster {
             SynchedEntityData.defineId(TheBurrowerEntity.class, EntityDataSerializers.INT);
 
     private int ambushCooldownTicks;
+    private int dashCooldownTicks;
+    private int exposedElapsedTicks;
     private boolean ambushStrikeDone;
+    private boolean dashHitLanded;
+    private double dashDirX;
+    private double dashDirZ;
     private float clientBurrowDepth = 1.0F;
     private float prevClientBurrowDepth = 1.0F;
 
@@ -172,7 +181,7 @@ public final class TheBurrowerEntity extends Monster {
                 case STATE_BURROWED -> 0.96F;
                 case STATE_STALKING -> 0.88F;
                 case STATE_EMERGING -> Mth.clamp(1.0F - (st / (float) EMERGE_DURATION), 0.0F, 1.0F);
-                case STATE_EXPOSED -> 0.0F;
+                case STATE_EXPOSED, STATE_DASH_WINDUP, STATE_DASHING -> 0.0F;
                 case STATE_RETREATING -> Mth.clamp(st / (float) RETREAT_DURATION, 0.0F, 1.0F);
                 default -> 0.0F;
             };
@@ -187,6 +196,7 @@ public final class TheBurrowerEntity extends Monster {
         int atk = getAttackTick();
         if (atk > 0) this.entityData.set(DATA_ATTACK_TICK, atk - 1);
         if (this.ambushCooldownTicks > 0) this.ambushCooldownTicks--;
+        if (this.dashCooldownTicks > 0) this.dashCooldownTicks--;
 
         switch (state) {
             case STATE_BURROWED -> tickBurrowed(serverLevel);
@@ -194,6 +204,8 @@ public final class TheBurrowerEntity extends Monster {
             case STATE_EMERGING -> tickEmerging(serverLevel, stateTick);
             case STATE_EXPOSED -> tickExposed(serverLevel, stateTick);
             case STATE_RETREATING -> tickRetreating(serverLevel, stateTick);
+            case STATE_DASH_WINDUP -> tickDashWindup(serverLevel, stateTick);
+            case STATE_DASHING -> tickDashing(serverLevel, stateTick);
         }
     }
 
@@ -281,22 +293,105 @@ public final class TheBurrowerEntity extends Monster {
         }
 
         if (stateTick >= EMERGE_DURATION) {
+            this.exposedElapsedTicks = 0;
+            this.dashCooldownTicks = 35;
             setBurrowState(STATE_EXPOSED);
         }
     }
 
     private void tickExposed(ServerLevel level, int stateTick) {
+        this.exposedElapsedTicks++;
         LivingEntity target = this.getTarget();
         if (target == null || !target.isAlive() || (target instanceof Player p && (p.isCreative() || p.isSpectator()))) {
-            if (stateTick >= 40) {
+            if (this.exposedElapsedTicks >= 40) {
                 beginBurrowRetreat(level);
             }
             return;
         }
 
+        // Dash gap-closer skill: if player tries to kite at mid-range (4.8..16.5 blocks), charge & dash right into them!
+        double distSq = this.distanceToSqr(target);
+        if (this.dashCooldownTicks <= 0 && this.onGround()
+                && distSq >= 4.8D * 4.8D && distSq <= 16.5D * 16.5D
+                && this.hasLineOfSight(target)) {
+            Vec3 diff = target.position().subtract(this.position());
+            double hLen = Math.max(0.001D, Math.hypot(diff.x, diff.z));
+            this.dashDirX = diff.x / hLen;
+            this.dashDirZ = diff.z / hLen;
+            this.dashHitLanded = false;
+            this.getNavigation().stop();
+            setBurrowState(STATE_DASH_WINDUP);
+            level.playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 0.85F, 0.78F);
+            return;
+        }
+
         // After the vulnerable combat window expires, dig back underground to reset the ambush loop!
-        if (stateTick >= EXPOSED_DURATION && this.onGround()) {
+        if (this.exposedElapsedTicks >= EXPOSED_DURATION && this.onGround()) {
             beginBurrowRetreat(level);
+        }
+    }
+
+    private void tickDashWindup(ServerLevel level, int stateTick) {
+        this.exposedElapsedTicks++;
+        this.getNavigation().stop();
+        this.setDeltaMovement(0.0D, Math.min(0.0D, this.getDeltaMovement().y), 0.0D);
+
+        LivingEntity target = this.getTarget();
+        if (target != null && target.isAlive()) {
+            this.getLookControl().setLookAt(target, 60.0F, 40.0F);
+            Vec3 diff = target.position().subtract(this.position());
+            double hLen = Math.max(0.001D, Math.hypot(diff.x, diff.z));
+            this.dashDirX = diff.x / hLen;
+            this.dashDirZ = diff.z / hLen;
+        }
+
+        if (stateTick % 2 == 0) {
+            spawnGroundTremor(level, 6, false);
+        }
+
+        if (stateTick >= DASH_WINDUP_DURATION) {
+            setBurrowState(STATE_DASHING);
+            this.dashCooldownTicks = 95;
+            this.entityData.set(DATA_ATTACK_TICK, 14);
+            this.setDeltaMovement(this.dashDirX * 1.15D, 0.16D, this.dashDirZ * 1.15D);
+            this.needsSync = true;
+            level.playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.RAVAGER_ATTACK, SoundSource.HOSTILE, 1.0F, 0.72F);
+        }
+    }
+
+    private void tickDashing(ServerLevel level, int stateTick) {
+        this.exposedElapsedTicks++;
+        // Maintain fierce forward charge momentum
+        double speed = stateTick < 9 ? 1.12D : 0.72D;
+        this.setDeltaMovement(this.dashDirX * speed, this.getDeltaMovement().y, this.dashDirZ * speed);
+        this.needsSync = true;
+
+        if (stateTick % 2 == 0) {
+            spawnGroundTremor(level, 7, stateTick % 4 == 0);
+        }
+
+        if (!this.dashHitLanded) {
+            float dashDmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.10F;
+            for (Player victim : level.players()) {
+                if (!victim.isAlive() || victim.isCreative() || victim.isSpectator()) continue;
+                if (this.distanceToSqr(victim) <= 2.65D * 2.65D) {
+                    this.dashHitLanded = true;
+                    if (victim.hurtServer(level, this.damageSources().mobAttack(this), dashDmg)) {
+                        AbyssMobUtils.applyCrimsonBlight(victim, this, 120, 0);
+                        victim.push(this.dashDirX * 0.95D, 0.34D, this.dashDirZ * 0.95D);
+                        victim.syncVelocity = true;
+                    }
+                    this.playSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1.0F, 0.65F);
+                    setBurrowState(STATE_EXPOSED);
+                    return;
+                }
+            }
+        }
+
+        if (stateTick >= DASH_DURATION || this.horizontalCollision) {
+            setBurrowState(STATE_EXPOSED);
         }
     }
 

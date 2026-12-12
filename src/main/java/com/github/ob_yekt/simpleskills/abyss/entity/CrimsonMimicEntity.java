@@ -114,20 +114,19 @@ public final class CrimsonMimicEntity extends Monster {
                                                EntitySpawnReason reason, BlockPos pos, RandomSource random) {
         if (!AbyssMobUtils.canSpawnInAbyss(level, pos, reason)) return false;
         if (reason == EntitySpawnReason.SPAWN_ITEM_USE || reason == EntitySpawnReason.COMMAND) return true;
-        // Must spawn directly on or adjacent to a plain RED_CRYSTAL_BLOCK (never budding crystal, never stone floor!)
-        boolean hasPlainCrystal = isPlainRedCrystalBlock(level.getBlockState(pos.below()));
-        if (!hasPlainCrystal) {
-            for (BlockPos near : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 2, 2))) {
-                if (isPlainRedCrystalBlock(level.getBlockState(near))) {
-                    hasPlainCrystal = true;
-                    break;
-                }
-            }
-        }
-        if (!hasPlainCrystal) return false;
-        // Keep Mimics rare & well spaced (max 1 per 28-block radius)
+        // Strict: ONLY on plain RED_CRYSTAL_BLOCK (never budding crystal, never stone!)
+        if (!isPlainRedCrystalBlock(level.getBlockState(pos.below()))) return false;
         return level.getEntitiesOfClass(CrimsonMimicEntity.class,
-                new net.minecraft.world.phys.AABB(pos).inflate(28.0D)).isEmpty();
+                new net.minecraft.world.phys.AABB(pos).inflate(26.0D)).isEmpty();
+    }
+
+    /** Directly places and latches this Mimic flush onto a specific plain RED_CRYSTAL_BLOCK face. */
+    public void attachToCrystalFace(BlockPos airPos, Direction outwardFace) {
+        setAttachFace(outwardFace);
+        this.attachInitialized = true;
+        this.setMimicState(STATE_CAMOUFLAGED);
+        this.setNoGravity(outwardFace != Direction.UP);
+        this.setPos(airPos.getX() + 0.5D, airPos.getY(), airPos.getZ() + 0.5D);
     }
 
     @Override

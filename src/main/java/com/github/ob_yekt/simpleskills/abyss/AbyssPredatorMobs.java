@@ -87,8 +87,9 @@ public final class AbyssPredatorMobs {
         var abyssBiomes = BiomeSelectors.foundInOverworld()
                 .or(BiomeSelectors.includeByKey(AbyssWorldgen.CRIMSON_CRYSTAL_BIOME));
 
-        // Tuned natural Abyss spawn weights + strict spacing caps in each mob's spawn rules
-        BiomeModifications.addSpawn(abyssBiomes, MobCategory.MONSTER, CrimsonMimicEntity.TYPE, 8, 1, 1);
+        // Mimics spawn strictly on exposed faces of plain RED_CRYSTAL_BLOCK via CrimsonMimicSpawner;
+        // Watcher and Burrower spawn naturally in The Abyss with strict territorial spacing caps.
+        CrimsonMimicSpawner.register();
         BiomeModifications.addSpawn(abyssBiomes, MobCategory.MONSTER, TheWatcherEntity.TYPE, 4, 1, 1);
         BiomeModifications.addSpawn(abyssBiomes, MobCategory.MONSTER, TheBurrowerEntity.TYPE, 4, 1, 1);
 

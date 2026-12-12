@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 
@@ -57,6 +58,12 @@ public final class CrimsonMimicRenderer
             return;
         }
         super.setupRotations(state, poseStack, bodyRot, scale);
+    }
+
+    @Override
+    protected int getBlockLightLevel(CrimsonMimicEntity entity, BlockPos pos) {
+        // Match the subtle self-luminous glow of Abyssal red crystals in dark caverns
+        return Math.max(super.getBlockLightLevel(entity, pos), 9);
     }
 
     @Override

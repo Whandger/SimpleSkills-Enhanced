@@ -35,6 +35,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -61,7 +62,7 @@ public final class TheWatcherEntity extends Monster {
     private static final int STARE_RETREAT_TICKS = 35;     // ~1.75s before backing away for 15s
     private static final int RETREAT_DURATION_TICKS = 300; // 15 seconds backing away before resuming pursuit
     private static final int REPOSITION_UNSEEN_TICKS = 150; // 7.5s out of sight before silent vantage move
-    private static final double HUNT_SPEED_MODIFIER = 3.25D; // 2x faster terrifying sprint while attacking!
+    private static final double HUNT_SPEED_MODIFIER = 2.65D; // Fast predatory sprint with clean close-range braking
 
     public static final EntityType<TheWatcherEntity> TYPE = registerType();
 
@@ -80,6 +81,7 @@ public final class TheWatcherEntity extends Monster {
     private int unseenTicks;
     private int repositionCooldown;
     private int retreatTicksRemaining;
+    private int pillarLeapCooldown;
     private boolean warningActive;
     @Nullable private BlockPos retreatTargetPos;
 
@@ -142,7 +144,9 @@ public final class TheWatcherEntity extends Monster {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, HUNT_SPEED_MODIFIER, true) {
+        // Close-range melee goal uses controlled speed to prevent 1-block overshoot jitter;
+        // long-range hunting sprint speed (HUNT_SPEED_MODIFIER) is driven by tickHunting().
+        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.05D, true) {
             @Override
             public boolean canUse() {
                 return getWatcherState() == STATE_HUNTING && super.canUse();
@@ -194,6 +198,7 @@ public final class TheWatcherEntity extends Monster {
         int atk = getAttackTick();
         if (atk > 0) this.entityData.set(DATA_ATTACK_TICK, atk - 1);
         if (this.repositionCooldown > 0) this.repositionCooldown--;
+        if (this.pillarLeapCooldown > 0) this.pillarLeapCooldown--;
 
         Player subject = findTrackedPlayer(serverLevel);
         if (subject == null) {
@@ -364,15 +369,64 @@ public final class TheWatcherEntity extends Monster {
             this.setTarget(null);
             return;
         }
-        if (this.tickCount % 4 == 0) {
+
+        double dx = subject.getX() - this.getX();
+        double dy = subject.getY() - this.getY();
+        double dz = subject.getZ() - this.getZ();
+        double horizDistSq = dx * dx + dz * dz;
+
+        this.getLookControl().setLookAt(subject, 60.0F, 60.0F);
+
+        // Anti-pillar leap: if the player builds a 2–4 block tower above The Watcher, leap straight up onto them!
+        if (dy > 1.35D && horizDistSq <= 6.5D * 6.5D && this.onGround() && this.pillarLeapCooldown <= 0) {
+            double clampedRise = Mth.clamp(dy + 0.95D, 2.2D, 5.2D);
+            double vy = Math.sqrt(2.0D * 0.08D * clampedRise);
+            double hLen = Math.max(0.001D, Math.sqrt(horizDistSq));
+            double hSpeed = Mth.clamp(hLen * 0.14D, 0.20D, 0.48D);
+            this.setDeltaMovement(dx / hLen * hSpeed, vy, dz / hLen * hSpeed);
+            this.needsSync = true;
+            this.pillarLeapCooldown = 32;
+            this.getNavigation().stop();
+        } else if (horizDistSq <= 2.35D * 2.35D && Math.abs(dy) <= 1.8D) {
+            // Stop rapid side-to-side overshoot/jitter at 1-block melee range so the player can fight it cleanly!
+            this.getNavigation().stop();
+            Vec3 vel = this.getDeltaMovement();
+            this.setDeltaMovement(vel.x * 0.25D, vel.y, vel.z * 0.25D);
+        } else if (horizDistSq > 2.6D * 2.6D && this.tickCount % 4 == 0) {
             this.getNavigation().moveTo(subject, HUNT_SPEED_MODIFIER);
         }
+
         // Faint dark smoke trail while sprinting silently
         if (this.tickCount % 6 == 0) {
             level.sendParticles(ParticleTypes.SMOKE,
                     this.getX(), this.getY() + 0.9D, this.getZ(),
                     1, 0.20D, 0.45D, 0.20D, 0.005D);
         }
+    }
+
+    // --- Transcendent Legs ("Phantom Stride") innate mobility on The Watcher ---
+
+    @Override
+    public float maxUpStep() {
+        return Math.max(super.maxUpStep(), 1.25F);
+    }
+
+    @Override
+    protected float getBlockSpeedFactor() {
+        BlockPos below = BlockPos.containing(this.getX(), this.getBoundingBox().minY - 0.2D, this.getZ());
+        BlockState state = this.level().getBlockState(below);
+        if (state.is(Blocks.SOUL_SAND) || state.is(Blocks.HONEY_BLOCK)) {
+            return 1.0F;
+        }
+        return super.getBlockSpeedFactor();
+    }
+
+    @Override
+    public void makeStuckInBlock(BlockState state, Vec3 motionMultiplier) {
+        if (state.is(Blocks.COBWEB) || state.is(Blocks.POWDER_SNOW) || state.is(Blocks.SWEET_BERRY_BUSH)) {
+            return;
+        }
+        super.makeStuckInBlock(state, motionMultiplier);
     }
 
     private void beginHunting(Player target) {
@@ -531,6 +585,12 @@ public final class TheWatcherEntity extends Monster {
             }
         }
         return closest;
+    }
+
+    @Override
+    protected AABB getAttackBoundingBox(double horizontalExpansion) {
+        // 1.5x melee reach to match The Watcher's long Abyssal arms
+        return super.getAttackBoundingBox(horizontalExpansion * 1.5D);
     }
 
     @Override
