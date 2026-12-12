@@ -33,13 +33,13 @@ import net.minecraft.world.level.levelgen.feature.trunkplacers.CherryTrunkPlacer
 /**
  * Chunk-safe deterministic generator for the Aetherial Sanctuary archipelago:
  * <ul>
- *   <li>Multi-harmonic terraced floating islands with sculpted rock/calcite stalactite keels,
- *       southern reflecting lagoon, cascading waterfalls, and solid Refractor undersides.</li>
+ *   <li>Multi-harmonic terraced floating islands with sculpted undersides, southern reflecting
+ *       lagoon, cascading waterfalls, and solid Refractor hulls attached directly beneath and
+ *       along the outer cliff flanks.</li>
  *   <li>Arched white-and-gold marble bridges linking the islands and spanning the lagoon.</li>
  *   <li>Classical satellite gazebos and circular marble rotundas.</li>
  *   <li>Vanilla Minecraft 26.3 {@link CherryTrunkPlacer} + {@link CherryFoliagePlacer} golden trees
  *       with Ivory Log trunks and luminous Golden Leaves.</li>
- *   <li>Open-top intangible Refractor veil cup wrapping the entire archipelago from below and sides.</li>
  * </ul>
  */
 public record AetherialSanctuaryFeature() implements Feature {
@@ -138,9 +138,6 @@ public record AetherialSanctuaryFeature() implements Feature {
             changed |= decorateIsland(level, generator, seed, island, chunkX, chunkZ);
         }
 
-        // 4. Open-top intangible Refractor veil cup around the entire archipelago
-        changed |= generateRefractorVeilCup(level, layout, chunkX, chunkZ);
-
         return changed;
     }
 
@@ -159,6 +156,8 @@ public record AetherialSanctuaryFeature() implements Feature {
         BlockState diorite = Blocks.DIORITE.defaultBlockState();
         BlockState marble = AetherialContent.CELESTIAL_MARBLE.defaultBlockState();
         BlockState lantern = AetherialContent.AETHERIAL_LANTERN.defaultBlockState();
+        BlockState refractorSolid = AetherialContent.REFRACTOR_BLOCK.defaultBlockState()
+                .setValue(RefractorBlock.OCCLUDE_MODE, RefractorBlock.MODE_SOLID);
         BlockState water = AetherialContent.PRISMATIC_WATER_BLOCK.defaultBlockState();
 
         for (int x = minX; x < minX + 16; x++) {
@@ -167,7 +166,7 @@ public record AetherialSanctuaryFeature() implements Feature {
                 if (norm > 1.0) continue;
 
                 int topY = AetherialWorldgen.surfaceY(island, x, z);
-                int botY = AetherialWorldgen.bottomY(island, x, z, topY, norm);
+                int botY = Math.min(AetherialWorldgen.bottomY(island, x, z, topY, norm), topY - 1);
                 boolean inTemple = island.main() && AetherialWorldgen.isInsideTempleFootprint(seed, x, z, 0);
 
                 // Check lagoon basin on the main island
@@ -180,26 +179,62 @@ public record AetherialSanctuaryFeature() implements Feature {
                         && Math.hypot(x - island.centerX(), z - island.centerZ()) <= 4.6;
                 if (isSpringPool) {
                     topY = island.topY() - 2;
+                    botY = Math.min(botY, topY - 1);
                 }
 
-                for (int y = botY; y <= topY; y++) {
+                // Inspect 8 neighbors to make the Refractor underside & outer border cladding 100% watertight
+                boolean onOuterBorder = false;
+                int highestNeighborBotY = botY;
+                int highestNeighborTopY = topY;
+                for (int ox = -1; ox <= 1; ox++) {
+                    for (int oz = -1; oz <= 1; oz++) {
+                        if (ox == 0 && oz == 0) continue;
+                        int nx = x + ox;
+                        int nz = z + oz;
+                        double nNorm = AetherialWorldgen.normalizedIslandDistance(island, nx, nz);
+                        if (nNorm > 1.0) {
+                            onOuterBorder = true;
+                        } else {
+                            int nTop = AetherialWorldgen.surfaceY(island, nx, nz);
+                            boolean nSpring = island.role() == AetherialWorldgen.IslandRole.SPRING_SE
+                                    && Math.hypot(nx - island.centerX(), nz - island.centerZ()) <= 4.6;
+                            if (nSpring) nTop = island.topY() - 1;
+                            else if (island.main()
+                                    && !AetherialWorldgen.isInsideTempleFootprint(seed, nx, nz, 0)
+                                    && nTop < AetherialWorldgen.LAGOON_WATER_Y
+                                    && (nz - island.centerZ()) > 12) {
+                                nTop = AetherialWorldgen.LAGOON_WATER_Y;
+                            }
+                            int nBot = Math.min(AetherialWorldgen.bottomY(island, nx, nz, nTop, nNorm), nTop - 1);
+                            highestNeighborBotY = Math.max(highestNeighborBotY, nBot);
+                            highestNeighborTopY = Math.max(highestNeighborTopY, nTop);
+                        }
+                    }
+                }
+
+                int colTopY = onOuterBorder ? Math.max(topY, highestNeighborTopY) : topY;
+
+                for (int y = botY; y <= colTopY; y++) {
                     pos.set(x, y, z);
                     // Preserve Colossal Temple blocks already generated during SURFACE_STRUCTURES
                     if (inTemple && isTempleBlock(level.getBlockState(pos))) continue;
 
+                    boolean onBottomHull = (y <= botY + 1) || (y < highestNeighborBotY);
+                    boolean onSideHull = onOuterBorder || (norm >= 0.88 && y < topY);
+
                     BlockState state;
-                    if (y == topY) {
+                    if (onBottomHull || onSideHull) {
+                        state = refractorSolid;
+                    } else if (y == topY) {
                         if (isLagoon || isSpringPool) {
                             state = ((x + z) % 5 == 0 && norm < 0.75) ? lantern : marble;
-                        } else if (norm > 0.93) {
-                            state = calcite;
                         } else {
                             state = grass;
                         }
                     } else if (y >= topY - 3) {
                         state = dirt;
                     } else {
-                        // Stratified pale celestial stone/calcite/diorite underside
+                        // Stratified pale celestial stone/calcite/diorite interior
                         long h = AetherialWorldgen.mix64(seed ^ (x * 341873128712L) ^ (y * 132897987541L) ^ (z * 42317861L));
                         int band = (int) Math.floorMod(h, 10);
                         if (y <= botY + 4 || band < 3) state = calcite;
@@ -211,7 +246,7 @@ public record AetherialSanctuaryFeature() implements Feature {
                 }
 
                 // Fill reflecting lagoon & spring pool water
-                if (isLagoon) {
+                if (!onOuterBorder && isLagoon) {
                     for (int y = topY + 1; y <= AetherialWorldgen.LAGOON_WATER_Y; y++) {
                         pos.set(x, y, z);
                         if (!isTempleBlock(level.getBlockState(pos))) {
@@ -219,7 +254,7 @@ public record AetherialSanctuaryFeature() implements Feature {
                             placed = true;
                         }
                     }
-                } else if (isSpringPool) {
+                } else if (!onOuterBorder && isSpringPool) {
                     for (int y = topY + 1; y <= island.topY() - 1; y++) {
                         pos.set(x, y, z);
                         level.setBlock(pos, water, 2);
@@ -227,13 +262,13 @@ public record AetherialSanctuaryFeature() implements Feature {
                     }
                 }
 
-                // Waterfalls spilling gracefully over selected cliff rims (halted above the bottom veil!)
-                if (island.hasWaterfall() && norm >= 0.88 && norm <= 1.0) {
+                // Waterfalls spilling gracefully inside the rim without poking through the outer Refractor hull
+                if (island.hasWaterfall() && norm >= 0.84 && norm <= 0.94 && !onOuterBorder) {
                     double theta = Math.atan2(z - island.centerZ(), x - island.centerX());
                     double angDiff = Math.abs(wrapAngle(theta - island.waterfallAngle()));
                     if (angDiff < (island.main() ? 0.10 : 0.16)) {
                         int fallTop = island.main() ? AetherialWorldgen.LAGOON_WATER_Y : topY;
-                        int fallBottom = AetherialWorldgen.VEIL_FLOOR_Y + 4;
+                        int fallBottom = Math.max(botY + 2, fallTop - 10);
                         for (int y = fallTop; y >= fallBottom; y--) {
                             pos.set(x, y, z);
                             BlockState cur = level.getBlockState(pos);
@@ -270,6 +305,8 @@ public record AetherialSanctuaryFeature() implements Feature {
                 .setValue(SlabBlock.TYPE, SlabType.TOP);
         BlockState pillar = AetherialContent.CELESTIAL_QUARTZ_PILLAR.defaultBlockState();
         BlockState lantern = AetherialContent.AETHERIAL_LANTERN.defaultBlockState();
+        BlockState refractorSolid = AetherialContent.REFRACTOR_BLOCK.defaultBlockState()
+                .setValue(RefractorBlock.OCCLUDE_MODE, RefractorBlock.MODE_SOLID);
 
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         boolean placed = false;
@@ -301,9 +338,26 @@ public record AetherialSanctuaryFeature() implements Feature {
                 pos.set(wx, deckY, wz);
                 level.setBlock(pos, edge ? gilded : marble, 2);
 
-                // Under-arch structural rib
+                // Under-arch structural rib + Refractor underside/flank cladding
                 pos.set(wx, deckY - 1, wz);
                 level.setBlock(pos, edge ? marbleBricks : slabTop, 2);
+                pos.set(wx, deckY - 2, wz);
+                if (level.getBlockState(pos).isAir()) {
+                    level.setBlock(pos, refractorSolid, 2);
+                }
+                if (edge) {
+                    int outerW = w < 0 ? w - 1 : w + 1;
+                    int owx = (int) Math.round(cx + px * outerW);
+                    int owz = (int) Math.round(cz + pz * outerW);
+                    if (inChunk(owx, owz, chunkX, chunkZ)) {
+                        for (int ry = deckY - 2; ry <= deckY - 1; ry++) {
+                            pos.set(owx, ry, owz);
+                            if (level.getBlockState(pos).isAir()) {
+                                level.setBlock(pos, refractorSolid, 2);
+                            }
+                        }
+                    }
+                }
 
                 // Classical balustrade railing + end lantern posts
                 if (edge) {
@@ -528,7 +582,13 @@ public record AetherialSanctuaryFeature() implements Feature {
 
                 // Keep generous clearance from cliff edges, Colossal Temple, pavilions, and lagoon
                 double norm = AetherialWorldgen.normalizedIslandDistance(island, tx, tz);
-                if (norm > 0.78) continue;
+                if (norm > 0.65) continue;
+                if (AetherialWorldgen.normalizedIslandDistance(island, tx + 5, tz) > 0.95
+                        || AetherialWorldgen.normalizedIslandDistance(island, tx - 5, tz) > 0.95
+                        || AetherialWorldgen.normalizedIslandDistance(island, tx, tz + 5) > 0.95
+                        || AetherialWorldgen.normalizedIslandDistance(island, tx, tz - 5) > 0.95) {
+                    continue;
+                }
                 if (island.main()) {
                     if (AetherialWorldgen.isInsideTempleFootprint(seed, tx, tz, 6)) continue;
                     // Keep clear of central lagoon & south bridge approach
@@ -591,60 +651,6 @@ public record AetherialSanctuaryFeature() implements Feature {
                 };
                 level.setBlock(pos, plant, 2);
                 placed = true;
-            }
-        }
-        return placed;
-    }
-
-    /**
-     * Places the open-top intangible Refractor veil cup around the entire archipelago:
-     * <ul>
-     *   <li>Bottom sky disc at {@code VEIL_FLOOR_Y} (downward-facing occlusion only, preventing gaps between islands from leaking).</li>
-     *   <li>1-block-thick curved outer perimeter wall from {@code VEIL_FLOOR_Y} to {@code VEIL_TOP_Y} (outward-facing occlusion only).</li>
-     *   <li>Completely open top so flying above reveals the golden islands & Colossal Temple progressively and naturally.</li>
-     * </ul>
-     */
-    private static boolean generateRefractorVeilCup(WorldGenLevel level,
-                                                    AetherialWorldgen.SanctuaryLayout layout,
-                                                    int chunkX, int chunkZ) {
-        int minX = chunkX << 4;
-        int minZ = chunkZ << 4;
-        boolean placed = false;
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        BlockState downVeil = AetherialContent.REFRACTOR_BLOCK.defaultBlockState()
-                .setValue(RefractorBlock.OCCLUDE_MODE, RefractorBlock.MODE_VEIL_DOWN);
-
-        double rx = AetherialWorldgen.VEIL_RX;
-        double rz = AetherialWorldgen.VEIL_RZ;
-        double innerWallThreshold = 1.0 - (2.25 / Math.min(rx, rz));
-
-        for (int x = minX; x < minX + 16; x++) {
-            for (int z = minZ; z < minZ + 16; z++) {
-                double dx = x - layout.centerX();
-                double dz = z - layout.centerZ();
-                double nd = Math.hypot(dx / rx, dz / rz);
-                if (nd > 1.0) continue;
-
-                // 1. Horizontal bottom veil disc closing every gap between islands from below
-                pos.set(x, AetherialWorldgen.VEIL_FLOOR_Y, z);
-                if (level.getBlockState(pos).isAir()) {
-                    level.setBlock(pos, downVeil, 2);
-                    placed = true;
-                }
-
-                // 2. Vertical curved outer veil wall hiding the archipelago & Colossal Temple from every side
-                if (nd >= innerWallThreshold) {
-                    int mode = RefractorBlock.veilModeForOffset(dx, dz);
-                    BlockState wallVeil = AetherialContent.REFRACTOR_BLOCK.defaultBlockState()
-                            .setValue(RefractorBlock.OCCLUDE_MODE, mode);
-                    for (int y = AetherialWorldgen.VEIL_FLOOR_Y + 1; y <= AetherialWorldgen.VEIL_TOP_Y; y++) {
-                        pos.set(x, y, z);
-                        if (level.getBlockState(pos).isAir()) {
-                            level.setBlock(pos, wallVeil, 2);
-                            placed = true;
-                        }
-                    }
-                }
             }
         }
         return placed;
