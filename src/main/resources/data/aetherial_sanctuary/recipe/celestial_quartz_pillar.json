@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "Q",
+    "Q"
+  ],
+  "key": {
+    "Q": "aetherial_sanctuary:celestial_quartz_block"
+  },
+  "result": {
+    "id": "aetherial_sanctuary:celestial_quartz_pillar",
+    "count": 2
+  }
+}

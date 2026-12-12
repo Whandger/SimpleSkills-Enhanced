@@ -9,6 +9,7 @@ import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalItems;
 import com.github.ob_yekt.simpleskills.celestial.CelestialAltarContent;
 import com.github.ob_yekt.simpleskills.grinder.OreGrinderContent;
 import com.github.ob_yekt.simpleskills.cooking.FryingPanContent;
+import com.github.ob_yekt.simpleskills.aetherial.AetherialContent;
 import com.github.ob_yekt.simpleskills.shields.GlowstoneShields;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -52,6 +53,7 @@ public final class SimpleSkillsCreativeTab {
                     for (var katana : AbyssalKatanaItems.creativeItems()) output.accept(katana);
                     for (var egg : AbyssPredatorMobs.creativeItems()) output.accept(egg);
                     for (var crimsonItem : CrimsonCrystalItems.creativeItems()) output.accept(crimsonItem);
+                    for (var sanctuaryItem : AetherialContent.creativeItems()) output.accept(sanctuaryItem);
                 })
                 .build();
 

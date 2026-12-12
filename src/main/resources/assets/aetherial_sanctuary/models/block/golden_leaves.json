@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/leaves",
+  "textures": {
+    "all": "aetherial_sanctuary:block/golden_leaves"
+  }
+}

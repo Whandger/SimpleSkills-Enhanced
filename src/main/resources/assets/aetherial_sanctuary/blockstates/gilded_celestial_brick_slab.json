@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "aetherial_sanctuary:block/gilded_celestial_brick_slab"
+    },
+    "type=double": {
+      "model": "aetherial_sanctuary:block/gilded_celestial_bricks"
+    },
+    "type=top": {
+      "model": "aetherial_sanctuary:block/gilded_celestial_brick_slab_top"
+    }
+  }
+}

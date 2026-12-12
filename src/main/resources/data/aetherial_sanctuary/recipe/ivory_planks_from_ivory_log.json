@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [ "aetherial_sanctuary:ivory_log" ],
+  "result": {
+    "id": "aetherial_sanctuary:ivory_planks",
+    "count": 4
+  }
+}

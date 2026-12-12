@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "axis=y": { "model": "aetherial_sanctuary:block/celestial_quartz_pillar" },
+    "axis=x": { "model": "aetherial_sanctuary:block/celestial_quartz_pillar", "x": 90, "y": 90 },
+    "axis=z": { "model": "aetherial_sanctuary:block/celestial_quartz_pillar", "x": 90 }
+  }
+}

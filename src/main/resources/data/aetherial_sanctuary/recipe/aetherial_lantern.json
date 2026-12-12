@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "GMG",
+    "MLM",
+    "GMG"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "M": "aetherial_sanctuary:celestial_marble",
+    "L": "minecraft:glowstone"
+  },
+  "result": {
+    "id": "aetherial_sanctuary:aetherial_lantern",
+    "count": 2
+  }
+}

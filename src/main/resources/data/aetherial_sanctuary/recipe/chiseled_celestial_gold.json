@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "G",
+    "M",
+    "G"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "M": "aetherial_sanctuary:celestial_marble_slab"
+  },
+  "result": {
+    "id": "aetherial_sanctuary:chiseled_celestial_gold",
+    "count": 1
+  }
+}

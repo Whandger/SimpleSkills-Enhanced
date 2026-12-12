@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "BBB"
+  ],
+  "key": {
+    "B": "aetherial_sanctuary:celestial_quartz_block"
+  },
+  "result": {
+    "id": "aetherial_sanctuary:celestial_quartz_slab",
+    "count": 6
+  }
+}

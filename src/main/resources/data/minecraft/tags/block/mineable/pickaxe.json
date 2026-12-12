@@ -42,6 +42,22 @@
     "simpleskills:red_crystal_cluster",
     "simpleskills:large_red_crystal_bud",
     "simpleskills:medium_red_crystal_bud",
-    "simpleskills:small_red_crystal_bud"
+    "simpleskills:small_red_crystal_bud",
+    "aetherial_sanctuary:celestial_quartz_block",
+    "aetherial_sanctuary:celestial_quartz_pillar",
+    "aetherial_sanctuary:celestial_quartz_slab",
+    "aetherial_sanctuary:celestial_quartz_stairs",
+    "aetherial_sanctuary:celestial_marble",
+    "aetherial_sanctuary:celestial_marble_slab",
+    "aetherial_sanctuary:celestial_marble_stairs",
+    "aetherial_sanctuary:celestial_marble_bricks",
+    "aetherial_sanctuary:celestial_marble_brick_slab",
+    "aetherial_sanctuary:celestial_marble_brick_stairs",
+    "aetherial_sanctuary:celestial_marble_brick_wall",
+    "aetherial_sanctuary:gilded_celestial_bricks",
+    "aetherial_sanctuary:gilded_celestial_brick_slab",
+    "aetherial_sanctuary:gilded_celestial_brick_stairs",
+    "aetherial_sanctuary:chiseled_celestial_gold",
+    "aetherial_sanctuary:aetherial_lantern"
   ]
 }

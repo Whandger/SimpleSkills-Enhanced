@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/wall_inventory",
+  "textures": {
+    "wall": "aetherial_sanctuary:block/celestial_marble_bricks"
+  }
+}

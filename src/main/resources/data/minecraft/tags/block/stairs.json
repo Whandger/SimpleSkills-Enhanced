@@ -2,6 +2,10 @@
   "replace": false,
   "values": [
     "simpleskills:abyssal_brick_stairs",
-    "simpleskills:abyssal_tile_stairs"
+    "simpleskills:abyssal_tile_stairs",
+    "aetherial_sanctuary:celestial_quartz_stairs",
+    "aetherial_sanctuary:celestial_marble_stairs",
+    "aetherial_sanctuary:celestial_marble_brick_stairs",
+    "aetherial_sanctuary:gilded_celestial_brick_stairs"
   ]
 }

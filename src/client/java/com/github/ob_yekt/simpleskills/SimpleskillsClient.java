@@ -62,10 +62,16 @@ import net.minecraft.client.renderer.special.SpecialModelRenderers;
 import net.minecraft.resources.Identifier;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.api.ClientModInitializer;
+import com.github.ob_yekt.simpleskills.aetherial.AetherialContent;
+import com.github.ob_yekt.simpleskills.aetherial.RefractorOcclusionRenderer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderingRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.renderer.block.FluidModel;
+import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.network.chat.Component;
 
 public class SimpleskillsClient implements ClientModInitializer {
@@ -251,7 +257,23 @@ public class SimpleskillsClient implements ClientModInitializer {
             )
         );
 
+        ClientChunkEvents.CHUNK_LOAD.register(RefractorOcclusionRenderer::onChunkLoad);
+        ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) ->
+                RefractorOcclusionRenderer.onChunkUnload(chunk.getPos().x(), chunk.getPos().z()));
+
+        FluidRenderingRegistry.register(
+                AetherialContent.PRISMATIC_WATER,
+                AetherialContent.FLOWING_PRISMATIC_WATER,
+                new FluidModel.Unbaked(
+                        new Material(Identifier.fromNamespaceAndPath(AetherialContent.NAMESPACE, "block/prismatic_water_still")),
+                        new Material(Identifier.fromNamespaceAndPath(AetherialContent.NAMESPACE, "block/prismatic_water_flow")),
+                        new Material(Identifier.fromNamespaceAndPath(AetherialContent.NAMESPACE, "block/prismatic_water_overlay")),
+                        null
+                )
+        );
+
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            RefractorOcclusionRenderer.clear();
             KatanaClientStanceState.clear();
             CelestialAltarAnimationController.reset();
             GatheringSpeed.resetClientLevels();
