@@ -62,8 +62,10 @@ public final class CrimsonMimicRenderer
 
     @Override
     protected int getBlockLightLevel(CrimsonMimicEntity entity, BlockPos pos) {
-        // Match the subtle self-luminous glow of Abyssal red crystals in dark caverns
-        return Math.max(super.getBlockLightLevel(entity, pos), 9);
+        // Match real large_red_crystal_bud (13) while camouflaged, and red_crystal_cluster (15) while telegraphing/pouncing
+        int minLight = (entity.getMimicState() == CrimsonMimicEntity.STATE_PREPARING
+                || entity.getMimicState() == CrimsonMimicEntity.STATE_POUNCING) ? 15 : 13;
+        return Math.max(super.getBlockLightLevel(entity, pos), minLight);
     }
 
     @Override

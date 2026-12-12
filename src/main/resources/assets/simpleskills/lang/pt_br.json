@@ -924,5 +924,7 @@
   "item.simpleskills.abyssal_bow": "Arco do Abismo",
   "item.simpleskills.abyssal_bow.tooltip.damage": "Dispara flechas mais fortes e rápidas que um arco comum.",
   "item.simpleskills.abyssal_bow.tooltip.blight": "Aplica Praga Carmesim ao atingir.",
-  "gui.simpleskills.settings.level.material.abyssal_bow": "Arco do Abismo"
+  "gui.simpleskills.settings.level.material.abyssal_bow": "Arco do Abismo",
+  "death.attack.simpleskills.crimson_blight": "%1$s foi consumido pela Praga do Cristal Carmesim",
+  "death.attack.simpleskills.crimson_blight.player": "%1$s sucumbiu à Praga do Cristal Carmesim enquanto lutava contra %2$s"
 }

@@ -2,6 +2,7 @@ package com.github.ob_yekt.simpleskills.abyss.entity;
 
 import com.github.ob_yekt.simpleskills.Simpleskills;
 import java.util.List;
+import java.util.UUID;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -84,6 +85,7 @@ public final class TheWatcherEntity extends Monster {
     private int pillarLeapCooldown;
     private boolean warningActive;
     @Nullable private BlockPos retreatTargetPos;
+    @Nullable private UUID focusedPlayerUuid;
 
     public TheWatcherEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -165,6 +167,12 @@ public final class TheWatcherEntity extends Monster {
     public int getStareTicks() { return this.entityData.get(DATA_STARE_TICKS); }
     public int getGlowTicks() { return this.entityData.get(DATA_GLOW_TICKS); }
     public int getAttackTick() { return this.entityData.get(DATA_ATTACK_TICK); }
+    @Nullable public UUID getFocusedPlayerUuid() { return this.focusedPlayerUuid; }
+
+    private void clearFocus() {
+        this.focusedPlayerUuid = null;
+        this.setTarget(null);
+    }
 
     private void setWatcherState(int state) {
         this.entityData.set(DATA_WATCHER_STATE, state);
@@ -202,13 +210,15 @@ public final class TheWatcherEntity extends Monster {
 
         Player subject = findTrackedPlayer(serverLevel);
         if (subject == null) {
-            this.setTarget(null);
+            clearFocus();
             if (getWatcherState() != STATE_OBSERVING) {
                 setWatcherState(STATE_OBSERVING);
                 this.entityData.set(DATA_WARNINGS, 0);
                 this.entityData.set(DATA_STARE_TICKS, 0);
                 this.approachTimer = 0;
                 this.warningActive = false;
+                this.retreatTargetPos = null;
+                this.retreatTicksRemaining = 0;
             }
             this.getNavigation().stop();
             return;
@@ -361,12 +371,12 @@ public final class TheWatcherEntity extends Monster {
         if (this.getTarget() != subject) {
             this.setTarget(subject);
         }
-        // Keep relentless chase pressure across its 100-block territory
+        // Keep relentless chase pressure across its 100-block territory; release focus if player escapes
         if (this.distanceToSqr(subject) > 96.0D * 96.0D) {
             setWatcherState(STATE_OBSERVING);
             this.entityData.set(DATA_WARNINGS, 0);
             this.warningActive = false;
-            this.setTarget(null);
+            clearFocus();
             return;
         }
 
@@ -387,12 +397,12 @@ public final class TheWatcherEntity extends Monster {
             this.needsSync = true;
             this.pillarLeapCooldown = 32;
             this.getNavigation().stop();
-        } else if (horizDistSq <= 2.35D * 2.35D && Math.abs(dy) <= 1.8D) {
-            // Stop rapid side-to-side overshoot/jitter at 1-block melee range so the player can fight it cleanly!
+        } else if (this.isWithinMeleeAttackRange(subject) && horizDistSq <= 2.15D * 2.15D && Math.abs(dy) <= 1.8D) {
+            // Stop rapid side-to-side overshoot/jitter once solidly inside melee reach so combat feels clean
             this.getNavigation().stop();
             Vec3 vel = this.getDeltaMovement();
             this.setDeltaMovement(vel.x * 0.25D, vel.y, vel.z * 0.25D);
-        } else if (horizDistSq > 2.6D * 2.6D && this.tickCount % 4 == 0) {
+        } else if ((!this.isWithinMeleeAttackRange(subject) || horizDistSq > 2.35D * 2.35D) && this.tickCount % 4 == 0) {
             this.getNavigation().moveTo(subject, HUNT_SPEED_MODIFIER);
         }
 
@@ -430,6 +440,7 @@ public final class TheWatcherEntity extends Monster {
     }
 
     private void beginHunting(Player target) {
+        this.focusedPlayerUuid = target.getUUID();
         setWatcherState(STATE_HUNTING);
         this.entityData.set(DATA_STARE_TICKS, 0);
         this.entityData.set(DATA_GLOW_TICKS, 0);
@@ -567,30 +578,64 @@ public final class TheWatcherEntity extends Monster {
         return dot > Math.min(0.985D, Math.max(0.90D, threshold));
     }
 
+    private boolean isPlayerFocusedByAnotherWatcher(ServerLevel level, Player player) {
+        UUID playerUuid = player.getUUID();
+        List<TheWatcherEntity> nearby = level.getEntitiesOfClass(
+                TheWatcherEntity.class,
+                player.getBoundingBox().inflate(OBSERVE_RANGE),
+                other -> other != this && other.isAlive() && !other.isRemoved()
+        );
+        for (TheWatcherEntity other : nearby) {
+            if (!playerUuid.equals(other.focusedPlayerUuid)) continue;
+            if (!playerUuid.equals(this.focusedPlayerUuid) || other.getId() < this.getId()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Nullable
     private Player findTrackedPlayer(ServerLevel level) {
+        // Keep focus on our already-claimed player until they leave 100 blocks or die
+        if (this.focusedPlayerUuid != null) {
+            Player focused = level.getPlayerByUUID(this.focusedPlayerUuid);
+            if (focused != null && focused.isAlive() && !focused.isCreative() && !focused.isSpectator()
+                    && this.distanceToSqr(focused) <= OBSERVE_RANGE * OBSERVE_RANGE
+                    && !isPlayerFocusedByAnotherWatcher(level, focused)) {
+                return focused;
+            }
+            this.focusedPlayerUuid = null;
+        }
+
         LivingEntity current = this.getTarget();
         if (current instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator()
-                && this.distanceToSqr(p) <= OBSERVE_RANGE * OBSERVE_RANGE) {
+                && this.distanceToSqr(p) <= OBSERVE_RANGE * OBSERVE_RANGE
+                && !isPlayerFocusedByAnotherWatcher(level, p)) {
+            this.focusedPlayerUuid = p.getUUID();
             return p;
         }
+
+        // Only 1 Watcher within 100 blocks may focus a given player at a time
         Player closest = null;
         double best = OBSERVE_RANGE * OBSERVE_RANGE;
         for (Player p : level.players()) {
             if (!p.isAlive() || p.isCreative() || p.isSpectator()) continue;
             double d = this.distanceToSqr(p);
-            if (d < best) {
+            if (d < best && !isPlayerFocusedByAnotherWatcher(level, p)) {
                 best = d;
                 closest = p;
             }
+        }
+        if (closest != null) {
+            this.focusedPlayerUuid = closest.getUUID();
         }
         return closest;
     }
 
     @Override
     protected AABB getAttackBoundingBox(double horizontalExpansion) {
-        // 1.5x melee reach to match The Watcher's long Abyssal arms
-        return super.getAttackBoundingBox(horizontalExpansion * 1.5D);
+        // Extended melee sweep matching The Watcher's long Abyssal arms (~2.9 blocks reach + vertical margin)
+        return super.getAttackBoundingBox(horizontalExpansion * 2.65D).inflate(0.0D, 0.55D, 0.0D);
     }
 
     @Override
@@ -607,10 +652,23 @@ public final class TheWatcherEntity extends Monster {
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
         boolean hurt = super.hurtServer(level, source, amount);
         if (hurt && source.getEntity() instanceof Player attacker
-                && !attacker.isCreative() && !attacker.isSpectator()) {
+                && !attacker.isCreative() && !attacker.isSpectator()
+                && !isPlayerFocusedByAnotherWatcher(level, attacker)) {
             beginHunting(attacker);
         }
         return hurt;
+    }
+
+    @Override
+    public void die(DamageSource damageSource) {
+        clearFocus();
+        super.die(damageSource);
+    }
+
+    @Override
+    public void remove(Entity.RemovalReason reason) {
+        clearFocus();
+        super.remove(reason);
     }
 
     @Override

@@ -924,5 +924,7 @@
   "item.simpleskills.abyssal_bow": "قوس الهاوية",
   "item.simpleskills.abyssal_bow.tooltip.damage": "يطلق سهاماً أقوى وأسرع من القوس العادي.",
   "item.simpleskills.abyssal_bow.tooltip.blight": "يصيب الهدف بلعنة القرمزي عند الإصابة.",
-  "gui.simpleskills.settings.level.material.abyssal_bow": "قوس الهاوية"
+  "gui.simpleskills.settings.level.material.abyssal_bow": "قوس الهاوية",
+  "death.attack.simpleskills.crimson_blight": "التهمت آفة الكريستال القرمزي %1$s",
+  "death.attack.simpleskills.crimson_blight.player": "استسلم %1$s لآفة الكريستال القرمزي أثناء قتال %2$s"
 }

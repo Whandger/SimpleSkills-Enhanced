@@ -1,7 +1,9 @@
 package com.github.ob_yekt.simpleskills.mixin;
 
+import com.github.ob_yekt.simpleskills.abyss.CrimsonBlightClient;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonBlightEffect;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonBlightRenderState;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.Holder;
@@ -14,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Copies server-synchronized Crimson Blight level into each entity's render state. */
+/** Copies live Crimson Blight level (local player or server-synced mob/player) into the entity render state. */
 @Mixin(LivingEntityRenderer.class)
 public abstract class CrimsonBlightRendererMixin {
     @Inject(
@@ -27,6 +29,12 @@ public abstract class CrimsonBlightRendererMixin {
 
         Holder<MobEffect> effect = BuiltInRegistries.MOB_EFFECT.get(CrimsonBlightEffect.ID).orElse(null);
         MobEffectInstance active = effect == null ? null : entity.getEffect(effect);
-        blightState.simpleskills$setCrimsonBlightLevel(active == null ? -1 : active.getAmplifier());
+        int localLevel = active == null ? -1 : active.getAmplifier();
+        int syncedLevel = CrimsonBlightClient.getSyncedLevel(entity.getId());
+
+        int resolved = entity == Minecraft.getInstance().player
+                ? localLevel
+                : (syncedLevel >= 0 ? syncedLevel : localLevel);
+        blightState.simpleskills$setCrimsonBlightLevel(resolved);
     }
 }

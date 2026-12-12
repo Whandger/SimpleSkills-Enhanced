@@ -94,7 +94,9 @@
     "SMITHING.ForgingScreenHandlerMixin",
     "SMITHING.SmithingScreenHandlerMixin",
     "KatanaDisableVanillaAttackMixin",
-    "FoodPouchDisableAttackMixin"
+    "FoodPouchDisableAttackMixin",
+    "CrimsonBlightSyncMixin",
+    "CrimsonBlightPairingMixin"
   ],
   "plugin": "com.github.ob_yekt.simpleskills.mixin.MixinPlugin",
   "injectors": {
@@ -121,6 +123,8 @@
     "FoodPouchMinecraftAttackMixin",
     "KatanaAttackIndicatorHudMixin",
     "ModelPartAccessor",
-    "CrimsonBlightHeartsMixin"
+    "CrimsonBlightHeartsMixin",
+    "CrimsonBlightRendererMixin",
+    "CrimsonBlightRenderStateMixin"
   ]
 }

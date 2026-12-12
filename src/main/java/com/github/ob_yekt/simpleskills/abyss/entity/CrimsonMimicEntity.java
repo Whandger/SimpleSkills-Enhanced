@@ -2,6 +2,7 @@ package com.github.ob_yekt.simpleskills.abyss.entity;
 
 import com.github.ob_yekt.simpleskills.Simpleskills;
 import com.github.ob_yekt.simpleskills.abyss.AbyssContent;
+import java.util.List;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -71,6 +72,8 @@ public final class CrimsonMimicEntity extends Monster {
     private boolean attachInitialized;
     private float clientRevealProgress;
     private float prevClientRevealProgress;
+    private BlockPos lastLightBlockPos;
+    private int lastLightLevel = -1;
 
     public CrimsonMimicEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -231,6 +234,40 @@ public final class CrimsonMimicEntity extends Monster {
             case STATE_POUNCING -> tickPouncing(serverLevel, stateTick);
             case STATE_REVEALED -> tickRevealed(serverLevel);
         }
+        updateCrimsonColorLight(serverLevel);
+    }
+
+    private void updateCrimsonColorLight(ServerLevel level) {
+        if (!this.isAlive() || this.isRemoved()) {
+            releaseCrimsonColorLight();
+            return;
+        }
+        int state = getMimicState();
+        int targetLevel = switch (state) {
+            case STATE_CAMOUFLAGED -> 13; // Matches large_red_crystal_bud ColorLight brightness
+            case STATE_PREPARING, STATE_POUNCING -> 15;
+            default -> 11;
+        };
+        BlockPos curPos = BlockPos.containing(this.getX(), this.getY() + 0.45D, this.getZ());
+        if (targetLevel == this.lastLightLevel && curPos.equals(this.lastLightBlockPos)) {
+            return;
+        }
+        this.lastLightBlockPos = curPos;
+        this.lastLightLevel = targetLevel;
+        CrimsonColossusLighting.update(
+                this.getUUID(),
+                level,
+                List.of(new CrimsonColossusLighting.Glow(new Vec3(this.getX(), this.getY() + 0.45D, this.getZ()), targetLevel)),
+                1
+        );
+    }
+
+    private void releaseCrimsonColorLight() {
+        if (this.lastLightLevel != -1 || this.lastLightBlockPos != null) {
+            CrimsonColossusLighting.release(this.getUUID());
+            this.lastLightBlockPos = null;
+            this.lastLightLevel = -1;
+        }
     }
 
     private void tickCamouflaged(ServerLevel level) {
@@ -269,6 +306,7 @@ public final class CrimsonMimicEntity extends Monster {
 
     /** Scans adjacent plain RED_CRYSTAL_BLOCK faces (walls, floor, or ceiling — never budding crystal). */
     private void snapToBestCrystalSurface(ServerLevel level) {
+        releaseCrimsonColorLight();
         BlockPos origin = this.blockPosition();
         BlockPos bestAir = null;
         Direction bestFace = null;
@@ -453,6 +491,18 @@ public final class CrimsonMimicEntity extends Monster {
         if (!isCamouflaged()) {
             this.playSound(SoundEvents.AMETHYST_BLOCK_STEP, 0.25F, 1.35F);
         }
+    }
+
+    @Override
+    public void die(DamageSource damageSource) {
+        releaseCrimsonColorLight();
+        super.die(damageSource);
+    }
+
+    @Override
+    public void remove(Entity.RemovalReason reason) {
+        releaseCrimsonColorLight();
+        super.remove(reason);
     }
 
     @Override

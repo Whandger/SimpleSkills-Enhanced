@@ -924,5 +924,7 @@
   "item.simpleskills.abyssal_bow": "Arc des Abysses",
   "item.simpleskills.abyssal_bow.tooltip.damage": "Tire des flèches plus puissantes et rapides qu'un arc normal.",
   "item.simpleskills.abyssal_bow.tooltip.blight": "Inflige Fléau Cramoisi à l'impact.",
-  "gui.simpleskills.settings.level.material.abyssal_bow": "Arc des Abysses"
+  "gui.simpleskills.settings.level.material.abyssal_bow": "Arc des Abysses",
+  "death.attack.simpleskills.crimson_blight": "%1$s a été consumé par le Fléau du Cristal Cramoisi",
+  "death.attack.simpleskills.crimson_blight.player": "%1$s a succombé au Fléau du Cristal Cramoisi en combattant %2$s"
 }

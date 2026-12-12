@@ -924,5 +924,7 @@
   "item.simpleskills.abyssal_bow": "Arco del Abismo",
   "item.simpleskills.abyssal_bow.tooltip.damage": "Dispara flechas más fuertes y rápidas que un arco normal.",
   "item.simpleskills.abyssal_bow.tooltip.blight": "Aplica Plaga Carmesí al golpear.",
-  "gui.simpleskills.settings.level.material.abyssal_bow": "Arco del Abismo"
+  "gui.simpleskills.settings.level.material.abyssal_bow": "Arco del Abismo",
+  "death.attack.simpleskills.crimson_blight": "%1$s fue consumido por la Plaga del Cristal Carmesí",
+  "death.attack.simpleskills.crimson_blight.player": "%1$s sucumbió a la Plaga del Cristal Carmesí mientras luchaba contra %2$s"
 }

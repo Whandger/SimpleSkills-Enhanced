@@ -11,6 +11,7 @@ import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalHeartFeature;
 import com.github.ob_yekt.simpleskills.abyss.AbyssContent;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalItems;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonBlightEffect;
+import com.github.ob_yekt.simpleskills.abyss.CrimsonBlightSync;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalCombat;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonEquipmentCurseManager;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalFallenKingEntity;
@@ -123,6 +124,7 @@ public class Simpleskills implements ModInitializer {
 		SkillOverviewManager.registerPayloads();
 		AbyssLoreManager.registerPayloads();
 		AbyssEntryTracker.registerPayloads();
+		CrimsonBlightSync.registerPayloads();
 		PrayerManager.registerPayloads();
 		PrayerVfxEntity.register();
 		SimpleskillsCommands.registerCommands();

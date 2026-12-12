@@ -924,5 +924,7 @@
   "item.simpleskills.abyssal_bow": "Abyssal Bow",
   "item.simpleskills.abyssal_bow.tooltip.damage": "Fires stronger, faster Abyssal arrows.",
   "item.simpleskills.abyssal_bow.tooltip.blight": "Inflicts Crimson Blight on hit.",
-  "gui.simpleskills.settings.level.material.abyssal_bow": "Abyssal Bow"
+  "gui.simpleskills.settings.level.material.abyssal_bow": "Abyssal Bow",
+  "death.attack.simpleskills.crimson_blight": "%1$s was consumed by the Crimson Crystal Blight",
+  "death.attack.simpleskills.crimson_blight.player": "%1$s succumbed to the Crimson Crystal Blight while fighting %2$s"
 }

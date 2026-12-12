@@ -18,15 +18,21 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4fc;
 
 /**
- * Renders physical Abyssal crimson crystals rooted directly into the live posed body cubes
- * of any affected mob or player (zero floating), scaling coverage and density with debuff level.
+ * Renders physical Abyssal crimson crystals (using the real red crystal textures) rooted directly
+ * onto the live posed body cubes of any affected mob or player, growing noticeably larger and denser
+ * as Crimson Blight level increases (Level I -> Level II -> Level III).
  */
 public final class CrimsonBlightLayer<S extends LivingEntityRenderState, M extends EntityModel<S>>
         extends RenderLayer<S, M> {
+    private static final Identifier MEDIUM_BUD_TEXTURE = Identifier.fromNamespaceAndPath(
+            Simpleskills.MOD_ID, "textures/block/medium_red_crystal_bud.png");
+    private static final Identifier LARGE_BUD_TEXTURE = Identifier.fromNamespaceAndPath(
+            Simpleskills.MOD_ID, "textures/block/large_red_crystal_bud.png");
     private static final Identifier CLUSTER_TEXTURE = Identifier.fromNamespaceAndPath(
             Simpleskills.MOD_ID, "textures/block/red_crystal_cluster.png");
 
@@ -53,13 +59,17 @@ public final class CrimsonBlightLayer<S extends LivingEntityRenderState, M exten
         ModelPart root = this.getParentModel().root();
         if (root == null) return;
 
+        int blockLight = Math.max((packedLight >> 4) & 0xF, 13);
+        int skyLight = (packedLight >> 20) & 0xF;
+        int crystalLight = LightCoordsUtil.pack(blockLight, skyLight);
+
         int[] partCounter = {0};
         float pulse = 0.65F + 0.35F * Mth.sin(state.ageInTicks * 0.22F);
-        visitAndGrowCrystals(root, "root", poseStack, collector, packedLight, tier, pulse, partCounter);
+        visitAndGrowCrystals(root, "root", poseStack, collector, crystalLight, tier, pulse, partCounter);
     }
 
     private static void visitAndGrowCrystals(ModelPart part, String name, PoseStack poseStack,
-                                             SubmitNodeCollector collector, int packedLight,
+                                             SubmitNodeCollector collector, int crystalLight,
                                              int tier, float pulse, int[] partCounter) {
         if (!part.visible || SKIPPED_OVERLAY_PARTS.contains(name)) return;
 
@@ -71,16 +81,15 @@ public final class CrimsonBlightLayer<S extends LivingEntityRenderState, M exten
             List<ModelPart.Cube> cubes = acc.simpleskills$getCubes();
             if (!cubes.isEmpty()) {
                 int partIdx = partCounter[0]++;
-                // Pick the largest solid cube of this body part so crystals always anchor firmly onto real geometry
                 ModelPart.Cube anchor = pickLargestCube(cubes);
                 if (anchor != null) {
-                    growCrystalsOnCube(anchor, partIdx, poseStack, collector, packedLight, tier, pulse);
+                    growCrystalsOnCube(anchor, partIdx, poseStack, collector, crystalLight, tier, pulse);
                 }
             }
         }
 
         for (Map.Entry<String, ModelPart> entry : acc.simpleskills$getChildren().entrySet()) {
-            visitAndGrowCrystals(entry.getValue(), entry.getKey(), poseStack, collector, packedLight,
+            visitAndGrowCrystals(entry.getValue(), entry.getKey(), poseStack, collector, crystalLight,
                     tier, pulse, partCounter);
         }
 
@@ -97,11 +106,19 @@ public final class CrimsonBlightLayer<S extends LivingEntityRenderState, M exten
                 best = c;
             }
         }
-        return bestVol >= 8.0F ? best : null; // Ignore tiny 1-2px detail tabs
+        return bestVol >= 8.0F ? best : null;
+    }
+
+    private static Identifier textureFor(int tier, int index) {
+        return switch (tier) {
+            case 0 -> (index == 0) ? LARGE_BUD_TEXTURE : MEDIUM_BUD_TEXTURE;
+            case 1 -> (index % 2 == 0) ? CLUSTER_TEXTURE : LARGE_BUD_TEXTURE;
+            default -> CLUSTER_TEXTURE;
+        };
     }
 
     private static void growCrystalsOnCube(ModelPart.Cube cube, int partIdx, PoseStack poseStack,
-                                           SubmitNodeCollector collector, int packedLight,
+                                           SubmitNodeCollector collector, int crystalLight,
                                            int tier, float pulse) {
         float x0 = cube.minX / 16.0F;
         float x1 = cube.maxX / 16.0F;
@@ -116,31 +133,37 @@ public final class CrimsonBlightLayer<S extends LivingEntityRenderState, M exten
         float cx = (x0 + x1) * 0.5F;
         float cy = (y0 + y1) * 0.5F;
         float cz = (z0 + z1) * 0.5F;
+        boolean largePart = (sx * sy * sz) >= 0.08F;
 
-        // Level I -> 1 cluster on half the body parts (body/shoulders);
-        // Level II -> 2 clusters per body part;
-        // Level III -> 4 dense clusters encasing every major limb & torso!
-        int clusterCount;
-        if (tier == 0) {
-            if (partIdx % 2 != 0 && sx * sy * sz < 0.08F) return;
-            clusterCount = 1;
-        } else if (tier == 1) {
-            clusterCount = 2;
-        } else {
-            clusterCount = 4;
-        }
+        // Higher debuff level -> both more clusters AND visibly larger crystals!
+        int clusterCount = switch (tier) {
+            case 0 -> largePart ? 2 : 1;
+            case 1 -> largePart ? 3 : 2;
+            default -> largePart ? 4 : 3;
+        };
 
-        float baseScale = Mth.clamp((sx + sy + sz) * 0.16F, 0.14F, 0.42F) * (1.0F + tier * 0.22F);
-        // Embed base ~0.045 blocks INSIDE the cube face so crystals physically sprout out of the texture!
-        float embed = 0.045F;
+        float tierScale = switch (tier) {
+            case 0 -> 1.00F; // Level I: medium sharp crystals sticking cleanly out of the mob
+            case 1 -> 1.42F; // Level II: clearly bigger crystal growths
+            default -> 1.88F; // Level III: massive jagged crimson clusters encasing the mob
+        };
+        float baseScale = Mth.clamp((sx + sy + sz) * 0.22F, 0.24F, 0.46F) * tierScale;
+
+        // Embed base slightly inside the cube surface so crystals are physically rooted on the mob texture (no floating)
+        float embed = 0.030F;
+        float glowStrength = (0.28F + tier * 0.14F) * pulse;
+        int glowR = Mth.clamp(Math.round(165 * glowStrength), 25, 190);
+        int glowG = Mth.clamp(Math.round(28 * glowStrength), 5, 45);
+        int glowB = Mth.clamp(Math.round(45 * glowStrength), 10, 65);
 
         for (int i = 0; i < clusterCount; i++) {
             int hash = (partIdx * 31 + i * 17) & 0xFF;
-            int face = (partIdx + i) % 5; // 0:+X, 1:-X, 2:+Z, 3:-Z, 4:-Y (top in MC model space)
+            int face = (partIdx + i) % 5; // 0:+X, 1:-X, 2:+Z, 3:-Z, 4:-Y (top in entity model space)
 
-            float u = ((hash & 7) / 7.0F - 0.5F) * 0.55F;
-            float v = (((hash >> 3) & 7) / 7.0F - 0.5F) * 0.55F;
-            float cScale = baseScale * (0.82F + ((hash >> 6) / 3.0F) * 0.35F);
+            float u = ((hash & 7) / 7.0F - 0.5F) * 0.52F;
+            float v = (((hash >> 3) & 7) / 7.0F - 0.5F) * 0.52F;
+            float cScale = baseScale * (0.85F + ((hash >> 6) / 3.0F) * 0.32F);
+            Identifier texture = textureFor(tier, i);
 
             poseStack.pushPose();
             switch (face) {
@@ -160,27 +183,25 @@ public final class CrimsonBlightLayer<S extends LivingEntityRenderState, M exten
                     poseStack.translate(cx + u * sx, cy + v * sy, z0 + embed);
                     poseStack.rotateDegrees(Axis.XP, -90.0F);
                 }
-                default -> { // -Y top face (note: in entity model space, -Y is UP!)
+                default -> { // -Y top face (in Minecraft entity model space, -Y is UP)
                     poseStack.translate(cx + u * sx, y0 + embed, cz + v * sz);
                     poseStack.rotateDegrees(Axis.XP, 180.0F);
                 }
             }
-            // Slight organic rotation around the growth normal
             poseStack.rotateDegrees(Axis.YP, (hash % 12) * 30.0F);
             poseStack.scale(cScale, cScale * 1.15F, cScale);
 
-            collector.order(1).submitCustomGeometry(poseStack, RenderTypes.entityCutout(CLUSTER_TEXTURE),
-                    (pose, vc) -> emitClusterBlades(pose, vc, packedLight, 255, 255, 255, 255));
+            collector.order(1).submitCustomGeometry(poseStack, RenderTypes.entityCutout(texture),
+                    (pose, vc) -> emitClusterBlades(pose, vc, crystalLight, 255, 255, 255, 255));
 
-            int glowAlpha = Mth.clamp(Math.round((105 + tier * 55) * pulse), 60, 230);
-            collector.order(2).submitCustomGeometry(poseStack, RenderTypes.eyes(CLUSTER_TEXTURE),
-                    (pose, vc) -> emitClusterBlades(pose, vc, 0x00F000F0, 255, 110, 120, glowAlpha));
+            collector.order(2).submitCustomGeometry(poseStack, RenderTypes.eyes(texture),
+                    (pose, vc) -> emitClusterBlades(pose, vc, 0x00F000F0, glowR, glowG, glowB, 255));
 
             poseStack.popPose();
         }
     }
 
-    /** Two perpendicular crossed red_crystal_cluster blades rooted at Y = 0 growing toward +Y. */
+    /** Two perpendicular crossed crystal blades rooted at Y = 0 growing outward toward +Y. */
     private static void emitClusterBlades(PoseStack.Pose pose, VertexConsumer vc, int light,
                                           int r, int g, int b, int a) {
         float half = 0.50F;
