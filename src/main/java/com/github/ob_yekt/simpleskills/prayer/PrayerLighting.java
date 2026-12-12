@@ -33,7 +33,7 @@ public final class PrayerLighting {
     /** Magias fortes: iluminam bastante no centro da explosão. */
     private static final Set<String> STRONG = Set.of("meteor", "thunderstorm", "inferno", "blizzard",
             "absolute_zero", "storm_judgment", "radiant_nova", "divine_smite", "celestial_wrath",
-            "apocalypse", "soul_explosion", "holy_convergence", "spears_of_light");
+            "apocalypse", "soul_explosion", "holy_convergence", "spears_of_light", "astral_alignment");
     /** Magias que voam até o alvo: a luz acompanha o trajeto. */
     private static final Set<String> PROJECTILES = Set.of("spark", "fireball", "ice_shard",
             "holy_bolt", "shadow_bolt", "meteor", "holy_convergence");
@@ -180,7 +180,7 @@ public final class PrayerLighting {
 
     /** Selects an invisible LightBlock whose registry ID has a matching ColorLight RGB entry. */
     private static Block lightBlockFor(PrayerAbility ability) {
-        if (ability == PrayerAbility.HOLY_CONVERGENCE) return PrayerLightingBlocks.ANGELIC_LASER;
+        if (ability == PrayerAbility.HOLY_CONVERGENCE || ability == PrayerAbility.ASTRAL_ALIGNMENT) return PrayerLightingBlocks.ANGELIC_LASER;
         if (ability == PrayerAbility.SPEARS_OF_LIGHT) return PrayerLightingBlocks.LIGHT_SPEAR;
         if (ability.specialization() == PrayerSpecialization.DIVINE) return PrayerLightingBlocks.HOLY;
         if (ability.specialization() == PrayerSpecialization.UNHOLY) return PrayerLightingBlocks.UNHOLY;

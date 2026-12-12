@@ -106,7 +106,7 @@ public final class PrayerManager {
                     return;
                 PrayerAbility ability = find(payload.value().substring(sep + 1));
                 int level = XPManager.getSkillLevel(uuid, Skills.PRAYER);
-                if (ability == null || !ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid))
+                if (ability == null || !ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid), db.hasDefeatedSeraphim(uuid))
                         || ability.specialization() != PrayerSpecialization.fromId(db.getPrayerSpecialization(uuid))) {
                     player.sendSystemMessage(Component.translatable("gui.simpleskills.prayer.unavailable"), true);
                     return;
@@ -132,7 +132,7 @@ public final class PrayerManager {
             case PrayerActionPayload.EQUIP -> {
                 PrayerAbility ability = find(payload.value());
                 int level = XPManager.getSkillLevel(uuid, Skills.PRAYER);
-                if (ability == null || !ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid))
+                if (ability == null || !ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid), db.hasDefeatedSeraphim(uuid))
                         || ability.specialization() != PrayerSpecialization.fromId(db.getPrayerSpecialization(uuid))) {
                     player.sendSystemMessage(Component.translatable("gui.simpleskills.prayer.unavailable"), true);
                     return;
@@ -221,7 +221,7 @@ public final class PrayerManager {
             return;
         PrayerAbility ability = find(abilityId);
         int level = XPManager.getSkillLevel(uuid, Skills.PRAYER);
-        if (ability == null || !ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid)))
+        if (ability == null || !ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid), db.hasDefeatedSeraphim(uuid)))
             return;
         long now = player.level().getGameTime();
         long readyAt = COOLDOWNS.computeIfAbsent(player.getUUID(), ignored -> new ConcurrentHashMap<>())
@@ -256,7 +256,8 @@ public final class PrayerManager {
         boolean validCast = false;
 
         // 1. Validate target / apply immediate self-effects (if impactTick == 0)
-        if (ability == PrayerAbility.HOLY_CONVERGENCE || ability == PrayerAbility.SPEARS_OF_LIGHT) {
+        if (ability == PrayerAbility.HOLY_CONVERGENCE || ability == PrayerAbility.SPEARS_OF_LIGHT
+                || ability == PrayerAbility.ASTRAL_ALIGNMENT) {
             validCast = true;
         } else if (ability.id().equals("lightning_bolt")) {
             validCast = true;
@@ -630,7 +631,7 @@ public final class PrayerManager {
 
     private static boolean isAreaSpell(PrayerAbility ability) {
         return switch (ability.id()) {
-            case "radiant_nova", "celestial_wrath", "soul_harvest", "soul_explosion", "unholy_ground",
+            case "radiant_nova", "celestial_wrath", "astral_alignment", "soul_harvest", "soul_explosion", "unholy_ground",
                     "apocalypse", "flame_burst", "burning_ground", "frost_nova", "inferno", "blizzard",
                     "meteor", "thunderstorm", "absolute_zero", "storm_judgment", "sanctuary" ->
                 true;
@@ -684,7 +685,8 @@ public final class PrayerManager {
                 .map(PrayerAbility::id).collect(java.util.stream.Collectors.joining(","));
         if (ServerPlayNetworking.canSend(player, PrayerMenuDataPayload.TYPE)) {
             ServerPlayNetworking.send(player, new PrayerMenuDataPayload(specialization, level, loadout.get(activeSlot),
-                    abilities, writeLoadout(loadout), activeSlot, db.hasAngelicRuneUnlocked(uuid)));
+                    abilities, writeLoadout(loadout), activeSlot, db.hasAngelicRuneUnlocked(uuid),
+                    db.hasDefeatedSeraphim(uuid)));
         }
     }
 }

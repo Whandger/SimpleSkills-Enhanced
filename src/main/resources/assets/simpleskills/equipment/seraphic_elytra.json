@@ -1,0 +1,10 @@
+{
+  "layers": {
+    "wings": [
+      {
+        "texture": "simpleskills:seraphic_elytra",
+        "use_player_texture": false
+      }
+    ]
+  }
+}

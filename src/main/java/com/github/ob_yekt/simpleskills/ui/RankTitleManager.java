@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 /** Builds the unlocked, selectable profession-title list and its clickable chat menu. */
 public final class RankTitleManager {
     public static final String DIVINE_POWER_TITLE_ID = "prayer_divine_power";
+    public static final String FEARED_NOT_TITLE_ID = "prayer_feared_not";
 
     public record TitleOption(String id, Skills skill, int requiredLevel, String translationKey, boolean craftedWeaponRank) {}
 
@@ -88,7 +89,9 @@ public final class RankTitleManager {
                     ? SkillTabTranslations.get(player, "gui.simpleskills.rank_titles.crafted_weapon")
                     : DIVINE_POWER_TITLE_ID.equals(option.id())
                             ? SkillTabTranslations.get(player, "gui.simpleskills.rank_titles.angelic_rune")
-                            : "");
+                            : FEARED_NOT_TITLE_ID.equals(option.id())
+                                    ? SkillTabTranslations.get(player, "gui.simpleskills.rank_titles.seraphim_boss")
+                                    : "");
             rows.add(row);
         }
         JsonObject labels = new JsonObject();
@@ -119,6 +122,8 @@ public final class RankTitleManager {
                 if (skill == Skills.PRAYER) {
                     options.add(new TitleOption(DIVINE_POWER_TITLE_ID, Skills.PRAYER, 1,
                             "skill.simpleskills.rank.prayer.divine_power", false));
+                    options.add(new TitleOption(FEARED_NOT_TITLE_ID, Skills.PRAYER, 1,
+                            "skill.simpleskills.rank.prayer.feared_not", false));
                 }
             } else if (skill == Skills.AGILITY) {
                 AgilityRank[] ranks = AgilityRank.values();
@@ -185,6 +190,9 @@ public final class RankTitleManager {
         }
         if (DIVINE_POWER_TITLE_ID.equals(option.id())) {
             return DatabaseManager.getInstance().hasAngelicRuneUnlocked(player.getStringUUID());
+        }
+        if (FEARED_NOT_TITLE_ID.equals(option.id())) {
+            return DatabaseManager.getInstance().hasDefeatedSeraphim(player.getStringUUID());
         }
         return XPManager.getSkillLevel(player.getStringUUID(), option.skill()) >= option.requiredLevel();
     }

@@ -68,7 +68,7 @@ public final class PrayerScaling {
     public static double areaRadius(PrayerAbility ability) {
         return switch (ability.id()) {
             case "meteor", "thunderstorm", "absolute_zero", "storm_judgment",
-                 "celestial_wrath", "apocalypse" -> 9.0;
+                 "celestial_wrath", "apocalypse", "astral_alignment" -> 11.0;
             default -> ability.requiredLevel() >= 30 ? 6.0 : 4.0;
         };
     }

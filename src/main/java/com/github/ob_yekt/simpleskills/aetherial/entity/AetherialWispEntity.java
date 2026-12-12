@@ -134,7 +134,8 @@ public class AetherialWispEntity extends Monster {
         this.goalSelector.addGoal(4, new RandomLookAroundGoal(this));
 
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
+                (entity, level) -> !isPlayerProtectedInColosseum(entity)));
     }
 
     public int variant() {
@@ -223,6 +224,9 @@ public class AetherialWispEntity extends Monster {
         if (castCooldown > 0) castCooldown--;
         int ct = castTicks();
         if (ct > 0) entityData.set(DATA_CAST_TICKS, ct - 1);
+        if (getTarget() != null && isPlayerProtectedInColosseum(getTarget())) {
+            setTarget(null);
+        }
     }
 
     private void castElementalSpell(ServerLevel server, LivingEntity target) {
@@ -266,6 +270,26 @@ public class AetherialWispEntity extends Monster {
     @Override
     protected SoundEvent getDeathSound() {
         return SoundEvents.AMETHYST_CLUSTER_BREAK;
+    }
+
+    private boolean isPlayerProtectedInColosseum(LivingEntity entity) {
+        if (!(level() instanceof ServerLevel server)) return false;
+        return AetherialWorldgen.isInsideColosseum(server.getSeed(), entity.getX(), entity.getY(), entity.getZ());
+    }
+
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean causedByPlayer) {
+        super.dropCustomDeathLoot(level, source, causedByPlayer);
+        // Drop the exact Elemental Orb matching this Wisp's color (used to craft the Celestial Catalyst!)
+        net.minecraft.world.item.Item orb = switch (variant()) {
+            case VARIANT_FIRE -> com.github.ob_yekt.simpleskills.aetherial.AetherialMobs.FIRE_ORB;
+            case VARIANT_ICE -> com.github.ob_yekt.simpleskills.aetherial.AetherialMobs.ICE_ORB;
+            case VARIANT_STORM -> com.github.ob_yekt.simpleskills.aetherial.AetherialMobs.THUNDER_ORB;
+            default -> com.github.ob_yekt.simpleskills.aetherial.AetherialMobs.HOLY_ORB;
+        };
+        if (orb != null) {
+            spawnAtLocation(level, orb);
+        }
     }
 
     public static boolean checkWispSpawnRules(EntityType<AetherialWispEntity> type,

@@ -169,10 +169,10 @@ public record AetherialSanctuaryFeature() implements Feature {
                 int botY = Math.min(AetherialWorldgen.bottomY(island, x, z, topY, norm), topY - 1);
                 boolean inTemple = island.main() && AetherialWorldgen.isInsideTempleFootprint(seed, x, z, 0);
 
-                // Check lagoon basin on the main island
+                // Check giant lagoon basin on the 3x main island
                 boolean isLagoon = island.main() && !inTemple
                         && topY < AetherialWorldgen.LAGOON_WATER_Y
-                        && (z - island.centerZ()) > 12;
+                        && (z - island.centerZ()) > 40;
 
                 // Check spring pool on SE satellite island
                 boolean isSpringPool = island.role() == AetherialWorldgen.IslandRole.SPRING_SE
@@ -591,11 +591,11 @@ public record AetherialSanctuaryFeature() implements Feature {
                 }
                 if (island.main()) {
                     if (AetherialWorldgen.isInsideTempleFootprint(seed, tx, tz, 6)) continue;
-                    // Keep clear of central lagoon & south bridge approach
-                    double ldx = (tx - island.centerX()) / 17.5;
-                    double ldz = (tz - (island.centerZ() + AetherialWorldgen.LAGOON_CENTER_DZ)) / 13.5;
+                    // Keep clear of giant 3x lagoon & south bridge approach
+                    double ldx = (tx - island.centerX()) / 46.0;
+                    double ldz = (tz - (island.centerZ() + AetherialWorldgen.LAGOON_CENTER_DZ)) / 32.0;
                     if (ldx * ldx + ldz * ldz < 1.0) continue;
-                    if (Math.abs(tx - island.centerX()) <= 6 && tz > island.centerZ() + 8) continue;
+                    if (Math.abs(tx - island.centerX()) <= 9 && tz > island.centerZ() + 40) continue;
                 } else if (island.role() == AetherialWorldgen.IslandRole.GAZEBO_WEST
                         || island.role() == AetherialWorldgen.IslandRole.GAZEBO_EAST
                         || island.role() == AetherialWorldgen.IslandRole.ROTUNDA_NW

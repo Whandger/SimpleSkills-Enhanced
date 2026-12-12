@@ -23,26 +23,33 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
  * temple anchoring, and open-top Refractor veil envelope for the Aetherial Sanctuary.
  */
 public final class AetherialWorldgen {
-    public static final int MIN_Y = 224;
-    public static final int MAX_Y = 314;
-    public static final int VEIL_FLOOR_Y = 224;
-    public static final int VEIL_TOP_Y = 312;
-    public static final int VEIL_RX = 104;
-    public static final int VEIL_RZ = 98;
+    public static final int MIN_Y = 176;
+    public static final int MAX_Y = 318;
+    public static final int VEIL_FLOOR_Y = 176;
+    public static final int VEIL_TOP_Y = 316;
+    public static final int VEIL_RX = 285;
+    public static final int VEIL_RZ = 275;
 
-    // Main island & Colossal Temple anchor constants
-    public static final int MAIN_RADIUS_X = 50;
-    public static final int MAIN_RADIUS_Z = 48;
-    public static final int MAIN_BASE_Y = 258;
-    public static final int TEMPLE_OFFSET_Z = -6;
-    public static final int TEMPLE_BASE_Y = 262;
-    public static final int TEMPLE_HALF_X = 25;
-    public static final int TEMPLE_MIN_DZ = -21;
-    public static final int TEMPLE_MAX_DZ = 27;
+    // 3x Main island & Giant Colosseum Temple anchor constants
+    public static final int MAIN_RADIUS_X = 148;
+    public static final int MAIN_RADIUS_Z = 142;
+    public static final int MAIN_BASE_Y = 214;
+    public static final int TEMPLE_OFFSET_Z = -12;
+    public static final int TEMPLE_BASE_Y = 218;
+    public static final int TEMPLE_HALF_X = 54;
+    public static final int TEMPLE_MIN_DZ = -54;
+    public static final int TEMPLE_MAX_DZ = 64;
+    public static final int COLOSSEUM_OUTER_RADIUS = 48;
+    public static final int COLOSSEUM_ARENA_RADIUS = 33;
 
-    // South reflecting lagoon on the main island
-    public static final int LAGOON_CENTER_DZ = 26;
-    public static final int LAGOON_WATER_Y = 256;
+    // Sky Boss Arena (150x150 Refractor box floating high above the Colosseum)
+    public static final int BOSS_ARENA_FLOOR_Y = 250;
+    public static final int BOSS_ARENA_HALF = 75;
+    public static final int BOSS_ARENA_WALL_HEIGHT = 60;
+
+    // Giant South reflecting Prismatic lagoon on the main island
+    public static final int LAGOON_CENTER_DZ = 78;
+    public static final int LAGOON_WATER_Y = 212;
 
     private static final ResourceKey<PlacedFeature> SANCTUARY = placed("aetherial_sanctuary");
     private static final ResourceKey<PlacedFeature> BIOME_PAINT = placed("aetherial_biome_painter");
@@ -131,33 +138,33 @@ public final class AetherialWorldgen {
         int cz = (int) Math.round(Math.sin(angle) * distance);
 
         List<Island> list = new ArrayList<>(13);
-        // 0: Grand Central Sanctuary Island (crowned by the Colossal Temple)
-        list.add(makeIsland(seed, 0, cx, cz, MAIN_RADIUS_X, MAIN_RADIUS_Z, MAIN_BASE_Y, 27,
+        // 0: 3x Grand Central Sanctuary Island (crowned by the Giant Colosseum Temple)
+        list.add(makeIsland(seed, 0, cx, cz, MAIN_RADIUS_X, MAIN_RADIUS_Z, MAIN_BASE_Y, 34,
                 IslandRole.MAIN, true, Math.PI * 0.5));
 
-        // 1..6: Distinct architectural & lush satellite islands
-        list.add(makeIsland(seed, 1, cx - 64, cz + 6, 18, 16, 257, 19,
+        // 1..6: Grand architectural & lush satellite islands (scaled ~3x around the central isle)
+        list.add(makeIsland(seed, 1, cx - 186, cz + 14, 46, 42, 213, 24,
                 IslandRole.GAZEBO_WEST, true, Math.PI * 0.85));
-        list.add(makeIsland(seed, 2, cx + 63, cz - 2, 18, 15, 258, 18,
+        list.add(makeIsland(seed, 2, cx + 184, cz - 8, 46, 40, 214, 24,
                 IslandRole.GAZEBO_EAST, true, -Math.PI * 0.15));
-        list.add(makeIsland(seed, 3, cx - 53, cz - 42, 15, 14, 262, 17,
+        list.add(makeIsland(seed, 3, cx - 152, cz - 122, 40, 38, 218, 22,
                 IslandRole.ROTUNDA_NW, true, Math.PI * 0.72));
-        list.add(makeIsland(seed, 4, cx + 53, cz - 40, 15, 14, 263, 17,
+        list.add(makeIsland(seed, 4, cx + 152, cz - 118, 40, 38, 219, 22,
                 IslandRole.ROTUNDA_NE, true, Math.PI * 0.25));
-        list.add(makeIsland(seed, 5, cx - 42, cz + 48, 17, 14, 255, 16,
+        list.add(makeIsland(seed, 5, cx - 122, cz + 136, 44, 38, 211, 21,
                 IslandRole.GROVE_SW, false, 0.0));
-        list.add(makeIsland(seed, 6, cx + 42, cz + 46, 16, 14, 256, 16,
+        list.add(makeIsland(seed, 6, cx + 122, cz + 132, 42, 38, 212, 21,
                 IslandRole.SPRING_SE, true, Math.PI * 0.35));
 
         // 7..12: Drifting sky crags & miniature floating rock formations
-        list.add(makeIsland(seed, 7, cx - 76, cz - 24, 6, 5, 266, 11, IslandRole.FLOATING_CRAG, false, 0.0));
-        list.add(makeIsland(seed, 8, cx + 76, cz + 22, 6, 6, 264, 12, IslandRole.FLOATING_CRAG, false, 0.0));
-        list.add(makeIsland(seed, 9, cx - 4, cz - 68, 7, 5, 268, 12, IslandRole.FLOATING_CRAG, false, 0.0));
-        list.add(makeIsland(seed, 10, cx + 6, cz + 67, 6, 5, 250, 10, IslandRole.FLOATING_CRAG, false, 0.0));
-        list.add(makeIsland(seed, 11, cx + 72, cz - 25, 5, 5, 253, 9, IslandRole.FLOATING_CRAG, false, 0.0));
-        list.add(makeIsland(seed, 12, cx - 68, cz + 34, 5, 6, 249, 10, IslandRole.FLOATING_CRAG, false, 0.0));
+        list.add(makeIsland(seed, 7, cx - 218, cz - 68, 16, 14, 222, 15, IslandRole.FLOATING_CRAG, false, 0.0));
+        list.add(makeIsland(seed, 8, cx + 218, cz + 62, 16, 15, 220, 15, IslandRole.FLOATING_CRAG, false, 0.0));
+        list.add(makeIsland(seed, 9, cx - 12, cz - 192, 18, 14, 224, 15, IslandRole.FLOATING_CRAG, false, 0.0));
+        list.add(makeIsland(seed, 10, cx + 16, cz + 190, 16, 14, 206, 14, IslandRole.FLOATING_CRAG, false, 0.0));
+        list.add(makeIsland(seed, 11, cx + 206, cz - 72, 14, 14, 210, 13, IslandRole.FLOATING_CRAG, false, 0.0));
+        list.add(makeIsland(seed, 12, cx - 196, cz + 96, 14, 15, 206, 13, IslandRole.FLOATING_CRAG, false, 0.0));
 
-        // 7 graceful white-and-gold arched bridges dynamically anchored to exact island surface elevations
+        // 7 grand white-and-gold arched bridges dynamically anchored to exact island surface elevations
         Island mainIsle = list.get(0);
         Island westIsle = list.get(1);
         Island eastIsle = list.get(2);
@@ -167,20 +174,20 @@ public final class AetherialWorldgen {
         Island seIsle = list.get(6);
 
         List<Bridge> bridges = List.of(
-                // Central lagoon ceremonial bridge approaching the Colossal Temple arrival plaza (Y=258)
-                new Bridge(cx, Math.max(257, surfaceY(mainIsle, cx, cz + 38)), cz + 38, cx, 258, cz + 19, 2, 3),
+                // Central lagoon ceremonial bridge approaching the Giant Colosseum arrival plaza
+                new Bridge(cx, Math.max(213, surfaceY(mainIsle, cx, cz + 108)), cz + 108, cx, 214, cz + 52, 3, 5),
                 // West Sanctuary Isle bridge
-                anchoredBridge(mainIsle, cx - 38, cz + 4, westIsle, cx - 52, cz + 5, 2, 4),
+                anchoredBridge(mainIsle, cx - 124, cz + 10, westIsle, cx - 152, cz + 12, 3, 6),
                 // East Overlook Isle bridge
-                anchoredBridge(mainIsle, cx + 38, cz - 1, eastIsle, cx + 51, cz - 2, 2, 4),
+                anchoredBridge(mainIsle, cx + 124, cz - 4, eastIsle, cx + 150, cz - 6, 3, 6),
                 // NW Rotunda high sky-bridge
-                anchoredBridge(mainIsle, cx - 30, cz - 24, nwIsle, cx - 45, cz - 36, 2, 4),
+                anchoredBridge(mainIsle, cx - 96, cz - 76, nwIsle, cx - 128, cz - 102, 3, 6),
                 // NE Rotunda high sky-bridge
-                anchoredBridge(mainIsle, cx + 30, cz - 23, neIsle, cx + 45, cz - 34, 2, 4),
+                anchoredBridge(mainIsle, cx + 96, cz - 74, neIsle, cx + 128, cz - 98, 3, 6),
                 // SW Orchard bridge
-                anchoredBridge(mainIsle, cx - 22, cz + 32, swIsle, cx - 35, cz + 43, 2, 3),
+                anchoredBridge(mainIsle, cx - 76, cz + 94, swIsle, cx - 104, cz + 116, 3, 5),
                 // SE Spring Isle bridge
-                anchoredBridge(mainIsle, cx + 22, cz + 31, seIsle, cx + 35, cz + 41, 2, 3)
+                anchoredBridge(mainIsle, cx + 76, cz + 92, seIsle, cx + 104, cz + 112, 3, 5)
         );
 
         SanctuaryLayout built = new SanctuaryLayout(seed, cx, cz, List.copyOf(list), bridges);
@@ -216,12 +223,12 @@ public final class AetherialWorldgen {
         return new BlockPos(main.centerX(), TEMPLE_BASE_Y, main.centerZ() + TEMPLE_OFFSET_Z);
     }
 
-    /** Discovery coordinate shown in the final Abyss Lore page: grand arrival plaza before the Temple stairs. */
+    /** Discovery coordinate shown in the final Abyss Lore page: grand arrival plaza before the Colosseum stairs. */
     public static BlockPos discoveryPosition(long seed) {
         Island main = mainIsland(seed);
         int x = main.centerX();
-        int z = main.centerZ() + 21;
-        return new BlockPos(x, Math.max(258, surfaceY(main, x, z) + 1), z);
+        int z = main.centerZ() + 54;
+        return new BlockPos(x, Math.max(MAIN_BASE_Y, surfaceY(main, x, z) + 1), z);
     }
 
     /**
@@ -263,22 +270,22 @@ public final class AetherialWorldgen {
             return island.topY() + (int) Math.round(gentleWaves * 0.65 + crownLift - rimDrop);
         }
 
-        // Main island: elevated acropolis plateau for the Colossal Temple + terraced flanks + southern lagoon
-        double tdx = (x - island.centerX()) / 26.0;
-        double tdz = (z - (island.centerZ() + TEMPLE_OFFSET_Z)) / 22.0;
+        // Main island: elevated acropolis plateau for the Giant Colosseum + terraced flanks + giant southern lagoon
+        double tdx = (x - island.centerX()) / 56.0;
+        double tdz = (z - (island.centerZ() + TEMPLE_OFFSET_Z)) / 56.0;
         double templeDist = Math.hypot(tdx, tdz);
-        double acropolisBlend = smoothstep(1.35, 0.85, templeDist);
+        double acropolisBlend = smoothstep(1.30, 0.85, templeDist);
 
         double baseElevation = island.topY() + gentleWaves;
         double sculpted = Mth.lerp(acropolisBlend, baseElevation, TEMPLE_BASE_Y);
 
-        // Southern reflecting lagoon basin (between main rim and Temple stair approach)
-        double ldx = dx / 15.0;
-        double ldz = (dz - LAGOON_CENTER_DZ) / 11.0;
+        // Giant southern reflecting Prismatic lagoon basin (between main rim and Colosseum approach)
+        double ldx = dx / 42.0;
+        double ldz = (dz - LAGOON_CENTER_DZ) / 28.0;
         double lagoonDist = Math.hypot(ldx, ldz);
         if (lagoonDist < 1.15 && acropolisBlend < 0.35) {
             double basin = smoothstep(1.15, 0.55, lagoonDist);
-            sculpted = Mth.lerp(basin, sculpted, LAGOON_WATER_Y - 3.0);
+            sculpted = Mth.lerp(basin, sculpted, LAGOON_WATER_Y - 4.0);
         }
 
         // Gentle taper near the outermost cliff lip
@@ -302,13 +309,23 @@ public final class AetherialWorldgen {
         return Math.max(VEIL_FLOOR_Y + 3, topY - thickness);
     }
 
-    /** True if (x, z) sits inside or immediately around the Colossal Temple's main footprint. */
+    /** True if (x, z) sits inside or immediately around the Giant Colosseum Temple's main footprint. */
     public static boolean isInsideTempleFootprint(long seed, int x, int z, int margin) {
         BlockPos tc = templeCenter(seed);
         int dx = x - tc.getX();
         int dz = z - tc.getZ();
         return dx >= -(TEMPLE_HALF_X + margin) && dx <= (TEMPLE_HALF_X + margin)
                 && dz >= (TEMPLE_MIN_DZ - margin) && dz <= (TEMPLE_MAX_DZ + margin);
+    }
+
+    /** True if a player/entity is inside the Colosseum safe sanctuary (Harpies & Wisps will not attack). */
+    public static boolean isInsideColosseum(long seed, double x, double y, double z) {
+        if (y < TEMPLE_BASE_Y - 4 || y > BOSS_ARENA_FLOOR_Y - 2) return false;
+        BlockPos tc = templeCenter(seed);
+        double dx = x - (tc.getX() + 0.5D);
+        double dz = z - (tc.getZ() + 0.5D);
+        double r = COLOSSEUM_OUTER_RADIUS + 4.0D;
+        return dx * dx + dz * dz <= r * r;
     }
 
     /** True inside the horizontal ellipse covered by the Sanctuary biome & open-top Refractor veil. */

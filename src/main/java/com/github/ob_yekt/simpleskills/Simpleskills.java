@@ -55,6 +55,8 @@ import com.github.ob_yekt.simpleskills.celestial.CelestialAltarContent;
 import com.github.ob_yekt.simpleskills.aetherial.AetherialContent;
 import com.github.ob_yekt.simpleskills.aetherial.AetherialMobs;
 import com.github.ob_yekt.simpleskills.aetherial.AetherialWorldgen;
+import com.github.ob_yekt.simpleskills.aetherial.SeraphimArenaManager;
+import com.github.ob_yekt.simpleskills.aetherial.SeraphicElytraBoostPayload;
 import com.github.ob_yekt.simpleskills.grinder.OreGrinderContent;
 import com.github.ob_yekt.simpleskills.cooking.FryingPanContent;
 import com.github.ob_yekt.simpleskills.celestial.CelestialAltarManager;
@@ -132,6 +134,7 @@ public class Simpleskills implements ModInitializer {
 		AbyssEntryTracker.registerPayloads();
 		CrimsonBlightSync.registerPayloads();
 		PrayerManager.registerPayloads();
+		SeraphicElytraBoostPayload.registerPayloads();
 		PrayerVfxEntity.register();
 		SimpleskillsCommands.registerCommands();
 		IronmanManager.init();
@@ -155,6 +158,7 @@ public class Simpleskills implements ModInitializer {
 		AbyssLoreManager.registerReceivers();
 		AbyssEntryTracker.register();
 		PrayerManager.registerReceivers();
+		SeraphicElytraBoostPayload.registerReceivers();
 		PrayerVisualEffects.register();
 		GlowstoneShieldLight.register();
 		BoneMealMastery.register();
@@ -183,6 +187,7 @@ public class Simpleskills implements ModInitializer {
 			PrayerLighting.clearAll();
 			CrimsonColossusLighting.clearAll();
 			GlowstoneShieldLight.clearAll();
+			SeraphimArenaManager.clearAll();
 		});
 
 		// Fecha em SERVER_STOPPED, depois que o stopServer desconectou os jogadores.

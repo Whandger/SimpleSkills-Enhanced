@@ -148,7 +148,8 @@ public class AetherialHarpyEntity extends Monster {
         this.goalSelector.addGoal(4, new RandomLookAroundGoal(this));
 
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
+                (entity, level) -> !isPlayerProtectedInColosseum(entity)));
     }
 
     public int attackType() { return entityData.get(DATA_ATTACK_TYPE); }
@@ -182,6 +183,14 @@ public class AetherialHarpyEntity extends Monster {
         if (!(level() instanceof ServerLevel server)) return;
         this.fallDistance = 0.0F;
         if (attackCooldown > 0) attackCooldown--;
+        if (getTarget() != null && isPlayerProtectedInColosseum(getTarget())) {
+            setTarget(null);
+            if (attackType() != ATTACK_NONE) {
+                clearHoveringSpears();
+                PrayerLighting.release(getUUID());
+                finishAttack();
+            }
+        }
 
         int atk = attackType();
         if (atk != ATTACK_NONE) {
@@ -464,6 +473,11 @@ public class AetherialHarpyEntity extends Monster {
     @Override
     public float getVoicePitch() {
         return 1.25F + (random.nextFloat() - 0.5F) * 0.2F;
+    }
+
+    private boolean isPlayerProtectedInColosseum(LivingEntity entity) {
+        if (!(level() instanceof ServerLevel server)) return false;
+        return AetherialWorldgen.isInsideColosseum(server.getSeed(), entity.getX(), entity.getY(), entity.getZ());
     }
 
     public static boolean checkHarpySpawnRules(EntityType<AetherialHarpyEntity> type,

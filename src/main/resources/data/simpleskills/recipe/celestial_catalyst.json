@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " H ",
+    "FQT",
+    " I "
+  ],
+  "key": {
+    "H": "simpleskills:holy_orb",
+    "F": "simpleskills:fire_orb",
+    "I": "simpleskills:ice_orb",
+    "T": "simpleskills:thunder_orb",
+    "Q": "aetherial_sanctuary:celestial_quartz_block"
+  },
+  "result": {
+    "id": "simpleskills:celestial_catalyst",
+    "count": 1
+  }
+}

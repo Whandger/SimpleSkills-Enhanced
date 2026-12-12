@@ -47,7 +47,7 @@ public final class AetherialMobSpawner {
             if (player.getY() < AetherialWorldgen.MIN_Y - 12.0D) continue;
             double dx = player.getX() - cx;
             double dz = player.getZ() - cz;
-            if (dx * dx + dz * dz <= 150.0D * 150.0D) {
+            if (dx * dx + dz * dz <= 320.0D * 320.0D) {
                 nearPlayer = player;
                 break;
             }
@@ -55,8 +55,8 @@ public final class AetherialMobSpawner {
         if (nearPlayer == null) return;
 
         RandomSource random = level.getRandom();
-        AABB sanctuaryBox = new AABB(cx - 120.0D, AetherialWorldgen.MIN_Y, cz - 120.0D,
-                cx + 120.0D, AetherialWorldgen.MAX_Y + 20.0D, cz + 120.0D);
+        AABB sanctuaryBox = new AABB(cx - 300.0D, AetherialWorldgen.MIN_Y, cz - 300.0D,
+                cx + 300.0D, AetherialWorldgen.MAX_Y + 20.0D, cz + 300.0D);
 
         int harpies = level.getEntitiesOfClass(AetherialHarpyEntity.class, sanctuaryBox).size();
         if (harpies < MAX_HARPIES && random.nextFloat() < 0.45F) {
@@ -73,13 +73,14 @@ public final class AetherialMobSpawner {
                                       ServerPlayer player, RandomSource random) {
         for (int attempt = 0; attempt < 18; attempt++) {
             double ang = random.nextDouble() * Math.PI * 2.0D;
-            double rad = 26.0D + random.nextDouble() * 52.0D;
+            double rad = 64.0D + random.nextDouble() * 145.0D;
             int sx = (int) Math.round(layout.centerX() + Math.cos(ang) * rad);
             int sz = (int) Math.round(layout.centerZ() + Math.sin(ang) * rad);
-            int sy = AetherialWorldgen.MAIN_BASE_Y + 8 + random.nextInt(26);
+            int sy = AetherialWorldgen.MAIN_BASE_Y + 10 + random.nextInt(26);
             BlockPos pos = new BlockPos(sx, sy, sz);
 
             if (!level.isLoaded(pos)) continue;
+            if (AetherialWorldgen.isInsideColosseum(level.getSeed(), sx, sy, sz)) continue;
             if (player.distanceToSqr(sx + 0.5, sy + 0.5, sz + 0.5) < 22.0D * 22.0D) continue;
             if (!level.getBlockState(pos).isAir() || !level.getBlockState(pos.above()).isAir()
                     || !level.getBlockState(pos.above(2)).isAir()) continue;
@@ -103,8 +104,8 @@ public final class AetherialMobSpawner {
         int lakeY = AetherialWorldgen.LAGOON_WATER_Y;
 
         for (int attempt = 0; attempt < 24; attempt++) {
-            int ox = random.nextInt(37) - 18;
-            int oz = random.nextInt(33) - 16;
+            int ox = random.nextInt(85) - 42;
+            int oz = random.nextInt(61) - 30;
             BlockPos waterPos = new BlockPos(lakeX + ox, lakeY, lakeZ + oz);
             if (!level.isLoaded(waterPos)) continue;
             if (!level.getBlockState(waterPos).is(AetherialContent.PRISMATIC_WATER_BLOCK)) continue;

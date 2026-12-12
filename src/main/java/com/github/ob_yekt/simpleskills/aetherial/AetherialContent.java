@@ -55,6 +55,7 @@ public final class AetherialContent {
     public static Block GILDED_CELESTIAL_BRICK_STAIRS;
     public static Block CHISELED_CELESTIAL_GOLD;
     public static Block AETHERIAL_LANTERN;
+    public static Block SERAPHIM_ALTAR;
 
     public static FlowingFluid PRISMATIC_WATER;
     public static FlowingFluid FLOWING_PRISMATIC_WATER;
@@ -83,6 +84,7 @@ public final class AetherialContent {
     public static Item GILDED_CELESTIAL_BRICK_STAIRS_ITEM;
     public static Item CHISELED_CELESTIAL_GOLD_ITEM;
     public static Item AETHERIAL_LANTERN_ITEM;
+    public static Item SERAPHIM_ALTAR_ITEM;
     public static Item PRISMATIC_WATER_BUCKET;
 
     private static boolean registered;
@@ -208,6 +210,16 @@ public final class AetherialContent {
         GILDED_CELESTIAL_BRICK_STAIRS_ITEM = registerItem(GILDED_CELESTIAL_BRICK_STAIRS, "gilded_celestial_brick_stairs");
         CHISELED_CELESTIAL_GOLD_ITEM = registerItem(CHISELED_CELESTIAL_GOLD, "chiseled_celestial_gold");
         AETHERIAL_LANTERN_ITEM = registerItem(AETHERIAL_LANTERN, "aetherial_lantern");
+        SERAPHIM_ALTAR = registerBlock("seraphim_altar", new SeraphimAltarBlock(
+                BlockBehaviour.Properties.of()
+                        .mapColor(MapColor.GOLD)
+                        .instrument(NoteBlockInstrument.CHIME)
+                        .sound(SoundType.AMETHYST)
+                        .strength(-1.0F, 3600000.0F)
+                        .lightLevel(state -> 15)
+                        .noLootTable()
+                        .setId(blockKey("seraphim_altar"))));
+        SERAPHIM_ALTAR_ITEM = registerItem(SERAPHIM_ALTAR, "seraphim_altar");
         ResourceKey<Item> bucketKey = itemKey("prismatic_water_bucket");
         PRISMATIC_WATER_BUCKET = Registry.register(BuiltInRegistries.ITEM, bucketKey,
                 new BucketItem(PRISMATIC_WATER,
@@ -250,6 +262,7 @@ public final class AetherialContent {
                 GILDED_CELESTIAL_BRICK_STAIRS_ITEM,
                 CHISELED_CELESTIAL_GOLD_ITEM,
                 AETHERIAL_LANTERN_ITEM,
+                SERAPHIM_ALTAR_ITEM,
                 PRISMATIC_WATER_BUCKET
         );
     }
@@ -271,7 +284,8 @@ public final class AetherialContent {
                 || block == GILDED_CELESTIAL_BRICK_SLAB
                 || block == GILDED_CELESTIAL_BRICK_STAIRS
                 || block == CHISELED_CELESTIAL_GOLD
-                || block == AETHERIAL_LANTERN;
+                || block == AETHERIAL_LANTERN
+                || block == SERAPHIM_ALTAR;
     }
 
     private static BlockBehaviour.Properties marbleProperties(String path, MapColor color, float destroyTime, float resistance) {

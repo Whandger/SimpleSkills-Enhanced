@@ -149,6 +149,20 @@ public final class PrayerSoundtrack {
                 l.add(ticks(0).where(At.HAND).snd(BEACON_ACTIVATE, .9f, 1.7f).snd(ENCHANTMENT_TABLE_USE, .85f, 1.55f));
                 l.add(ticks(6).repeat(12, d -> d - 12).where(At.HAND).snd(AMETHYST_BLOCK_CHIME, .45f, 1.65f, .18f));
             }
+            case ASTRAL_ALIGNMENT -> {
+                l.add(ticks(0).snd(BEACON_ACTIVATE, 1.3f, .65f).snd(BELL_RESONATE, 1.2f, .78f));
+                l.add(ticks(12).snd(AMETHYST_BLOCK_CHIME, 1.0f, 1.2f).snd(ANVIL_PLACE, .5f, 1.85f));
+                l.add(ticks(24).snd(AMETHYST_BLOCK_CHIME, 1.1f, 1.45f).snd(ANVIL_PLACE, .5f, 1.95f));
+                hits(l, ab, (c, i, n) -> {
+                    if (i == n - 1) {
+                        c.snd(LIGHTNING_BOLT_THUNDER, 1.6f, .85f).snd(GENERIC_EXPLODE, 1.2f, .8f)
+                                .snd(BEACON_POWER_SELECT, 1.2f, 1.2f).impact(2.8f, 480, 120).frame(4.5);
+                    } else {
+                        c.snd(AMETHYST_CLUSTER_BREAK, 1.0f, 1.3f + i * .06f)
+                                .snd(LIGHTNING_BOLT_IMPACT, .85f, 1.4f).impact(.85f, 180, 0);
+                    }
+                });
+            }
             // ---------------------------------------------------------------- UNHOLY
             case SHADOW_BOLT -> {
                 l.add(ticks(0).where(At.HAND).snd(WITHER_SHOOT, .6f, 1.6f).snd(VEX_CHARGE, .9f, .8f));

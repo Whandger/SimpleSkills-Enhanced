@@ -2,11 +2,13 @@ package com.github.ob_yekt.simpleskills.aetherial.client;
 
 import com.github.ob_yekt.simpleskills.aetherial.entity.AetherialHarpyEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.AetherialWispEntity;
+import com.github.ob_yekt.simpleskills.aetherial.entity.CelestialSeraphimEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.LightSpearEntity;
+import com.github.ob_yekt.simpleskills.aetherial.entity.SeraphimPartEntity;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 
-/** Client registration for Aetherial Harpy, Elemental Wisps, and Light Spear renderers & models. */
+/** Client registration for Aetherial Harpy, Elemental Wisps, Celestial Seraphim boss, and Seraphic Elytra. */
 public final class AetherialMobsClient {
     private AetherialMobsClient() {}
 
@@ -18,5 +20,10 @@ public final class AetherialMobsClient {
         EntityRendererRegistry.register(AetherialWispEntity.TYPE, AetherialWispRenderer::new);
 
         EntityRendererRegistry.register(LightSpearEntity.TYPE, LightSpearRenderer::new);
+        EntityRendererRegistry.register(CelestialSeraphimEntity.TYPE, CelestialSeraphimRenderer::new);
+        EntityRendererRegistry.register(SeraphimPartEntity.CORE_TYPE, SeraphimPartRenderer::new);
+        EntityRendererRegistry.register(SeraphimPartEntity.EYE_TYPE, SeraphimPartRenderer::new);
+
+        SeraphicElytraClientHandler.register();
     }
 }

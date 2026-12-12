@@ -33,6 +33,7 @@ public final class DivineFx {
             case CELESTIAL_WRATH -> celestialWrath(f, g, k);
             case HOLY_CONVERGENCE -> holyConvergence(f, g, k);
             case SPEARS_OF_LIGHT -> spearsOfLight(f, g);
+            case ASTRAL_ALIGNMENT -> astralAlignment(f, g, k);
             default -> { }
         }
     }
@@ -527,6 +528,46 @@ public final class DivineFx {
         }
     }
 
+    // 13. ASTRAL_ALIGNMENT — três anéis astrolábio no céu + geometria sagrada no chão ->
+    //     6 pilares espirais de criação -> raio solar central + anel expansivo no chão.
+    private static void astralAlignment(FxFrame f, FxCanvas g, FxCanvas k) {
+        double a = f.age, gy = f.originGround + 0.05, skyY = 14.0;
+        float life = (float) envelope(a, 0, 5, f.duration - 10, f.duration);
+        if (life <= 0.01f) return;
+
+        double align = smooth(0, 32, a);
+        g.ring(0, skyY, 0, 0, 1, 0, 7.6 * align, 0.14, GOLD, 0.85f * life, 0.45, f.seed + 1, a * 0.05);
+        g.ring(0, skyY, 0, 0, 1, 0, 5.4 * align, 0.11, CREAM, 0.80f * life, 0.40, f.seed + 2, -a * 0.06);
+        g.ring(0, skyY, 0, 0, 1, 0, 3.3 * align, 0.09, WHITE, 0.85f * life, 0.35, f.seed + 3, a * 0.08);
+        g.flare(0, skyY, 0, 2.2 * align, a * 0.04, WHITE, GOLD, 0.75f * life);
+
+        FxKit.sigil(g, 0, gy, 0, 9.8 * align, align, a * 0.025, GOLD, CREAM, 0.72f * life, f.seed + 5);
+        g.groundRing(0, gy + 0.03, 0, 5.6 * align, 0.12, CREAM, 0.65f * life, 0.35, f.seed + 6, -a * 0.03);
+
+        double pillarEnv = smooth(32, 38, a) * (1 - smooth(88, 96, a));
+        if (pillarEnv > 0.02) {
+            for (int i = 0; i < 6; i++) {
+                double ang = a * 0.075 + i * TAU / 6.0;
+                double rad = (i % 2 == 0) ? 7.4 : 4.8;
+                double tx = Math.cos(ang) * rad, tz = Math.sin(ang) * rad;
+                double bx = tx * 1.15, bz = tz * 1.15;
+                g.energyBeam(tx, skyY, tz, bx, gy, bz, 0.38 * pillarEnv, WHITE, GOLD,
+                        (float) (0.92 * pillarEnv * life), (float) (0.85 * pillarEnv * life));
+                g.groundRing(bx, gy + 0.04, bz, 1.35, 0.09, 0x8FD3E8, (float) (0.8 * pillarEnv * life),
+                        0.3, f.seed + 20 + i, a * 0.14);
+            }
+        }
+
+        if (a >= 90) {
+            double s = a - 92;
+            float beamA = (float) envelope(a, 90, 93, 102, f.duration);
+            g.energyBeam(0, skyY, 0, 0, gy, 0, 1.35 * beamA + 0.15, WHITE, GOLD, beamA, beamA);
+            FxKit.impactFlash(g, 0, gy + 0.4, 0, s, 2.4, WHITE, AMBER, f.seed + 77);
+            FxKit.shockwave(g, 0, gy + 0.2, 0, s, 14.0, 20, 0.45, CREAM, 0.95f, f.seed + 78);
+            FxKit.smoke(k, 0, gy + 0.25, 0, f.seed + 79, f.count(12, 4), s, 22, 3.2, 1.4, 0.4, 1.1, DUST, DUST_LIGHT, 0.4f);
+        }
+    }
+
     // ---- Partículas (cliente) ------------------------------------------------------------------
 
     public static void tick(FxEmit e, int t) {
@@ -607,6 +648,17 @@ public final class DivineFx {
                 }
                 if (t == 2) {
                     e.burst(FxEmit.dust(0xFFE07A, 1.3f), 0, 1.8, 0, 10, 0.9, 0.07);
+                }
+            }
+            case ASTRAL_ALIGNMENT -> {
+                if (t >= 34 && t <= 90 && t % 3 == 0) {
+                    e.ring(ParticleTypes.SOUL_FIRE_FLAME, 0, 0.2, 0, 7.5, 6, 0.02, 0.05);
+                    e.ring(ParticleTypes.END_ROD, 0, 0.4, 0, 5.2, 4, 0.01, 0.08);
+                }
+                if (t == 94) {
+                    e.at(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFF5C2), 0, 0.8, 0, 0, 0, 0);
+                    e.ring(ParticleTypes.END_ROD, 0, 0.4, 0, 1.2, 32, 0.52, 0.08);
+                    e.groundDust(0, 0, 0, 24, 3.2, 0.26);
                 }
             }
             default -> { }

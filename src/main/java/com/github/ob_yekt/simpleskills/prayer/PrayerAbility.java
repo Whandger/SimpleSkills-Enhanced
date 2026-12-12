@@ -15,8 +15,9 @@ public enum PrayerAbility {
     RADIANT_NOVA("radiant_nova", PrayerSpecialization.DIVINE, null, 50, 500),
     SACRED_HEALING("sacred_healing", PrayerSpecialization.DIVINE, null, 60, 400),
     CELESTIAL_WRATH("celestial_wrath", PrayerSpecialization.DIVINE, null, 99, 1800),
-    HOLY_CONVERGENCE("holy_convergence", PrayerSpecialization.DIVINE, null, 1, 220, true),
-    SPEARS_OF_LIGHT("spears_of_light", PrayerSpecialization.DIVINE, null, 1, 260, true),
+    HOLY_CONVERGENCE("holy_convergence", PrayerSpecialization.DIVINE, null, 1, 220, true, false),
+    SPEARS_OF_LIGHT("spears_of_light", PrayerSpecialization.DIVINE, null, 1, 260, true, false),
+    ASTRAL_ALIGNMENT("astral_alignment", PrayerSpecialization.DIVINE, null, 1, 520, false, true),
 
     SHADOW_BOLT("shadow_bolt", PrayerSpecialization.UNHOLY, null, 1, 80),
     LIFE_DRAIN("life_drain", PrayerSpecialization.UNHOLY, null, 5, 240),
@@ -51,19 +52,21 @@ public enum PrayerAbility {
     private final int requiredLevel;
     private final int baseCooldownTicks;
     private final boolean requiresAngelicRune;
+    private final boolean requiresSeraphimBoss;
 
     PrayerAbility(String id, PrayerSpecialization specialization, PrayerElement element, int requiredLevel, int baseCooldownTicks) {
-        this(id, specialization, element, requiredLevel, baseCooldownTicks, false);
+        this(id, specialization, element, requiredLevel, baseCooldownTicks, false, false);
     }
 
     PrayerAbility(String id, PrayerSpecialization specialization, PrayerElement element, int requiredLevel,
-                  int baseCooldownTicks, boolean requiresAngelicRune) {
+                  int baseCooldownTicks, boolean requiresAngelicRune, boolean requiresSeraphimBoss) {
         this.id = id;
         this.specialization = specialization;
         this.element = element;
         this.requiredLevel = requiredLevel;
         this.baseCooldownTicks = baseCooldownTicks;
         this.requiresAngelicRune = requiresAngelicRune;
+        this.requiresSeraphimBoss = requiresSeraphimBoss;
     }
 
     public String id() { return id; }
@@ -72,13 +75,19 @@ public enum PrayerAbility {
     public int requiredLevel() { return requiredLevel; }
     public int baseCooldownTicks() { return baseCooldownTicks; }
     public boolean requiresAngelicRune() { return requiresAngelicRune; }
+    public boolean requiresSeraphimBoss() { return requiresSeraphimBoss; }
     public String translationKey() { return "skill.simpleskills.prayer.ability." + id; }
     public Identifier icon() {
         return Identifier.fromNamespaceAndPath("simpleskills", "textures/gui/prayer/abilities/" + id + ".png");
     }
-    public boolean isUnlocked(int prayerLevel) { return !requiresAngelicRune && prayerLevel >= requiredLevel; }
+    public boolean isUnlocked(int prayerLevel) { return !requiresAngelicRune && !requiresSeraphimBoss && prayerLevel >= requiredLevel; }
     public boolean isUnlocked(int prayerLevel, boolean angelicUnlocked) {
-        return (!requiresAngelicRune || angelicUnlocked) && prayerLevel >= requiredLevel;
+        return isUnlocked(prayerLevel, angelicUnlocked, false);
+    }
+    public boolean isUnlocked(int prayerLevel, boolean angelicUnlocked, boolean seraphimUnlocked) {
+        return (!requiresAngelicRune || angelicUnlocked)
+                && (!requiresSeraphimBoss || seraphimUnlocked)
+                && prayerLevel >= requiredLevel;
     }
 
     /** Duração visual e de vida da entidade VFX, em ticks. Servidor e cliente usam este valor. */
@@ -90,6 +99,7 @@ public enum PrayerAbility {
             case METEOR -> 52;
             case HOLY_CONVERGENCE -> 68;
             case SPEARS_OF_LIGHT -> 124;
+            case ASTRAL_ALIGNMENT -> 112;
             case DIVINE_PROTECTION, SANCTUARY, DARK_PACT -> 76;
             case CELESTIAL_WRATH, APOCALYPSE, THUNDERSTORM, ABSOLUTE_ZERO, STORM_JUDGMENT -> 88;
             case RADIANT_NOVA, SACRED_HEALING, SOUL_HARVEST, SOUL_EXPLOSION, UNHOLY_GROUND,
@@ -134,6 +144,8 @@ public enum PrayerAbility {
             case HOLY_CONVERGENCE -> new int[] { 26, 34, 42, 50, 58 };
             // Lanças reais são gerenciadas por LightSpearEntity (1 spawn a cada 2t, 1 disparo a cada 4t, até 120t).
             case SPEARS_OF_LIGHT -> new int[] { 2 };
+            // Alinhamento Astral: 6 varreduras de pilares espirais (ticks 36..86) + Clímax Solar central (tick 94).
+            case ASTRAL_ALIGNMENT -> new int[] { 36, 46, 56, 66, 76, 86, 94 };
             // 10 raios: tick em que cada raio toca o chão (PrayerThunderstormVfx).
             case THUNDERSTORM -> spread(10, 9, 58);
             // 16 pilares: tick em que cada pilar toca o chão (PrayerCelestialWrathVfx: início + 0,05).
