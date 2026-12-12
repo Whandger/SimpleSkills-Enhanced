@@ -2,6 +2,7 @@ package com.github.ob_yekt.simpleskills;
 
 import com.github.ob_yekt.simpleskills.runes.RuneContent;
 import com.github.ob_yekt.simpleskills.abyss.AbyssContent;
+import com.github.ob_yekt.simpleskills.abyss.AbyssPredatorMobs;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalKingItems;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalKatanaItems;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalItems;
@@ -49,6 +50,7 @@ public final class SimpleSkillsCreativeTab {
                     for (var abyssItem : AbyssContent.creativeItems()) output.accept(abyssItem);
                     for (var kingItem : AbyssalKingItems.creativeItems()) output.accept(kingItem);
                     for (var katana : AbyssalKatanaItems.creativeItems()) output.accept(katana);
+                    for (var egg : AbyssPredatorMobs.creativeItems()) output.accept(egg);
                     for (var crimsonItem : CrimsonCrystalItems.creativeItems()) output.accept(crimsonItem);
                 })
                 .build();

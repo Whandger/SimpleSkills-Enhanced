@@ -1,0 +1,6 @@
+{
+  "parent": "simpleskills:item/abyssal_bow",
+  "textures": {
+    "layer0": "simpleskills:item/abyssal_bow_pulling_0"
+  }
+}

@@ -119,6 +119,8 @@
     "FoodPouchThirdPersonLayerMixin",
     "KatanaMinecraftAttackMixin",
     "FoodPouchMinecraftAttackMixin",
-    "KatanaAttackIndicatorHudMixin"
+    "KatanaAttackIndicatorHudMixin",
+    "ModelPartAccessor",
+    "CrimsonBlightHeartsMixin"
   ]
 }

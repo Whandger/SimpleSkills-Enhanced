@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " WS",
+    "W S",
+    " WS"
+  ],
+  "key": {
+    "W": "simpleskills:abyssal_wood_stick",
+    "S": "simpleskills:crystalline_silk"
+  },
+  "result": {
+    "id": "simpleskills:abyssal_bow",
+    "count": 1
+  }
+}

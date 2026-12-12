@@ -12,6 +12,7 @@ import com.github.ob_yekt.simpleskills.abyss.AbyssalSamuraiClient;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalArmorClient;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonBlightClient;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonColossusClient;
+import com.github.ob_yekt.simpleskills.abyss.AbyssPredatorMobsClient;
 import com.github.ob_yekt.simpleskills.abyss.AbyssThemeMusic;
 import com.github.ob_yekt.simpleskills.abyss.AbyssAmbience;
 import com.github.ob_yekt.simpleskills.abyss.weapon.KatanaClientStanceState;
@@ -88,6 +89,7 @@ public class SimpleskillsClient implements ClientModInitializer {
         AbyssalSamuraiClient.register();
         CrimsonCrystalArmorClient.register();
         CrimsonColossusClient.register();
+        AbyssPredatorMobsClient.register();
         AbyssThemeMusic.register();
         AbyssAmbience.register();
         CrimsonBlightClient.register();

@@ -258,6 +258,7 @@ public class ConfigManager {
         specialWeapons.addProperty("bow", 0);
         specialWeapons.addProperty("crossbow", 10);
         specialWeapons.addProperty("trident", 30);
+        specialWeapons.addProperty("abyssal_bow", 40);
         specialWeapons.addProperty("katana_ultimo_juramento", 40);
         level.add("special_weapons", specialWeapons);
 
@@ -1799,7 +1800,8 @@ private static JsonObject getDefaultArmorRequirements() {
                 // Ranged Weapons (grouped separately)
                 new WeaponRequirement("minecraft:bow", "RANGED", 0),
                 new WeaponRequirement("minecraft:crossbow", "RANGED", 10),
-                new WeaponRequirement("minecraft:trident", "RANGED", 30)
+                new WeaponRequirement("minecraft:trident", "RANGED", 30),
+                new WeaponRequirement("simpleskills:abyssal_bow", "RANGED", 40)
         };
 
         for (WeaponRequirement req : defaults) {

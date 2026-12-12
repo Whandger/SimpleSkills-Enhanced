@@ -1,0 +1,133 @@
+package com.github.ob_yekt.simpleskills.abyss;
+
+import com.github.ob_yekt.simpleskills.Simpleskills;
+import com.github.ob_yekt.simpleskills.abyss.entity.CrimsonMimicEntity;
+import com.github.ob_yekt.simpleskills.abyss.entity.TheBurrowerEntity;
+import com.github.ob_yekt.simpleskills.abyss.entity.TheWatcherEntity;
+import java.util.List;
+import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
+import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+/**
+ * Registers the three Abyssal predator mobs (Crimson Mimic, The Watcher, The Burrower),
+ * their drops and crafted gear (Crystal Ender Pearl, Crystalline Silk, Abyssal Bow),
+ * spawn eggs, spawn placements, and natural Abyss spawning rules.
+ */
+public final class AbyssPredatorMobs {
+    public static Item CRIMSON_MIMIC_SPAWN_EGG;
+    public static Item THE_WATCHER_SPAWN_EGG;
+    public static Item THE_BURROWER_SPAWN_EGG;
+
+    public static Item CRIMSON_CRYSTAL_PEARL;
+    public static Item CRYSTALLINE_SILK;
+    public static Item ABYSSAL_BOW;
+
+    private static boolean registered;
+
+    private AbyssPredatorMobs() {}
+
+    public static synchronized void register() {
+        if (registered) return;
+        registered = true;
+
+        CrimsonMimicEntity.register();
+        TheWatcherEntity.register();
+        TheBurrowerEntity.register();
+
+        CRIMSON_MIMIC_SPAWN_EGG = registerSpawnEgg("crimson_mimic_spawn_egg", CrimsonMimicEntity.TYPE);
+        THE_WATCHER_SPAWN_EGG = registerSpawnEgg("the_watcher_spawn_egg", TheWatcherEntity.TYPE);
+        THE_BURROWER_SPAWN_EGG = registerSpawnEgg("the_burrower_spawn_egg", TheBurrowerEntity.TYPE);
+
+        ResourceKey<Item> pearlKey = itemKey("crimson_crystal_pearl");
+        CRIMSON_CRYSTAL_PEARL = Registry.register(BuiltInRegistries.ITEM, pearlKey,
+                new CrimsonCrystalPearlItem(new Item.Properties().setId(pearlKey).stacksTo(16).rarity(Rarity.RARE)));
+
+        ResourceKey<Item> silkKey = itemKey("crystalline_silk");
+        CRYSTALLINE_SILK = Registry.register(BuiltInRegistries.ITEM, silkKey,
+                new Item(new Item.Properties().setId(silkKey).stacksTo(64).rarity(Rarity.UNCOMMON)));
+
+        ResourceKey<Item> bowKey = itemKey("abyssal_bow");
+        ABYSSAL_BOW = Registry.register(BuiltInRegistries.ITEM, bowKey,
+                new AbyssalBowItem(new Item.Properties().setId(bowKey).durability(960).enchantable(14).rarity(Rarity.RARE)));
+
+        SpawnPlacements.register(
+                CrimsonMimicEntity.TYPE,
+                SpawnPlacementTypes.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                CrimsonMimicEntity::checkMimicSpawnRules
+        );
+        SpawnPlacements.register(
+                TheWatcherEntity.TYPE,
+                SpawnPlacementTypes.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                TheWatcherEntity::checkWatcherSpawnRules
+        );
+        SpawnPlacements.register(
+                TheBurrowerEntity.TYPE,
+                SpawnPlacementTypes.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                TheBurrowerEntity::checkBurrowerSpawnRules
+        );
+
+        var abyssBiomes = BiomeSelectors.foundInOverworld()
+                .or(BiomeSelectors.includeByKey(AbyssWorldgen.CRIMSON_CRYSTAL_BIOME));
+
+        // Tuned natural Abyss spawn weights + strict spacing caps in each mob's spawn rules
+        BiomeModifications.addSpawn(abyssBiomes, MobCategory.MONSTER, CrimsonMimicEntity.TYPE, 8, 1, 1);
+        BiomeModifications.addSpawn(abyssBiomes, MobCategory.MONSTER, TheWatcherEntity.TYPE, 4, 1, 1);
+        BiomeModifications.addSpawn(abyssBiomes, MobCategory.MONSTER, TheBurrowerEntity.TYPE, 4, 1, 1);
+
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(entries -> {
+            entries.accept(CRIMSON_MIMIC_SPAWN_EGG);
+            entries.accept(THE_WATCHER_SPAWN_EGG);
+            entries.accept(THE_BURROWER_SPAWN_EGG);
+        });
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(entries ->
+                entries.accept(ABYSSAL_BOW));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(entries ->
+                entries.accept(CRIMSON_CRYSTAL_PEARL));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(entries ->
+                entries.accept(CRYSTALLINE_SILK));
+
+        Simpleskills.LOGGER.info("Registered Abyss predators, Crystal Ender Pearl, Crystalline Silk, and Abyssal Bow.");
+    }
+
+    public static List<Item> creativeItems() {
+        return List.of(
+                CRIMSON_CRYSTAL_PEARL,
+                CRYSTALLINE_SILK,
+                ABYSSAL_BOW,
+                CRIMSON_MIMIC_SPAWN_EGG,
+                THE_WATCHER_SPAWN_EGG,
+                THE_BURROWER_SPAWN_EGG
+        );
+    }
+
+    private static ResourceKey<Item> itemKey(String path) {
+        return ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, path));
+    }
+
+    private static Item registerSpawnEgg(String path, EntityType<?> entityType) {
+        ResourceKey<Item> key = itemKey(path);
+        return Registry.register(
+                BuiltInRegistries.ITEM,
+                key,
+                new SpawnEggItem(new Item.Properties().setId(key).spawnEgg(entityType))
+        );
+    }
+}
