@@ -2,6 +2,7 @@ package com.github.ob_yekt.simpleskills.events;
 
 import com.github.ob_yekt.simpleskills.Defense;
 import com.github.ob_yekt.simpleskills.abyss.item.CrimsonRuneItem;
+import com.github.ob_yekt.simpleskills.aetherial.item.AngelicRuneItem;
 import com.github.ob_yekt.simpleskills.abyss.AbyssWorldgen;
 import com.github.ob_yekt.simpleskills.GatheringSpeed;
 import com.github.ob_yekt.simpleskills.Ranged;
@@ -446,7 +447,10 @@ public class EventHandlers {
 
             ItemStack stack = player.getItemInHand(hand);
 
-            if (stack.getItem() instanceof CrimsonRuneItem) {
+            if (stack.getItem() instanceof CrimsonRuneItem || stack.getItem() instanceof AngelicRuneItem) {
+                if (stack.getItem() instanceof AngelicRuneItem) {
+                    AngelicRuneItem.grantAngelicUnlockIfNeeded(serverPlayer);
+                }
                 return PrayerManager.castWithCrimsonRune(serverPlayer)
                         ? InteractionResult.SUCCESS
                         : InteractionResult.PASS;

@@ -23,6 +23,10 @@ public final class PrayerLightingBlocks {
     public static Block UNHOLY;
     /** Crimson Colossus: crystal barrier and attacks. */
     public static Block CRIMSON;
+    /** Angelic Holy Convergence cone laser. */
+    public static Block ANGELIC_LASER;
+    /** Angelic Spears of Light volley. */
+    public static Block LIGHT_SPEAR;
 
     private static boolean registered;
 
@@ -38,8 +42,10 @@ public final class PrayerLightingBlocks {
         HOLY = register("prayer_light_holy");
         UNHOLY = register("prayer_light_unholy");
         CRIMSON = register("crimson_light");
+        ANGELIC_LASER = register("prayer_light_angelic_laser");
+        LIGHT_SPEAR = register("prayer_light_light_spear");
 
-        Simpleskills.LOGGER.info("Registered six ColorLight-compatible Prayer light emitters.");
+        Simpleskills.LOGGER.info("Registered eight ColorLight-compatible Prayer light emitters.");
     }
 
     private static Block register(String path) {

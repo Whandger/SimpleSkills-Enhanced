@@ -939,5 +939,20 @@
   "death.attack.simpleskills.crimson_blight.player": "%1$s succumbed to the Crimson Crystal Blight while fighting %2$s",
   "item.simpleskills.raw_burrower_meat": "Raw Burrower Meat",
   "item.simpleskills.raw_burrower_meat.tooltip": "Must be cooked to be edible.",
-  "item.simpleskills.cooked_burrower_meat": "Cooked Burrower Meat"
+  "item.simpleskills.cooked_burrower_meat": "Cooked Burrower Meat",
+  "entity.simpleskills.aetherial_harpy": "Aetherial Harpy",
+  "entity.simpleskills.aetherial_wisp": "Elemental Wisp",
+  "entity.simpleskills.light_spear": "Spear of Light",
+  "item.simpleskills.aetherial_harpy_spawn_egg": "Aetherial Harpy Spawn Egg",
+  "item.simpleskills.aetherial_wisp_spawn_egg": "Elemental Wisp Spawn Egg",
+  "item.simpleskills.angelic_rune": "Angelic Runestone",
+  "item.simpleskills.angelic_rune.desc": "Radiant relic of the Aetherial Harpies, brimming with celestial light.",
+  "item.simpleskills.angelic_rune.unlock": "Unlocks Holy Convergence, Spears of Light, and the Divine Power title.",
+  "item.simpleskills.angelic_rune.use": "Right-click to cast your active Prayer spell (+25% Divine power while held).",
+  "message.simpleskills.angelic_rune.unlocked": "§6[Rune Legacy] §eAngelic Runestone attuned! Unlocked §fHoly Convergence§e, §fSpears of Light§e, and the §6Divine Power§e title!",
+  "skill.simpleskills.prayer.ability.holy_convergence": "Holy Convergence",
+  "skill.simpleskills.prayer.ability.spears_of_light": "Spears of Light",
+  "gui.simpleskills.prayer.locked_angelic": "Requires Angelic Runestone",
+  "skill.simpleskills.rank.prayer.divine_power": "Divine Power",
+  "gui.simpleskills.rank_titles.angelic_rune": "Angelic Runestone"
 }

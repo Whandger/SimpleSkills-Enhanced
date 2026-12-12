@@ -939,5 +939,20 @@
   "death.attack.simpleskills.crimson_blight.player": "%1$s sucumbiu à Praga do Cristal Carmesim enquanto lutava contra %2$s",
   "item.simpleskills.raw_burrower_meat": "Carne Crua de Escavador",
   "item.simpleskills.raw_burrower_meat.tooltip": "É preciso cozinhar esta carne para que seja comestível.",
-  "item.simpleskills.cooked_burrower_meat": "Carne Assada de Escavador"
+  "item.simpleskills.cooked_burrower_meat": "Carne Assada de Escavador",
+  "entity.simpleskills.aetherial_harpy": "Harpia Etérea",
+  "entity.simpleskills.aetherial_wisp": "Wisp Elemental",
+  "entity.simpleskills.light_spear": "Lança de Luz",
+  "item.simpleskills.aetherial_harpy_spawn_egg": "Ovo Gerador de Harpia Etérea",
+  "item.simpleskills.aetherial_wisp_spawn_egg": "Ovo Gerador de Wisp Elemental",
+  "item.simpleskills.angelic_rune": "Runa Angelical",
+  "item.simpleskills.angelic_rune.desc": "Relíquia radiante das Harpias Etéreas, repleta de luz celestial.",
+  "item.simpleskills.angelic_rune.unlock": "Desbloqueia Convergência Sagrada, Lanças de Luz e o título Poder Divino.",
+  "item.simpleskills.angelic_rune.use": "Clique direito para conjurar sua magia de Oração ativa (+25% poder Divino).",
+  "message.simpleskills.angelic_rune.unlocked": "§6[Rune Legacy] §eRuna Angelical sintonizada! Desbloqueou §fConvergência Sagrada§e, §fLanças de Luz§e e o título §6Poder Divino§e!",
+  "skill.simpleskills.prayer.ability.holy_convergence": "Convergência Sagrada",
+  "skill.simpleskills.prayer.ability.spears_of_light": "Lanças de Luz",
+  "gui.simpleskills.prayer.locked_angelic": "Requer Runa Angelical",
+  "skill.simpleskills.rank.prayer.divine_power": "Poder Divino",
+  "gui.simpleskills.rank_titles.angelic_rune": "Runa Angelical"
 }

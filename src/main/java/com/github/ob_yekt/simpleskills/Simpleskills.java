@@ -53,6 +53,7 @@ import com.github.ob_yekt.simpleskills.shields.GlowstoneShields;
 import com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager;
 import com.github.ob_yekt.simpleskills.celestial.CelestialAltarContent;
 import com.github.ob_yekt.simpleskills.aetherial.AetherialContent;
+import com.github.ob_yekt.simpleskills.aetherial.AetherialMobs;
 import com.github.ob_yekt.simpleskills.aetherial.AetherialWorldgen;
 import com.github.ob_yekt.simpleskills.grinder.OreGrinderContent;
 import com.github.ob_yekt.simpleskills.cooking.FryingPanContent;
@@ -85,6 +86,7 @@ public class Simpleskills implements ModInitializer {
 		AbyssalSamuraiEntity.register();
 		CrimsonColossusEntity.register();
 		AbyssPredatorMobs.register();
+		AetherialMobs.register();
 		FishingItems.register();
 		FishingSpeciesRegistration.register();
 		FryingPanContent.register();

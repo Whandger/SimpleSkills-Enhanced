@@ -929,5 +929,20 @@
   "death.attack.simpleskills.crimson_blight.player": "استسلم %1$s لآفة الكريستال القرمزي أثناء قتال %2$s",
   "item.simpleskills.raw_burrower_meat": "لحم الحفّار النيء",
   "item.simpleskills.raw_burrower_meat.tooltip": "يجب طهي هذا اللحم ليكون صالحًا للأكل.",
-  "item.simpleskills.cooked_burrower_meat": "لحم الحفّار المطهو"
+  "item.simpleskills.cooked_burrower_meat": "لحم الحفّار المطهو",
+  "entity.simpleskills.aetherial_harpy": "هاربي أثيرية",
+  "entity.simpleskills.aetherial_wisp": "روح عنصرية",
+  "entity.simpleskills.light_spear": "رمح النور",
+  "item.simpleskills.aetherial_harpy_spawn_egg": "بيضة توليد هاربي أثيرية",
+  "item.simpleskills.aetherial_wisp_spawn_egg": "بيضة توليد روح عنصرية",
+  "item.simpleskills.angelic_rune": "رونة ملائكية",
+  "item.simpleskills.angelic_rune.desc": "أثر مشع من الهاربي الأثيرية، يفيض بالنور السماوي.",
+  "item.simpleskills.angelic_rune.unlock": "يفتح التقارب المقدس ورماح النور ولقب القوة الإلهية.",
+  "item.simpleskills.angelic_rune.use": "انقر بزر الفأرة الأيمن لإلقاء تعويذة الصلاة النشطة (+25% قوة إلهية).",
+  "message.simpleskills.angelic_rune.unlocked": "§6[Rune Legacy] §eتم تناغم الرونة الملائكية! تم فتح §fالتقارب المقدس§e و§fرماح النور§e ولقب §6القوة الإلهية§e!",
+  "skill.simpleskills.prayer.ability.holy_convergence": "التقارب المقدس",
+  "skill.simpleskills.prayer.ability.spears_of_light": "رماح النور",
+  "gui.simpleskills.prayer.locked_angelic": "يتطلب الرونة الملائكية",
+  "skill.simpleskills.rank.prayer.divine_power": "القوة الإلهية",
+  "gui.simpleskills.rank_titles.angelic_rune": "الرونة الملائكية"
 }

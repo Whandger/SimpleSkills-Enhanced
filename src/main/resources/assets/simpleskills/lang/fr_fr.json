@@ -929,5 +929,20 @@
   "death.attack.simpleskills.crimson_blight.player": "%1$s a succombé au Fléau du Cristal Cramoisi en combattant %2$s",
   "item.simpleskills.raw_burrower_meat": "Viande crue de Fouisseur",
   "item.simpleskills.raw_burrower_meat.tooltip": "Doit être cuite pour être comestible.",
-  "item.simpleskills.cooked_burrower_meat": "Viande cuite de Fouisseur"
+  "item.simpleskills.cooked_burrower_meat": "Viande cuite de Fouisseur",
+  "entity.simpleskills.aetherial_harpy": "Harpie Éthérée",
+  "entity.simpleskills.aetherial_wisp": "Feu Follet Élémentaire",
+  "entity.simpleskills.light_spear": "Lance de Lumière",
+  "item.simpleskills.aetherial_harpy_spawn_egg": "Oeuf d'apparition de Harpie Éthérée",
+  "item.simpleskills.aetherial_wisp_spawn_egg": "Oeuf d'apparition de Feu Follet Élémentaire",
+  "item.simpleskills.angelic_rune": "Pierre Runique Angélique",
+  "item.simpleskills.angelic_rune.desc": "Relique radieuse des Harpies Éthérées, chargée de lumière céleste.",
+  "item.simpleskills.angelic_rune.unlock": "Débloque Convergence Sacrée, Lances de Lumière et le titre Pouvoir Divin.",
+  "item.simpleskills.angelic_rune.use": "Clic droit pour lancer votre sort de Prière actif (+25% puissance Divine).",
+  "message.simpleskills.angelic_rune.unlocked": "§6[Rune Legacy] §ePierre Runique Angélique harmonisée ! §fConvergence Sacrée§e, §fLances de Lumière§e et le titre §6Pouvoir Divin§e débloqués !",
+  "skill.simpleskills.prayer.ability.holy_convergence": "Convergence Sacrée",
+  "skill.simpleskills.prayer.ability.spears_of_light": "Lances de Lumière",
+  "gui.simpleskills.prayer.locked_angelic": "Requiert Pierre Runique Angélique",
+  "skill.simpleskills.rank.prayer.divine_power": "Pouvoir Divin",
+  "gui.simpleskills.rank_titles.angelic_rune": "Pierre Runique Angélique"
 }

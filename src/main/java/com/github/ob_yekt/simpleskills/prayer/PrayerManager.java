@@ -2,6 +2,7 @@ package com.github.ob_yekt.simpleskills.prayer;
 
 import com.github.ob_yekt.simpleskills.Skills;
 import com.github.ob_yekt.simpleskills.abyss.item.CrimsonRuneItem;
+import com.github.ob_yekt.simpleskills.aetherial.item.AngelicRuneItem;
 import com.github.ob_yekt.simpleskills.managers.DatabaseManager;
 import com.github.ob_yekt.simpleskills.managers.XPManager;
 import com.github.ob_yekt.simpleskills.settings.PlayerMinigamePrefs;
@@ -102,7 +103,7 @@ public final class PrayerManager {
                     return;
                 PrayerAbility ability = find(payload.value().substring(sep + 1));
                 int level = XPManager.getSkillLevel(uuid, Skills.PRAYER);
-                if (ability == null || !ability.isUnlocked(level)
+                if (ability == null || !ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid))
                         || ability.specialization() != PrayerSpecialization.fromId(db.getPrayerSpecialization(uuid))) {
                     player.sendSystemMessage(Component.translatable("gui.simpleskills.prayer.unavailable"), true);
                     return;
@@ -128,7 +129,7 @@ public final class PrayerManager {
             case PrayerActionPayload.EQUIP -> {
                 PrayerAbility ability = find(payload.value());
                 int level = XPManager.getSkillLevel(uuid, Skills.PRAYER);
-                if (ability == null || !ability.isUnlocked(level)
+                if (ability == null || !ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid))
                         || ability.specialization() != PrayerSpecialization.fromId(db.getPrayerSpecialization(uuid))) {
                     player.sendSystemMessage(Component.translatable("gui.simpleskills.prayer.unavailable"), true);
                     return;
@@ -165,15 +166,17 @@ public final class PrayerManager {
         }
     }
 
-    /** Casts the Prayer ability in the active wheel slot when the Crimson Rune is used. */
+    /** Casts the Prayer ability in the active wheel slot when the Crimson or Angelic Rune is used. */
     public static boolean castWithCrimsonRune(ServerPlayer player) {
-        if (player == null || !player.isAlive() || !CrimsonRuneItem.isHeldBy(player)) {
+        if (player == null || !player.isAlive()
+                || (!CrimsonRuneItem.isHeldBy(player) && !AngelicRuneItem.isHeldBy(player))) {
             return false;
         }
         // A non-rune main-hand item still blocks Prayer casting; an offhand rune works
         // when the main hand is empty, while the normal Prayer keybind remains available.
         if (!player.getMainHandItem().isEmpty()
-                && !(player.getMainHandItem().getItem() instanceof CrimsonRuneItem)) {
+                && !(player.getMainHandItem().getItem() instanceof CrimsonRuneItem)
+                && !(player.getMainHandItem().getItem() instanceof AngelicRuneItem)) {
             return false;
         }
 
@@ -199,12 +202,13 @@ public final class PrayerManager {
             return;
         PrayerAbility ability = find(abilityId);
         int level = XPManager.getSkillLevel(uuid, Skills.PRAYER);
-        if (ability == null || !ability.isUnlocked(level))
+        if (ability == null || !ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid)))
             return;
         long now = player.level().getGameTime();
         long readyAt = COOLDOWNS.computeIfAbsent(player.getUUID(), ignored -> new ConcurrentHashMap<>())
                 .getOrDefault(ability.id(), 0L);
-        boolean runeInMainHand = player.getMainHandItem().getItem() instanceof CrimsonRuneItem;
+        boolean runeInMainHand = player.getMainHandItem().getItem() instanceof CrimsonRuneItem
+                || player.getMainHandItem().getItem() instanceof AngelicRuneItem;
         if (now < readyAt || (!player.getMainHandItem().isEmpty() && !runeInMainHand) || player.isBlocking())
             return;
 
@@ -229,7 +233,9 @@ public final class PrayerManager {
         boolean validCast = false;
 
         // 1. Validate target / apply immediate self-effects (if impactTick == 0)
-        if (ability.id().equals("lightning_bolt")) {
+        if (ability == PrayerAbility.HOLY_CONVERGENCE || ability == PrayerAbility.SPEARS_OF_LIGHT) {
+            validCast = true;
+        } else if (ability.id().equals("lightning_bolt")) {
             validCast = true;
             if (impactTick <= 0) {
                 executeDelayedImpact(serverLevel, player.getUUID(),
@@ -315,9 +321,10 @@ public final class PrayerManager {
                     ? lockedTarget.position().add(0, lockedTarget.getBbHeight() * 0.5, 0)
                     : castPoint;
             case HOLY_BOLT, DIVINE_SMITE, LIFE_DRAIN, CURSE_OF_WEAKNESS, CORRUPTION,
-                    SPARK, CHAIN_LIGHTNING, FIREBALL, ICE_SHARD, ICE_PRISON, LIGHTNING_BOLT ->
+                    SPARK, CHAIN_LIGHTNING, FIREBALL, ICE_SHARD, ICE_PRISON, LIGHTNING_BOLT,
+                    HOLY_CONVERGENCE ->
                 castPoint;
-            case SHADOWSTEP -> player.position();
+            case SHADOWSTEP, SPEARS_OF_LIGHT -> player.position();
             default -> areaSpell && ability != PrayerAbility.SANCTUARY ? areaOrigin
                     : new Vec3(visualTarget.getX(), visualTarget.getY(), visualTarget.getZ());
         };
@@ -385,11 +392,36 @@ public final class PrayerManager {
         if (!(casterEntity instanceof ServerPlayer player) || !player.isAlive())
             return;
 
-        // The rune adds +20 percentage points to the Prayer profession damage scaling.
-        // This is additive with the profession bonus (not a replacement/multiplication).
-        float scaling = PrayerScaling.damageScale(level)
-                + (CrimsonRuneItem.isHeldBy(player) ? 0.20F : 0.0F);
+        // The Crimson Rune adds +20% damage; the Angelic Rune adds +25% to Divine spells (+20% otherwise).
+        float runeBonus = AngelicRuneItem.isHeldBy(player)
+                ? (ability.specialization() == PrayerSpecialization.DIVINE ? 0.25F : 0.20F)
+                : (CrimsonRuneItem.isHeldBy(player) ? 0.20F : 0.0F);
+        float scaling = PrayerScaling.damageScale(level) + runeBonus;
         Vec3 particlePos = impactPos;
+
+        if (ability == PrayerAbility.HOLY_CONVERGENCE) {
+            Vec3 beamStart = player.getEyePosition().add(player.getLookAngle().scale(0.65));
+            Vec3 beamVec = impactPos.subtract(beamStart);
+            double len = Math.min(34.0, Math.max(4.0, beamVec.length()));
+            Vec3 beamDir = beamVec.lengthSqr() > 1.0E-4 ? beamVec.normalize() : player.getLookAngle();
+            Vec3 beamEnd = beamStart.add(beamDir.scale(len));
+            AABB sweep = new AABB(beamStart, beamEnd).inflate(1.65);
+            float damage = (7.2F + level * 0.16F) * scaling * hitShare;
+            for (LivingEntity victim : serverLevel.getEntitiesOfClass(LivingEntity.class, sweep,
+                    entity -> canPrayerDamage(entity, player, friendlyFire))) {
+                Vec3 vc = victim.position().add(0.0, victim.getBbHeight() * 0.5, 0.0);
+                double proj = vc.subtract(beamStart).dot(beamDir);
+                if (proj < 0.0 || proj > len + 1.2) continue;
+                Vec3 closest = beamStart.add(beamDir.scale(proj));
+                double perpSq = vc.distanceToSqr(closest);
+                double hitR = 1.25 + victim.getBbWidth() * 0.45;
+                if (perpSq <= hitR * hitR) {
+                    hurtPrayer(serverLevel, victim, player.damageSources().indirectMagic(player, player), damage, true);
+                }
+            }
+            PrayerVisualEffects.spawnImpactParticles(serverLevel, beamEnd, ability);
+            return;
+        }
 
         if (ability == PrayerAbility.SHADOW_BOLT) {
             float damage = (4.0f + level * 0.13f) * scaling * hitShare;
@@ -526,6 +558,17 @@ public final class PrayerManager {
      * Dano de magia que ignora a invencibilidade pós-dano do mob: zera o contador antes do golpe,
      * para cada raio, feixe ou pulso contar. keepVelocity segura a velocidade do mob (sem knockback).
      */
+    /** Public direct prayer damage hook for summoned Prayer projectiles (e.g. Spears of Light). */
+    public static boolean hurtPrayerDirect(ServerLevel level, LivingEntity victim, DamageSource source,
+                                           float amount, boolean keepVelocity) {
+        return hurtPrayer(level, victim, source, amount, keepVelocity);
+    }
+
+    /** Refreshes the player's Prayer skillbook/wheel state on the client (e.g. after Angelic Rune unlock). */
+    public static void refreshMenu(ServerPlayer player) {
+        if (player != null) sendMenu(player);
+    }
+
     private static boolean hurtPrayer(ServerLevel level, LivingEntity victim, DamageSource source,
                                       float amount, boolean keepVelocity) {
         victim.damageCooldownTime = 0;
@@ -633,7 +676,7 @@ public final class PrayerManager {
                 .map(PrayerAbility::id).collect(java.util.stream.Collectors.joining(","));
         if (ServerPlayNetworking.canSend(player, PrayerMenuDataPayload.TYPE)) {
             ServerPlayNetworking.send(player, new PrayerMenuDataPayload(specialization, level, loadout.get(activeSlot),
-                    abilities, writeLoadout(loadout), activeSlot));
+                    abilities, writeLoadout(loadout), activeSlot, db.hasAngelicRuneUnlocked(uuid)));
         }
     }
 }

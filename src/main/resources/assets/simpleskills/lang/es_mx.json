@@ -929,5 +929,20 @@
   "death.attack.simpleskills.crimson_blight.player": "%1$s sucumbió a la Plaga del Cristal Carmesí mientras peleaba contra %2$s",
   "item.simpleskills.raw_burrower_meat": "Carne cruda de Excavador",
   "item.simpleskills.raw_burrower_meat.tooltip": "Debe cocinarse para que sea comestible.",
-  "item.simpleskills.cooked_burrower_meat": "Carne cocinada de Excavador"
+  "item.simpleskills.cooked_burrower_meat": "Carne cocinada de Excavador",
+  "entity.simpleskills.aetherial_harpy": "Arpía Etérea",
+  "entity.simpleskills.aetherial_wisp": "Espíritu Elemental",
+  "entity.simpleskills.light_spear": "Lanza de Luz",
+  "item.simpleskills.aetherial_harpy_spawn_egg": "Huevo generador de Arpía Etérea",
+  "item.simpleskills.aetherial_wisp_spawn_egg": "Huevo generador de Espíritu Elemental",
+  "item.simpleskills.angelic_rune": "Runa Angelical",
+  "item.simpleskills.angelic_rune.desc": "Reliquia radiante de las Arpías Etéreas, llena de luz celestial.",
+  "item.simpleskills.angelic_rune.unlock": "Desbloquea Convergencia Sagrada, Lanzas de Luz y el título Poder Divino.",
+  "item.simpleskills.angelic_rune.use": "Clic derecho para lanzar tu hechizo de Oración activo (+25% poder Divino).",
+  "message.simpleskills.angelic_rune.unlocked": "§6[Rune Legacy] §e¡Runa Angelical sintonizada! Desbloqueaste §fConvergencia Sagrada§e, §fLanzas de Luz§e y el título §6Poder Divino§e!",
+  "skill.simpleskills.prayer.ability.holy_convergence": "Convergencia Sagrada",
+  "skill.simpleskills.prayer.ability.spears_of_light": "Lanzas de Luz",
+  "gui.simpleskills.prayer.locked_angelic": "Requiere Runa Angelical",
+  "skill.simpleskills.rank.prayer.divine_power": "Poder Divino",
+  "gui.simpleskills.rank_titles.angelic_rune": "Runa Angelical"
 }

@@ -34,7 +34,7 @@ public final class PrayerClientState {
         var loadout = com.google.gson.JsonParser.parseString(state.loadoutJson()).getAsJsonArray();
         String equipped = slot >= 0 && slot < loadout.size() ? loadout.get(slot).getAsString() : "";
         state = new PrayerMenuDataPayload(state.specialization(), state.level(), equipped,
-                state.abilityIds(), state.loadoutJson(), slot);
+                state.abilityIds(), state.loadoutJson(), slot, state.angelicUnlocked());
         PrayerMagicWheelScreen.updateIfOpen(state);
         PrayerSkillbookScreen.updateIfOpen(state);
     }
@@ -47,7 +47,7 @@ public final class PrayerClientState {
         String abilities = PrayerAbility.forSpecialization(selected).stream().map(PrayerAbility::id)
                 .collect(java.util.stream.Collectors.joining(","));
         state = new PrayerMenuDataPayload(selected.id(), state.level(), state.equipped(),
-                abilities, state.loadoutJson(), state.activeSlot());
+                abilities, state.loadoutJson(), state.activeSlot(), state.angelicUnlocked());
         PrayerSkillbookScreen.updateIfOpen(state);
     }
 
@@ -58,7 +58,7 @@ public final class PrayerClientState {
         for (int i = 0; i < PrayerLoadout.SLOTS; i++) loadout.add(i < array.size() ? array.get(i).getAsString() : "");
         PrayerLoadout.place(loadout, state.activeSlot(), abilityId);
         state = new PrayerMenuDataPayload(state.specialization(), state.level(), abilityId,
-                state.abilityIds(), new com.google.gson.Gson().toJson(loadout), state.activeSlot());
+                state.abilityIds(), new com.google.gson.Gson().toJson(loadout), state.activeSlot(), state.angelicUnlocked());
         PrayerMagicWheelScreen.updateIfOpen(state);
         PrayerSkillbookScreen.updateIfOpen(state);
     }

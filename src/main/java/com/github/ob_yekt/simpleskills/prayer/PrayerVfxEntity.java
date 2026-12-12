@@ -2,8 +2,16 @@ package com.github.ob_yekt.simpleskills.prayer;
 
 import com.github.ob_yekt.simpleskills.Simpleskills;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalFallenKingEntity;
+import com.github.ob_yekt.simpleskills.aetherial.entity.AetherialHarpyEntity;
+import com.github.ob_yekt.simpleskills.aetherial.entity.AetherialWispEntity;
+import com.github.ob_yekt.simpleskills.aetherial.entity.LightSpearEntity;
+import com.github.ob_yekt.simpleskills.aetherial.item.AngelicRuneItem;
+import com.github.ob_yekt.simpleskills.abyss.item.CrimsonRuneItem;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -56,6 +64,11 @@ public final class PrayerVfxEntity extends Entity {
     private boolean impactFired = false;
     /** True when this carrier is resolving a Prayer spell cast by the Abyssal Fallen King. */
     private boolean kingSpellPayload = false;
+    /** True when this carrier is resolving a Prayer spell cast by a hostile mob (Harpy / Wisp). */
+    private boolean mobSpellPayload = false;
+    private float mobTotalDamage = 0.0F;
+    private final Deque<LightSpearEntity> hoveringSpears = new ArrayDeque<>();
+    private int spearSpawnCounter = 0;
     private int[] impactTicks = new int[0];
     private int nextImpact = 0;
     /** Magia sem alvo travado (aimbot desligado): o golpe acerta quem estiver no ponto de impacto. */
@@ -128,6 +141,20 @@ public final class PrayerVfxEntity extends Entity {
         setSpellPayload(casterUuid, targetUuid, impactPos, ability, prayerLevel,
                 ability != null ? ability.impactTick() : -1);
         this.kingSpellPayload = true;
+    }
+
+    /** Configures the Prayer VFX carrier for a hostile sky mob (Harpy / Elemental Wisp). */
+    public void setMobSpellPayload(UUID casterUuid, UUID targetUuid, Vec3 impactPos,
+                                   PrayerAbility ability, float totalDamage) {
+        int mobImpact = ability != null ? Math.max(8, ability.impactTick()) : 8;
+        setSpellPayload(casterUuid, targetUuid, impactPos, ability, 40, mobImpact);
+        if (this.impactTicks.length == 1 && this.impactTicks[0] < 8) {
+            this.impactTicks = new int[] { 8 };
+        }
+        this.mobSpellPayload = true;
+        this.mobTotalDamage = totalDamage;
+        // Do not hard-bind TARGET entity on client for mob spells so client renders the true dodged END point
+        entityData.set(TARGET, -1);
     }
 
     public void setFreeAim(boolean freeAim) {
@@ -208,38 +235,74 @@ public final class PrayerVfxEntity extends Entity {
         }
 
         if (!level().isClientSide() && level() instanceof ServerLevel server) {
-            if (style() == 1 && ownerId() >= 0) {
+            if ((style() == 1 || payloadAbility == PrayerAbility.SPEARS_OF_LIGHT
+                    || payloadAbility == PrayerAbility.HOLY_CONVERGENCE) && ownerId() >= 0) {
                 var owner = server.getEntity(ownerId());
-                if (owner instanceof LivingEntity) setPos(owner.getX(), owner.getY(), owner.getZ());
+                if (owner instanceof LivingEntity living && living.isAlive()) {
+                    if (payloadAbility == PrayerAbility.HOLY_CONVERGENCE) {
+                        Vec3 hand = living.getEyePosition().add(living.getLookAngle().scale(0.65));
+                        setPos(hand.x, hand.y, hand.z);
+                        // Track player aim smoothly during the cone charge (ticks 0..22), then hold beam line
+                        if (life <= 22 && living instanceof ServerPlayer sp) {
+                            PrayerTargeting.Aim aim = PrayerTargeting.aim(sp, 34.0, friendlyFire);
+                            impactPos = aim.point();
+                        }
+                        if (impactPos != null) {
+                            entityData.set(END, new Vector3f(
+                                    (float) (impactPos.x - getX()),
+                                    (float) (impactPos.y - getY()),
+                                    (float) (impactPos.z - getZ())
+                            ));
+                        }
+                    } else {
+                        setPos(owner.getX(), owner.getY(), owner.getZ());
+                    }
+                }
             }
 
             // Mantém o alvo sincronizado e atualiza o ponto de impacto enquanto o projétil/raio voa
-            if (targetUuid != null) {
+            if (targetUuid != null && payloadAbility != PrayerAbility.HOLY_CONVERGENCE) {
                 Entity target = server.getEntity(targetUuid);
-                if (target != null && entityData.get(TARGET) != target.getId()) {
+                if (!mobSpellPayload && target != null && entityData.get(TARGET) != target.getId()) {
                     entityData.set(TARGET, target.getId());
                 }
                 if (!impactFired && target instanceof LivingEntity living && living.isAlive()) {
-                    impactPos = living.position().add(0, living.getBbHeight() * 0.5, 0);
-                    entityData.set(END, new Vector3f(
-                            (float) (impactPos.x - getX()),
-                            (float) (impactPos.y - getY()),
-                            (float) (impactPos.z - getZ())
-                    ));
+                    Vec3 liveCenter = living.position().add(0, living.getBbHeight() * 0.5, 0);
+                    if (mobSpellPayload) {
+                        // Soft tracking only during early flight; locks before impact so players can dodge!
+                        int firstHit = impactTicks.length > 0 ? impactTicks[0] : 8;
+                        int lockTick = Math.max(2, firstHit - 4);
+                        if (life <= lockTick && impactPos != null) {
+                            impactPos = impactPos.lerp(liveCenter, 0.14);
+                        }
+                    } else {
+                        impactPos = liveCenter;
+                    }
+                    if (impactPos != null) {
+                        entityData.set(END, new Vector3f(
+                                (float) (impactPos.x - getX()),
+                                (float) (impactPos.y - getY()),
+                                (float) (impactPos.z - getZ())
+                        ));
+                    }
                 }
             }
 
             if (payloadAbility == PrayerAbility.SHADOW_BOLT && !impactFired) {
                 tickShadowBolt(server);
+            } else if (payloadAbility == PrayerAbility.SPEARS_OF_LIGHT && !mobSpellPayload && !kingSpellPayload) {
+                tickPlayerSpearsOfLight(server);
             }
 
-            if (!impactFired && payloadAbility != null) {
+            if (!impactFired && payloadAbility != null && payloadAbility != PrayerAbility.SPEARS_OF_LIGHT) {
                 // Cada golpe dispara no seu tick com a sua fração do dano (1 golpe = dano inteiro)
                 while (nextImpact < impactTicks.length && life >= impactTicks[nextImpact]) {
                     nextImpact++;
                     if (kingSpellPayload) {
                         AbyssalFallenKingEntity.executeBossSpellImpact(server, casterUuid, targetUuid,
                                 impactPos, payloadAbility, prayerLevel, 1.0f / impactTicks.length);
+                    } else if (mobSpellPayload) {
+                        executeMobSpellImpact(server, 1.0f / impactTicks.length);
                     } else {
                         PrayerManager.executeDelayedImpact(server, casterUuid, targetUuid, impactPos,
                                 payloadAbility, prayerLevel, 1.0f / impactTicks.length, freeAim, friendlyFire);
@@ -250,6 +313,114 @@ public final class PrayerVfxEntity extends Entity {
 
             updateLighting(server);
             if (life >= maxLife) discard();
+        }
+    }
+
+    private void executeMobSpellImpact(ServerLevel server, float hitShare) {
+        if (impactPos == null || payloadAbility == null) return;
+        Entity casterEnt = casterUuid != null ? server.getEntity(casterUuid) : null;
+        if (!(casterEnt instanceof LivingEntity caster) || !caster.isAlive()) return;
+        float dmg = Math.max(1.5F, mobTotalDamage * hitShare);
+
+        LivingEntity target = (targetUuid != null && server.getEntity(targetUuid) instanceof LivingEntity l && l.isAlive())
+                ? l : null;
+        if (target != null) {
+            AABB body = target.getBoundingBox();
+            double dx = Math.max(body.minX - impactPos.x, Math.max(0.0, impactPos.x - body.maxX));
+            double dy = Math.max(body.minY - impactPos.y, Math.max(0.0, impactPos.y - body.maxY));
+            double dz = Math.max(body.minZ - impactPos.z, Math.max(0.0, impactPos.z - body.maxZ));
+            double hitRadius = payloadAbility == PrayerAbility.FIREBALL ? 1.85 : 1.45;
+            if (dx * dx + dy * dy + dz * dz <= hitRadius * hitRadius) {
+                target.damageCooldownTime = 0;
+                if (target.hurtServer(server, caster.damageSources().indirectMagic(caster, caster), dmg)) {
+                    if (payloadAbility.element() == PrayerElement.FIRE) {
+                        target.igniteForSeconds(4.0F);
+                    } else if (payloadAbility.element() == PrayerElement.ICE) {
+                        target.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                                net.minecraft.world.effect.MobEffects.SLOWNESS, 60, 1));
+                    }
+                }
+                PrayerVisualEffects.spawnImpactParticles(server,
+                        target.position().add(0, target.getBbHeight() * 0.5, 0), payloadAbility);
+                return;
+            }
+        }
+        PrayerVisualEffects.spawnImpactParticles(server, impactPos, payloadAbility);
+    }
+
+    /**
+     * Player-cast Spears of Light: spawns 1 spear every 2 ticks (0.1s) in an angelic arc behind the player
+     * and launches 1 spear every 4 ticks (0.2s) toward the player's current aim for up to 120 ticks (6s).
+     */
+    private void tickPlayerSpearsOfLight(ServerLevel server) {
+        Entity casterEnt = casterUuid != null ? server.getEntity(casterUuid) : null;
+        if (!(casterEnt instanceof ServerPlayer player) || !player.isAlive()) {
+            while (!hoveringSpears.isEmpty()) {
+                LightSpearEntity s = hoveringSpears.poll();
+                if (s != null && s.isAlive()) s.discard();
+            }
+            discard();
+            return;
+        }
+
+        // Clean any dead spears from queue
+        while (!hoveringSpears.isEmpty() && (!hoveringSpears.peek().isAlive() || !hoveringSpears.peek().isHovering())) {
+            hoveringSpears.poll();
+        }
+
+        // Spawn 1 light spear every 2 ticks (0.1s) up to 116 ticks while keeping active hover arc sleek
+        if (life <= 116 && life % 2 == 0 && hoveringSpears.size() < 18) {
+            int slot = spearSpawnCounter++;
+            double arcAngle = ((slot % 10) - 4.5) * 0.30;
+            double radius = 1.65 + (slot % 2) * 0.35;
+            Vec3 localOffset = new Vec3(
+                    Math.sin(arcAngle) * radius,
+                    1.55 + Math.cos(arcAngle) * 0.95 + (slot % 3) * 0.16,
+                    -0.95 - (slot % 2) * 0.25
+            );
+            float yawRad = (float) Math.toRadians(player.getYRot());
+            double sin = Math.sin(yawRad);
+            double cos = Math.cos(yawRad);
+            Vec3 spawnPos = new Vec3(
+                    player.getX() + localOffset.x * cos - localOffset.z * sin,
+                    player.getY() + localOffset.y,
+                    player.getZ() + localOffset.x * sin + localOffset.z * cos
+            );
+            float scaling = PrayerScaling.damageScale(prayerLevel)
+                    + (AngelicRuneItem.isHeldBy(player) ? 0.25F : (CrimsonRuneItem.isHeldBy(player) ? 0.20F : 0.0F));
+            float spearDamage = (2.6F + prayerLevel * 0.06F) * scaling;
+            PrayerTargeting.Aim aim = PrayerTargeting.aim(player, 42.0, friendlyFire);
+            LivingEntity aimTarget = freeAim ? null : aim.entity();
+            LightSpearEntity spear = new LightSpearEntity(
+                    server, player, aimTarget, spawnPos, localOffset, slot, spearDamage, true, friendlyFire);
+            server.addFreshEntity(spear);
+            hoveringSpears.add(spear);
+        }
+
+        // Launch 1 spear every 4 ticks (0.2s) for up to 6 seconds (120 ticks)
+        if (life >= 6 && life <= 120 && (life % 4 == 2)) {
+            LightSpearEntity next = hoveringSpears.poll();
+            if (next != null && next.isAlive() && next.isHovering()) {
+                PrayerTargeting.Aim aim = PrayerTargeting.aim(player, 44.0, friendlyFire);
+                Vec3 aimPoint = (!freeAim && aim.entity() != null && aim.entity().isAlive())
+                        ? aim.entity().position().add(0, aim.entity().getBbHeight() * 0.55, 0)
+                        : aim.point();
+                next.launchToward(aimPoint, 1.80);
+            }
+        }
+
+        // At 120 ticks (6 seconds), release any remaining hovering spears cleanly
+        if (life >= 120) {
+            PrayerTargeting.Aim aim = PrayerTargeting.aim(player, 44.0, friendlyFire);
+            Vec3 aimPoint = (!freeAim && aim.entity() != null && aim.entity().isAlive())
+                    ? aim.entity().position().add(0, aim.entity().getBbHeight() * 0.55, 0)
+                    : aim.point();
+            while (!hoveringSpears.isEmpty()) {
+                LightSpearEntity s = hoveringSpears.poll();
+                if (s != null && s.isAlive() && s.isHovering()) {
+                    s.launchToward(aimPoint, 1.85);
+                }
+            }
         }
     }
 

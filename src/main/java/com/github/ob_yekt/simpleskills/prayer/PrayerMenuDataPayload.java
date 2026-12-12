@@ -9,7 +9,7 @@ import net.minecraft.resources.Identifier;
 
 /** Server-authored Prayer skillbook state. */
 public record PrayerMenuDataPayload(String specialization, int level, String equipped, String abilityIds,
-                                    String loadoutJson, int activeSlot)
+                                    String loadoutJson, int activeSlot, boolean angelicUnlocked)
         implements CustomPacketPayload {
     public static final Type<PrayerMenuDataPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "prayer_menu"));
     public static final StreamCodec<RegistryFriendlyByteBuf, PrayerMenuDataPayload> CODEC = StreamCodec.composite(
@@ -19,6 +19,7 @@ public record PrayerMenuDataPayload(String specialization, int level, String equ
             ByteBufCodecs.STRING_UTF8, PrayerMenuDataPayload::abilityIds,
             ByteBufCodecs.STRING_UTF8, PrayerMenuDataPayload::loadoutJson,
             ByteBufCodecs.VAR_INT, PrayerMenuDataPayload::activeSlot,
+            ByteBufCodecs.BOOL, PrayerMenuDataPayload::angelicUnlocked,
             PrayerMenuDataPayload::new);
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 }

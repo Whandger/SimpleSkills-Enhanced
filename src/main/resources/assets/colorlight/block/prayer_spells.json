@@ -22,5 +22,13 @@
   "simpleskills:crimson_light": {
     "color": "#FF1E3C",
     "light": 15
+  },
+  "simpleskills:prayer_light_angelic_laser": {
+    "color": "#FFF7C2",
+    "light": 15
+  },
+  "simpleskills:prayer_light_light_spear": {
+    "color": "#FFD85E",
+    "light": 15
   }
 }

@@ -104,7 +104,7 @@ public final class PrayerSkillbookScreen extends Screen {
             PrayerAbility ability = abilities.get(i + abilityScroll);
             String id = ability.id();
             int y = top + 103 + i * 24;
-            boolean unlocked = ability.isUnlocked(state.level());
+            boolean unlocked = ability.isUnlocked(state.level(), state.angelicUnlocked());
             boolean equipped = id.equals(state.equipped());
             int assignedSlot = assignedSlot(id);
             g.fill(left + 15, y, left + WIDTH - 15, y + 21, equipped ? 0xFF49371F : unlocked ? 0xFF211A13 : 0xFF181512);
@@ -116,7 +116,9 @@ public final class PrayerSkillbookScreen extends Screen {
             Component detail = equipped ? PrayerText.text("gui.simpleskills.prayer.equipped")
                     : assignedSlot >= 0 ? PrayerText.text("gui.simpleskills.prayer.assigned_slot", assignedSlot + 1)
                     : unlocked ? PrayerText.text("gui.simpleskills.prayer.equip")
-                    : PrayerText.text("gui.simpleskills.prayer.locked", ability.requiredLevel());
+                    : (ability.requiresAngelicRune() && !state.angelicUnlocked())
+                            ? PrayerText.text("gui.simpleskills.prayer.locked_angelic")
+                            : PrayerText.text("gui.simpleskills.prayer.locked", ability.requiredLevel());
             g.text(font, detail, left + WIDTH - 132, y + 6,
                     equipped ? 0xFF67D68B : unlocked ? MUTED : 0xFF8A665D, false);
         }
@@ -173,9 +175,11 @@ public final class PrayerSkillbookScreen extends Screen {
             index += abilityScroll;
             if (index >= 0 && index < abilities.size()) {
                 PrayerAbility ability = abilities.get(index);
-                if (!ability.isUnlocked(state.level())) {
-                    net.minecraft.client.Minecraft.getInstance().player.sendSystemMessage(
-                            PrayerText.text("gui.simpleskills.prayer.locked", ability.requiredLevel()));
+                if (!ability.isUnlocked(state.level(), state.angelicUnlocked())) {
+                    Component lockMsg = (ability.requiresAngelicRune() && !state.angelicUnlocked())
+                            ? PrayerText.text("gui.simpleskills.prayer.locked_angelic")
+                            : PrayerText.text("gui.simpleskills.prayer.locked", ability.requiredLevel());
+                    net.minecraft.client.Minecraft.getInstance().player.sendSystemMessage(lockMsg);
                 } else if (send(PrayerActionPayload.EQUIP, ability.id())) {
                     PrayerClientState.optimisticEquip(ability.id());
                 }
