@@ -444,7 +444,7 @@ public final class DivineFx {
         if (coneW > 0.01) {
             double open = Math.pow(1 - converge, 1.45);
             double r0 = 0.34 * open + 0.05;
-            double r1 = Math.min(3.5, (0.35 + len * 0.16) * open + 0.06);
+            double r1 = Math.min(11.0, (0.35 + len * 0.14) * open + 0.06);
             double spin = a * (0.16 + 0.22 * converge);
             float ca = (float) (smooth(0, 4, a) * coneW * life);
 
@@ -473,30 +473,30 @@ public final class DivineFx {
             g.energyBeam(0, 0, 0, dx, dy, dz, 0.36 * fire * pulse, CREAM, AMBER, (float) (0.38 * fire * life),
                     (float) (0.45 * fire * life));
 
-            // 3 luminous helical ribbons wrapping the central beam
+            // 3 luminous helical ribbons wrapping the 80-block central beam
             for (int s = 0; s < 3; s++) {
                 double base = s * TAU / 3.0 - a * 0.38;
                 g.begin();
-                int pts = 18;
+                int pts = 30;
                 for (int p = 0; p < pts; p++) {
                     double u = p / (double) (pts - 1);
-                    double ang = base + u * TAU * 2.5;
-                    double rad = 0.26 * fire * Math.sin(u * Math.PI);
+                    double ang = base + u * TAU * 5.5;
+                    double rad = 0.30 * fire * Math.sin(u * Math.PI);
                     double cs = Math.cos(ang), sn = Math.sin(ang);
                     g.point(dirX * (u * len) + (rx * cs + vx * sn) * rad,
                             dirY * (u * len) + (ry * cs + vy * sn) * rad,
                             dirZ * (u * len) + (rz * cs + vz * sn) * rad,
-                            0.042 * fire, mixColor(CREAM, AMBER, u), (float) (0.82 * fire * life));
+                            0.055 * fire, mixColor(CREAM, AMBER, u), (float) (0.82 * fire * life));
                 }
                 g.ribbon();
             }
 
-            // Sliding energy rings
-            int rings = Math.max(3, (int) (len / 2.8));
+            // Sliding energy rings across the 80-block beam
+            int rings = Math.min(18, Math.max(4, (int) (len / 4.5)));
             for (int r = 0; r < rings; r++) {
-                double u = ((r / (double) rings) + a * 0.09) % 1.0;
+                double u = ((r / (double) rings) + a * 0.045) % 1.0;
                 g.ring(dirX * (u * len), dirY * (u * len), dirZ * (u * len),
-                        dirX, dirY, dirZ, (0.20 + 0.22 * Math.sin(u * Math.PI)) * fire, 0.032,
+                        dirX, dirY, dirZ, (0.24 + 0.24 * Math.sin(u * Math.PI)) * fire, 0.04,
                         CREAM, (float) (0.72 * fire * life), 0.3, f.seed + 50 + r, a * 0.2);
             }
 

@@ -16,7 +16,10 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -166,10 +169,26 @@ public final class PrayerManager {
         }
     }
 
+    private static boolean isShieldStack(ItemStack stack) {
+        return !stack.isEmpty() && (stack.getItem() instanceof ShieldItem || stack.has(DataComponents.BLOCKS_ATTACKS));
+    }
+
+    private static boolean isHoldingShield(Player player) {
+        return isShieldStack(player.getMainHandItem()) || isShieldStack(player.getOffhandItem());
+    }
+
+    private static boolean isUsingOrBlockingWithShield(Player player) {
+        return player.isBlocking() || (player.isUsingItem() && isShieldStack(player.getUseItem()));
+    }
+
     /** Casts the Prayer ability in the active wheel slot when the Crimson or Angelic Rune is used. */
     public static boolean castWithCrimsonRune(ServerPlayer player) {
         if (player == null || !player.isAlive()
                 || (!CrimsonRuneItem.isHeldBy(player) && !AngelicRuneItem.isHeldBy(player))) {
+            return false;
+        }
+        // Prevent blocking with a shield and casting spells with a Runestone at the same time.
+        if (isHoldingShield(player) || isUsingOrBlockingWithShield(player)) {
             return false;
         }
         // A non-rune main-hand item still blocks Prayer casting; an offhand rune works
@@ -209,7 +228,11 @@ public final class PrayerManager {
                 .getOrDefault(ability.id(), 0L);
         boolean runeInMainHand = player.getMainHandItem().getItem() instanceof CrimsonRuneItem
                 || player.getMainHandItem().getItem() instanceof AngelicRuneItem;
-        if (now < readyAt || (!player.getMainHandItem().isEmpty() && !runeInMainHand) || player.isBlocking())
+        boolean holdingAnyRune = CrimsonRuneItem.isHeldBy(player) || AngelicRuneItem.isHeldBy(player);
+        if (now < readyAt
+                || (!player.getMainHandItem().isEmpty() && !runeInMainHand)
+                || isUsingOrBlockingWithShield(player)
+                || (holdingAnyRune && isHoldingShield(player)))
             return;
 
         ServerLevel serverLevel = (ServerLevel) player.level();
@@ -321,9 +344,9 @@ public final class PrayerManager {
                     ? lockedTarget.position().add(0, lockedTarget.getBbHeight() * 0.5, 0)
                     : castPoint;
             case HOLY_BOLT, DIVINE_SMITE, LIFE_DRAIN, CURSE_OF_WEAKNESS, CORRUPTION,
-                    SPARK, CHAIN_LIGHTNING, FIREBALL, ICE_SHARD, ICE_PRISON, LIGHTNING_BOLT,
-                    HOLY_CONVERGENCE ->
+                    SPARK, CHAIN_LIGHTNING, FIREBALL, ICE_SHARD, ICE_PRISON, LIGHTNING_BOLT ->
                 castPoint;
+            case HOLY_CONVERGENCE -> player.getEyePosition().add(player.getLookAngle().scale(80.0));
             case SHADOWSTEP, SPEARS_OF_LIGHT -> player.position();
             default -> areaSpell && ability != PrayerAbility.SANCTUARY ? areaOrigin
                     : new Vec3(visualTarget.getX(), visualTarget.getY(), visualTarget.getZ());
@@ -400,27 +423,7 @@ public final class PrayerManager {
         Vec3 particlePos = impactPos;
 
         if (ability == PrayerAbility.HOLY_CONVERGENCE) {
-            Vec3 beamStart = player.getEyePosition().add(player.getLookAngle().scale(0.65));
-            Vec3 beamVec = impactPos.subtract(beamStart);
-            double len = Math.min(34.0, Math.max(4.0, beamVec.length()));
-            Vec3 beamDir = beamVec.lengthSqr() > 1.0E-4 ? beamVec.normalize() : player.getLookAngle();
-            Vec3 beamEnd = beamStart.add(beamDir.scale(len));
-            AABB sweep = new AABB(beamStart, beamEnd).inflate(1.65);
-            float damage = (7.2F + level * 0.16F) * scaling * hitShare;
-            for (LivingEntity victim : serverLevel.getEntitiesOfClass(LivingEntity.class, sweep,
-                    entity -> canPrayerDamage(entity, player, friendlyFire))) {
-                Vec3 vc = victim.position().add(0.0, victim.getBbHeight() * 0.5, 0.0);
-                double proj = vc.subtract(beamStart).dot(beamDir);
-                if (proj < 0.0 || proj > len + 1.2) continue;
-                Vec3 closest = beamStart.add(beamDir.scale(proj));
-                double perpSq = vc.distanceToSqr(closest);
-                double hitR = 1.25 + victim.getBbWidth() * 0.45;
-                if (perpSq <= hitR * hitR) {
-                    hurtPrayer(serverLevel, victim, player.damageSources().indirectMagic(player, player), damage, true);
-                }
-            }
-            PrayerVisualEffects.spawnImpactParticles(serverLevel, beamEnd, ability);
-            return;
+            return; // Continuous 80-block sweeping beam (small cone + central laser) handled in PrayerVfxEntity
         }
 
         if (ability == PrayerAbility.SHADOW_BOLT) {
@@ -558,6 +561,11 @@ public final class PrayerManager {
      * Dano de magia que ignora a invencibilidade pós-dano do mob: zera o contador antes do golpe,
      * para cada raio, feixe ou pulso contar. keepVelocity segura a velocidade do mob (sem knockback).
      */
+    /** Public helper for player-steered 80-block Holy Convergence (small cone rays + concentrated beam). */
+    public static boolean canPrayerDamageEntity(LivingEntity target, ServerPlayer caster, boolean friendlyFire) {
+        return canPrayerDamage(target, caster, friendlyFire);
+    }
+
     /** Public direct prayer damage hook for summoned Prayer projectiles (e.g. Spears of Light). */
     public static boolean hurtPrayerDirect(ServerLevel level, LivingEntity victim, DamageSource source,
                                            float amount, boolean keepVelocity) {

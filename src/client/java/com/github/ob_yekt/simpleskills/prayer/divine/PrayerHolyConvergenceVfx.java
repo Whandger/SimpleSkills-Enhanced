@@ -68,7 +68,7 @@ public final class PrayerHolyConvergenceVfx {
         if (coneWeight > 0.01D) {
             double openFactor = Math.pow(1.0D - converge, 1.45D);
             double startRadius = (0.32D * openFactor + 0.05D) * scale;
-            double endRadius = Math.min(3.4D * scale, (0.35D + len * 0.16D) * openFactor + 0.06D * scale);
+            double endRadius = Math.min(11.0D * scale, (0.35D + len * 0.14D) * openFactor + 0.06D * scale);
             double spinAngle = age * (0.16D + 0.22D * converge);
             float beamAlpha = (float) (PrayerVfxPrimitives.smooth(0.0D, 4.0D, age) * coneWeight * fade);
 
@@ -130,27 +130,27 @@ public final class PrayerHolyConvergenceVfx {
                     coreR, coreR,
                     1.0F, 1.0F, 0.96F, (float) (0.98D * fire * fade));
 
-            // Sliding angelic rings traveling down the central beam
-            int ringCount = Math.max(3, (int) (len / (2.6D * scale)));
+            // Sliding angelic rings traveling down the central 80-block beam
+            int ringCount = Math.min(18, Math.max(4, (int) (len / (4.5D * scale))));
             for (int r = 0; r < ringCount; r++) {
-                double frac = ((r / (double) ringCount) + (age * 0.085D)) % 1.0D;
+                double frac = ((r / (double) ringCount) + (age * 0.045D)) % 1.0D;
                 Vec3 ringCenter = origin.add(dir.scale(frac * len));
-                double ringR = (0.18D + 0.18D * Math.sin(frac * Math.PI)) * fire * scale;
+                double ringR = (0.20D + 0.22D * Math.sin(frac * Math.PI)) * fire * scale;
                 PrayerVfxPrimitives.ringPlane(m, out, ringCenter, dir,
-                        ringR, 0.016D * scale, age * 0.22D + r,
+                        ringR, 0.022D * scale, age * 0.22D + r,
                         1.0F, 0.94F, 0.62F, (float) (0.58D * fire * fade));
             }
 
             // Helical golden light filaments coiling tightly around the central beam (extra rich in Enhanced)
             int strands = enhanced ? 3 : 2;
-            int segs = enhanced ? 16 : 10;
-            double coilR = (enhanced ? 0.24D : 0.19D) * fire * scale;
+            int segs = enhanced ? 28 : 18;
+            double coilR = (enhanced ? 0.28D : 0.22D) * fire * scale;
             for (int s = 0; s < strands; s++) {
                 double basePhase = s * (Math.PI * 2.0D / strands) - age * 0.35D;
                 Vec3 prev = null;
                 for (int k = 0; k <= segs; k++) {
                     double u = k / (double) segs;
-                    double ang = basePhase + u * Math.PI * 5.0D;
+                    double ang = basePhase + u * Math.PI * 10.0D;
                     double env = Math.sin(u * Math.PI);
                     Vec3 pt = origin.add(dir.scale(u * len))
                             .add(right.scale(Math.cos(ang) * coilR * env))

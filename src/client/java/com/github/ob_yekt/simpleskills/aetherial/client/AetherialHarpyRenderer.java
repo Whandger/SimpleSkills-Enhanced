@@ -18,6 +18,13 @@ public final class AetherialHarpyRenderer
     }
 
     @Override
+    public boolean shouldRender(AetherialHarpyEntity entity, net.minecraft.client.renderer.culling.Frustum frustum,
+                                double x, double y, double z, float partialTick) {
+        if (entity.attackType() == AetherialHarpyEntity.ATTACK_CONVERGING_LASER) return true;
+        return super.shouldRender(entity, frustum, x, y, z, partialTick);
+    }
+
+    @Override
     public AetherialHarpyRenderState createRenderState() {
         return new AetherialHarpyRenderState();
     }

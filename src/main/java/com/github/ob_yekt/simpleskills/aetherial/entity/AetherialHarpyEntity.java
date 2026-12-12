@@ -69,6 +69,7 @@ public class AetherialHarpyEntity extends Monster {
     public static final int LASER_DURATION = 66;
     public static final int LASER_CONVERGE_TICK = 24;
     public static final int LASER_FIRE_END_TICK = 58;
+    public static final double LASER_RANGE = 80.0D;
     public static final int SPEARS_DURATION = 124;
     public static final int SPEARS_FIRE_LIMIT_TICKS = 120; // 6.0 seconds
 
@@ -81,7 +82,7 @@ public class AetherialHarpyEntity extends Monster {
     private static final EntityDataAccessor<Vector3fc> DATA_LASER_TARGET =
             SynchedEntityData.defineId(AetherialHarpyEntity.class, EntityDataSerializers.VECTOR3);
 
-    private Vec3 laserAimPoint = Vec3.ZERO;
+    private Vec3 laserDir = new Vec3(0.0D, 0.0D, 1.0D);
     private int attackCooldown = 30;
     private int nextAttackCycle = 0;
     private final Deque<LightSpearEntity> activeSpears = new ArrayDeque<>();
@@ -209,8 +210,10 @@ public class AetherialHarpyEntity extends Monster {
     private void startConvergingLaser(ServerLevel server, LivingEntity target) {
         entityData.set(DATA_ATTACK_TYPE, ATTACK_CONVERGING_LASER);
         entityData.set(DATA_ATTACK_TICK, 0);
-        this.laserAimPoint = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
-        syncLaserTarget();
+        Vec3 origin = position().add(chestOriginOffset());
+        Vec3 toTarget = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D).subtract(origin);
+        this.laserDir = toTarget.lengthSqr() > 1.0E-4 ? toTarget.normalize() : getLookAngle().normalize();
+        syncLaserTarget(origin);
         server.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 1.15F, 1.45F);
         server.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 1.1F, 1.65F);
         attackCooldown = 62;
@@ -220,24 +223,23 @@ public class AetherialHarpyEntity extends Monster {
         LivingEntity target = getTarget();
         Vec3 origin = position().add(chestOriginOffset());
 
-        // Track target gently during the first 19 ticks of cone convergence, then lock completely so a fast player can dodge
-        if (t <= 19 && target != null && target.isAlive()) {
-            Vec3 desired = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
-            double trackRate = t < 13 ? 0.14D : 0.05D;
-            this.laserAimPoint = this.laserAimPoint.lerp(desired, trackRate);
-            getLookControl().setLookAt(laserAimPoint.x, laserAimPoint.y, laserAimPoint.z, 30.0F, 30.0F);
+        // Faster angular sweep toward the target (capped rad/tick so it sweeps briskly sideways yet remains dodgeable!)
+        if (t <= LASER_FIRE_END_TICK && target != null && target.isAlive()) {
+            Vec3 desiredPos = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+            Vec3 toDesired = desiredPos.subtract(origin);
+            if (toDesired.lengthSqr() > 1.0E-4) {
+                Vec3 desiredDir = toDesired.normalize();
+                double maxTurnRad = t < LASER_CONVERGE_TICK ? 0.044D : 0.036D;
+                this.laserDir = rotateToward(this.laserDir, desiredDir, maxTurnRad);
+            }
+            Vec3 lookPt = origin.add(this.laserDir.scale(16.0D));
+            getLookControl().setLookAt(lookPt.x, lookPt.y, lookPt.z, 35.0F, 35.0F);
         }
 
-        // Extend beam slightly past aim point (up to 32 blocks) for dramatic laser reach
-        Vec3 delta = laserAimPoint.subtract(origin);
-        double dist = Math.max(8.0D, Math.min(32.0D, delta.length() + 2.5D));
-        Vec3 dir = delta.lengthSqr() > 1.0E-4 ? delta.normalize() : getLookAngle();
-        Vec3 beamEnd = origin.add(dir.scale(dist));
-        entityData.set(DATA_LASER_TARGET, new Vector3f(
-                (float) (beamEnd.x - getX()),
-                (float) (beamEnd.y - getY()),
-                (float) (beamEnd.z - getZ())
-        ));
+        // Full 80-block beam forward along laserDir — never stops at the player!
+        Vec3 dir = this.laserDir;
+        Vec3 beamEnd = origin.add(dir.scale(LASER_RANGE));
+        syncLaserTarget(origin);
 
         // Subtle charge hum & ColorLight illumination
         if (t == 12) {
@@ -245,31 +247,68 @@ public class AetherialHarpyEntity extends Monster {
         } else if (t == LASER_CONVERGE_TICK) {
             server.playSound(null, blockPosition(), SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.HOSTILE, 1.25F, 1.15F);
             server.playSound(null, blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1.1F, 1.35F);
-            server.sendParticles(ParticleTypes.END_ROD, beamEnd.x, beamEnd.y, beamEnd.z, 12, 0.4, 0.4, 0.4, 0.14);
+            server.sendParticles(ParticleTypes.END_ROD, origin.x + dir.x * 10.0, origin.y + dir.y * 10.0,
+                    origin.z + dir.z * 10.0, 10, 0.5, 0.5, 0.5, 0.12);
         }
 
-        Vec3 lightPos = t < LASER_CONVERGE_TICK
-                ? origin.lerp(beamEnd, 0.35D)
-                : origin.lerp(beamEnd, 0.65D);
-        int lightLvl = t < LASER_CONVERGE_TICK ? 10 : (t <= LASER_FIRE_END_TICK ? 15 : 7);
+        Vec3 lightPos = origin.add(dir.scale(t < LASER_CONVERGE_TICK ? 8.0D : 16.0D));
+        int lightLvl = t < LASER_CONVERGE_TICK ? 11 : (t <= LASER_FIRE_END_TICK ? 15 : 7);
         PrayerLighting.updatePoint(getUUID(), server, PrayerLightingBlocks.ANGELIC_LASER, lightLvl, lightPos, tickCount);
 
-        // Concentrated central laser damage ticks (dodgeable by stepping out of the beam cylinder!)
-        if (t >= LASER_CONVERGE_TICK + 2 && t <= LASER_FIRE_END_TICK && (t - LASER_CONVERGE_TICK) % 6 == 2) {
-            AABB sweep = new AABB(origin, beamEnd).inflate(1.5D);
+        // Phase 1: 6 smaller rotating cone beams deal partial damage (~42% of central laser) to anything in their path!
+        if (t >= 4 && t < LASER_CONVERGE_TICK && (t % 4 == 0)) {
+            double converge = Math.min(1.0D, t / (double) LASER_CONVERGE_TICK);
+            double openFactor = Math.pow(1.0D - converge, 1.45D);
+            double spinAngle = t * (0.16D + 0.22D * converge);
+            Vec3 upRef = Math.abs(dir.y) > 0.92D ? new Vec3(1.0D, 0.0D, 0.0D) : new Vec3(0.0D, 1.0D, 0.0D);
+            Vec3 right = dir.cross(upRef).normalize();
+            Vec3 up = right.cross(dir).normalize();
+            double maxConeR = Math.min(11.0D, (0.35D + LASER_RANGE * 0.14D) * openFactor + 0.06D);
+            double r0 = 0.32D * openFactor + 0.05D;
+            AABB coneBox = new AABB(origin, beamEnd).inflate(maxConeR + 1.2D);
+
+            for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class, coneBox,
+                    e -> e.isAlive() && !e.isSpectator()
+                            && !(e instanceof AetherialHarpyEntity)
+                            && !(e instanceof AetherialWispEntity))) {
+                Vec3 vc = victim.position().add(0.0D, victim.getBbHeight() * 0.5D, 0.0D);
+                double proj = vc.subtract(origin).dot(dir);
+                if (proj < 0.5D || proj > LASER_RANGE) continue;
+                double u = proj / LASER_RANGE;
+                double rAt = r0 + (maxConeR - r0) * u;
+                Vec3 axisPt = origin.add(dir.scale(proj));
+                double hitR = 0.62D + victim.getBbWidth() * 0.40D;
+                double hitRSq = hitR * hitR;
+
+                for (int i = 0; i < 6; i++) {
+                    double a = spinAngle + i * (Math.PI * 2.0D / 6.0D);
+                    Vec3 rayPt = axisPt.add(right.scale(Math.cos(a) * rAt)).add(up.scale(Math.sin(a) * rAt));
+                    if (vc.distanceToSqr(rayPt) <= hitRSq) {
+                        victim.damageCooldownTime = 0;
+                        victim.hurtServer(server, damageSources().indirectMagic(this, this), 4.2F);
+                        server.sendParticles(ParticleTypes.END_ROD, vc.x, vc.y, vc.z, 3, 0.2, 0.2, 0.2, 0.05);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Phase 2: Concentrated 80-block central holy laser damages EVERYTHING in its path!
+        if (t >= LASER_CONVERGE_TICK && t <= LASER_FIRE_END_TICK && (t - LASER_CONVERGE_TICK) % 5 == 0) {
+            AABB sweep = new AABB(origin, beamEnd).inflate(1.65D);
             for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class, sweep,
                     e -> e.isAlive() && !e.isSpectator()
                             && !(e instanceof AetherialHarpyEntity)
                             && !(e instanceof AetherialWispEntity))) {
                 Vec3 vc = victim.position().add(0.0D, victim.getBbHeight() * 0.5D, 0.0D);
                 double proj = vc.subtract(origin).dot(dir);
-                if (proj < 0.0D || proj > dist + 1.0D) continue;
+                if (proj < 0.0D || proj > LASER_RANGE) continue;
                 Vec3 closest = origin.add(dir.scale(proj));
-                double hitR = 0.85D + victim.getBbWidth() * 0.35D;
+                double hitR = 1.05D + victim.getBbWidth() * 0.38D;
                 if (vc.distanceToSqr(closest) <= hitR * hitR) {
                     victim.damageCooldownTime = 0;
-                    victim.hurtServer(server, damageSources().indirectMagic(this, this), 9.5F);
-                    server.sendParticles(ParticleTypes.END_ROD, vc.x, vc.y, vc.z, 5, 0.25, 0.25, 0.25, 0.08);
+                    victim.hurtServer(server, damageSources().indirectMagic(this, this), 10.5F);
+                    server.sendParticles(ParticleTypes.END_ROD, vc.x, vc.y, vc.z, 6, 0.25, 0.25, 0.25, 0.09);
                 }
             }
         }
@@ -278,6 +317,15 @@ public class AetherialHarpyEntity extends Monster {
             PrayerLighting.release(getUUID());
             finishAttack();
         }
+    }
+
+    private static Vec3 rotateToward(Vec3 current, Vec3 target, double maxAngleRad) {
+        double dot = Mth.clamp(current.dot(target), -1.0D, 1.0D);
+        double angle = Math.acos(dot);
+        if (angle <= maxAngleRad || angle < 1.0E-5) return target;
+        double frac = maxAngleRad / angle;
+        Vec3 blended = current.lerp(target, frac);
+        return blended.lengthSqr() > 1.0E-6 ? blended.normalize() : target;
     }
 
     private void startSpearsOfLight(ServerLevel server, LivingEntity target) {
@@ -365,11 +413,12 @@ public class AetherialHarpyEntity extends Monster {
         }
     }
 
-    private void syncLaserTarget() {
+    private void syncLaserTarget(Vec3 origin) {
+        Vec3 beamEnd = origin.add(this.laserDir.scale(LASER_RANGE));
         entityData.set(DATA_LASER_TARGET, new Vector3f(
-                (float) (laserAimPoint.x - getX()),
-                (float) (laserAimPoint.y - getY()),
-                (float) (laserAimPoint.z - getZ())
+                (float) (beamEnd.x - getX()),
+                (float) (beamEnd.y - getY()),
+                (float) (beamEnd.z - getZ())
         ));
     }
 

@@ -20,7 +20,7 @@ import net.minecraft.world.item.component.TooltipDisplay;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Angelic Runestone: rare drop from the Aetherial Harpy (30% chance).
+ * Angelic Runestone: rare drop from the Aetherial Harpy (3% chance).
  * Permanently unlocks the Harpy's Holy spells (Holy Convergence & Spears of Light)
  * and the "Divine Power" title, and acts as an enhanced Holy Prayer focus while held.
  */
