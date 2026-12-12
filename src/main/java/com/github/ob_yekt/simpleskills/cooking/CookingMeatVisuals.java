@@ -1,6 +1,7 @@
 package com.github.ob_yekt.simpleskills.cooking;
 
 import com.github.ob_yekt.simpleskills.Simpleskills;
+import com.github.ob_yekt.simpleskills.abyss.AbyssPredatorMobs;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
@@ -10,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Resolves per-meat, per-doneness custom 26.3 item models (via DataComponents.ITEM_MODEL)
- * for all vanilla meats while preserving the underlying vanilla/mod Item type.
+ * for all vanilla meats and Abyssal Burrower meat while preserving the underlying Item type.
  */
 public final class CookingMeatVisuals {
     private CookingMeatVisuals() {}
@@ -23,6 +24,9 @@ public final class CookingMeatVisuals {
         if (item == Items.CHICKEN || item == Items.COOKED_CHICKEN) return "chicken";
         if (item == Items.MUTTON || item == Items.COOKED_MUTTON) return "mutton";
         if (item == Items.RABBIT || item == Items.COOKED_RABBIT) return "rabbit";
+        if (item == AbyssPredatorMobs.RAW_BURROWER_MEAT || item == AbyssPredatorMobs.COOKED_BURROWER_MEAT) {
+            return "burrower_meat";
+        }
         return null;
     }
 

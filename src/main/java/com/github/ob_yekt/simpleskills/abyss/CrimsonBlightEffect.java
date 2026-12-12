@@ -1,13 +1,17 @@
 package com.github.ob_yekt.simpleskills.abyss;
 
 import com.github.ob_yekt.simpleskills.Simpleskills;
+import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,12 +19,14 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /**
- * Crimson Blight: progressive movement slow, periodic magical damage and crystal fragments.
- * The attached full-bright 3D crystals are rendered client-side from the target's hitbox size.
+ * Crimson Blight: progressive movement slow, periodic crystal-blight damage and crystal fragments.
+ * The attached physical 3D crystals are synced and rendered client-side directly on affected mobs and players.
  */
 public final class CrimsonBlightEffect extends MobEffect {
     public static final Identifier ID =
             Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "crimson_blight");
+    public static final ResourceKey<DamageType> DAMAGE_TYPE =
+            ResourceKey.create(Registries.DAMAGE_TYPE, ID);
 
     private static final Identifier SLOWNESS_MODIFIER_ID =
             Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "crimson_blight_slowness");
@@ -68,11 +74,19 @@ public final class CrimsonBlightEffect extends MobEffect {
         return tickCount % getDamageIntervalTicks(amplifier) == 0;
     }
 
+    public static DamageSource createDamageSource(ServerLevel level, LivingEntity entity) {
+        Holder<DamageType> holder = level.registryAccess()
+                .lookupOrThrow(Registries.DAMAGE_TYPE)
+                .get(DAMAGE_TYPE)
+                .orElse(null);
+        return holder != null ? new DamageSource(holder) : entity.damageSources().magic();
+    }
+
     /** Shared pulse used by both the normal mob effect and Crimson gear's self-curse. */
     public static void applyBlightPulse(ServerLevel level, LivingEntity entity, int amplifier) {
         if (level == null || entity == null || !entity.isAlive()) return;
         int levelIndex = Math.min(Math.max(amplifier, 0), 2);
-        entity.hurtServer(level, entity.damageSources().magic(), getPulseDamage(levelIndex));
+        entity.hurtServer(level, createDamageSource(level, entity), getPulseDamage(levelIndex));
 
         double width = Math.max(0.35D, entity.getBbWidth());
         double height = Math.max(0.75D, entity.getBbHeight());

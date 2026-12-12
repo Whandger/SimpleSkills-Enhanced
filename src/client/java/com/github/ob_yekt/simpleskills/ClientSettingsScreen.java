@@ -94,7 +94,7 @@ public final class ClientSettingsScreen extends Screen {
         WEAPONS("weapons", "gui.simpleskills.settings.level.category.weapons",
                 new String[]{"wood", "gold", "stone", "copper", "iron", "diamond", "netherite", "crimson_crystal"}),
         SPECIAL_WEAPONS("special_weapons", "gui.simpleskills.settings.level.category.special_weapons",
-                new String[]{"bow", "crossbow", "trident", "katana_ultimo_juramento"}),
+                new String[]{"bow", "crossbow", "trident", "abyssal_bow", "katana_ultimo_juramento"}),
         SPECIAL_ARMOR("special_armor", "gui.simpleskills.settings.level.category.special_armor",
                 new String[]{"elytra"}),
         SHIELDS("shields", "gui.simpleskills.settings.level.category.shields",

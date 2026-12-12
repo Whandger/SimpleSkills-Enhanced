@@ -62,6 +62,10 @@ public final class CrimsonColossusLighting {
     /** Same as {@link #update(UUID, ServerLevel, List)} with a custom cell budget (e.g. the crystal ring). */
     public static void update(UUID owner, ServerLevel level, List<Glow> glows, int maxCells) {
         Source s = SOURCES.get(owner);
+        if (s != null && s.level != level) {
+            release(owner);
+            s = null;
+        }
         if (s == null) {
             if (glows.isEmpty()) return;
             s = new Source(level);

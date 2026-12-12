@@ -1,5 +1,6 @@
 package com.github.ob_yekt.simpleskills.cooking;
 
+import com.github.ob_yekt.simpleskills.abyss.AbyssPredatorMobs;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -35,6 +36,9 @@ public final class FoodPriorityEvaluator {
     /** Respects vanilla hunger and Consumable rules so inedible items are never forced. */
     public static boolean canPlayerEatNow(Player player, ItemStack foodStack) {
         if (player == null || !isStoreableFood(foodStack)) return false;
+        if (AbyssPredatorMobs.RAW_BURROWER_MEAT != null && foodStack.is(AbyssPredatorMobs.RAW_BURROWER_MEAT)) {
+            return false;
+        }
         Consumable consumable = foodStack.get(DataComponents.CONSUMABLE);
         if (consumable != null) {
             return consumable.canConsume(player, foodStack);
@@ -73,6 +77,10 @@ public final class FoodPriorityEvaluator {
             };
         } else if (stack.is(FryingPanContent.BURNT_FOOD)) {
             score -= 120.0D;
+        }
+        if (AbyssPredatorMobs.RAW_BURROWER_MEAT != null && stack.is(AbyssPredatorMobs.RAW_BURROWER_MEAT)) {
+            // Raw Burrower Meat restores 0 hunger and inflicts Crimson Blight III: always sort last.
+            score -= 500.0D;
         }
 
         // 3 & 4. Actual FoodProperties (already includes Cooking nutrition/saturation multipliers!)

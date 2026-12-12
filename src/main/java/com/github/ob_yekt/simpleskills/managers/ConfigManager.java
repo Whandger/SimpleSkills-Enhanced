@@ -258,6 +258,7 @@ public class ConfigManager {
         specialWeapons.addProperty("bow", 0);
         specialWeapons.addProperty("crossbow", 10);
         specialWeapons.addProperty("trident", 30);
+        specialWeapons.addProperty("abyssal_bow", 40);
         specialWeapons.addProperty("katana_ultimo_juramento", 40);
         level.add("special_weapons", specialWeapons);
 
@@ -727,6 +728,7 @@ public class ConfigManager {
                 new CookingMapping("item.minecraft.cooked_salmon", 200),     // Higher than meats to reward fishing effort
                 new CookingMapping("item.minecraft.cooked_cod", 195),        // Same as salmon
                 new CookingMapping("item.minecraft.cooked_rabbit", 285),     // Increased for rarity and biome specificity
+                new CookingMapping("item.simpleskills.cooked_burrower_meat", 420),
 
                 new CookingMapping("item.minecraft.baked_potato", 150),      // Commonly eaten, easy to get
                 new CookingMapping("item.minecraft.golden_carrot", 230),     // Slightly higher for gold and carrot effort
@@ -1799,7 +1801,8 @@ private static JsonObject getDefaultArmorRequirements() {
                 // Ranged Weapons (grouped separately)
                 new WeaponRequirement("minecraft:bow", "RANGED", 0),
                 new WeaponRequirement("minecraft:crossbow", "RANGED", 10),
-                new WeaponRequirement("minecraft:trident", "RANGED", 30)
+                new WeaponRequirement("minecraft:trident", "RANGED", 30),
+                new WeaponRequirement("simpleskills:abyssal_bow", "RANGED", 40)
         };
 
         for (WeaponRequirement req : defaults) {

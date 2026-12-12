@@ -11,10 +11,12 @@ import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalHeartFeature;
 import com.github.ob_yekt.simpleskills.abyss.AbyssContent;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalItems;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonBlightEffect;
+import com.github.ob_yekt.simpleskills.abyss.CrimsonBlightSync;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonCrystalCombat;
 import com.github.ob_yekt.simpleskills.abyss.CrimsonEquipmentCurseManager;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalFallenKingEntity;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalSamuraiEntity;
+import com.github.ob_yekt.simpleskills.abyss.AbyssPredatorMobs;
 import com.github.ob_yekt.simpleskills.abyss.entity.CrimsonColossusEntity;
 import com.github.ob_yekt.simpleskills.abyss.entity.CrimsonColossusLighting;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalKingItems;
@@ -80,6 +82,7 @@ public class Simpleskills implements ModInitializer {
 		AbyssalFallenKingEntity.register();
 		AbyssalSamuraiEntity.register();
 		CrimsonColossusEntity.register();
+		AbyssPredatorMobs.register();
 		FishingItems.register();
 		FishingSpeciesRegistration.register();
 		FryingPanContent.register();
@@ -121,6 +124,7 @@ public class Simpleskills implements ModInitializer {
 		SkillOverviewManager.registerPayloads();
 		AbyssLoreManager.registerPayloads();
 		AbyssEntryTracker.registerPayloads();
+		CrimsonBlightSync.registerPayloads();
 		PrayerManager.registerPayloads();
 		PrayerVfxEntity.register();
 		SimpleskillsCommands.registerCommands();

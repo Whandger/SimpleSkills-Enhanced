@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:smoking",
+  "category": "food",
+  "cookingtime": 300,
+  "ingredient": "simpleskills:raw_burrower_meat",
+  "result": {
+    "id": "simpleskills:cooked_burrower_meat"
+  },
+  "experience": 0.7
+}

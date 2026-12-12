@@ -87,6 +87,7 @@ public final class FryingPanRenderer implements BlockEntityRenderer<FryingPanBlo
         state.collectDirZ = blockEntity.getCollectDirZ();
         state.stagePulseTicks = blockEntity.getClientStagePulseTicks();
         state.cookTicks = blockEntity.getCookTicks();
+        state.targetFlipTicks = blockEntity.getTargetFlipTicks();
         state.burnThreshold = blockEntity.getCurrentBurnThreshold();
         state.readyBurnTicks = blockEntity.getReadyBurnTicks();
         state.readyBurnThreshold = blockEntity.getReadyBurnThreshold();
@@ -393,7 +394,7 @@ public final class FryingPanRenderer implements BlockEntityRenderer<FryingPanBlo
             if (!state.ready && !state.burnt) {
                 float trackL = -barW * 0.5F + 0.022F;
                 float trackSpan = barW - 0.044F;
-                float targetFrac = Mth.clamp(FryingPanBlockEntity.TARGET_FLIP_TICKS / (float) Math.max(1, state.burnThreshold), 0.0F, 1.0F);
+                float targetFrac = Mth.clamp(state.targetFlipTicks / (float) Math.max(1, state.burnThreshold), 0.0F, 1.0F);
                 float px = trackL + trackSpan * targetFrac;
                 float pScale = state.inPerfectWindow ? (0.092F + pulse * 0.016F) : 0.078F;
                 drawSprite(pose, vc, px - pScale * 0.5F, barY + barH * 0.10F, pScale, pScale, 0.008F,
@@ -525,7 +526,7 @@ public final class FryingPanRenderer implements BlockEntityRenderer<FryingPanBlo
         if (state.ready || state.canCollect) return Component.translatable("ui.simpleskills.frying_pan.ready");
         if (state.inPerfectWindow) return Component.translatable("ui.simpleskills.frying_pan.flip_now");
         int percent = Mth.clamp(
-                Math.round(state.cookTicks * 100.0F / FryingPanBlockEntity.TARGET_FLIP_TICKS), 0, 999);
+                Math.round(state.cookTicks * 100.0F / Math.max(1, state.targetFlipTicks)), 0, 999);
         return Component.translatable("ui.simpleskills.frying_pan.cook",
                 state.currentSideOne ? "A" : "B", percent);
     }
@@ -565,9 +566,10 @@ public final class FryingPanRenderer implements BlockEntityRenderer<FryingPanBlo
         }
         if (state.ready) return 0xFF47E667;
         if (state.inPerfectWindow) return 0xFF66FF78;
-        if (state.cookTicks < 40) return 0xFFE0775E;
-        if (state.cookTicks < 90) return 0xFFF5A93B;
-        if (state.cookTicks <= 115) return 0xFF4CE86A;
+        float normTicks = state.cookTicks * 100.0F / Math.max(1, state.targetFlipTicks);
+        if (normTicks < 40.0F) return 0xFFE0775E;
+        if (normTicks < 90.0F) return 0xFFF5A93B;
+        if (normTicks <= 115.0F) return 0xFF4CE86A;
         return 0xFFEB7D2A;
     }
 
@@ -691,6 +693,7 @@ public final class FryingPanRenderer implements BlockEntityRenderer<FryingPanBlo
         public double cameraDistSq;
         public float cameraYawRad;
         public int cookTicks;
+        public int targetFlipTicks = FryingPanBlockEntity.TARGET_FLIP_TICKS;
         public int burnThreshold = FryingPanBlockEntity.BURN_TICKS;
         public int readyBurnTicks;
         public int readyBurnThreshold = FryingPanBlockEntity.READY_BURN_TICKS;
