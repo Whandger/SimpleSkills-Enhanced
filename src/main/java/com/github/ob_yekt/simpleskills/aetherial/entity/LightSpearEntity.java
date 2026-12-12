@@ -222,7 +222,7 @@ public final class LightSpearEntity extends Entity {
         if (!fromPlayer && stateAge <= 8 && targetUuid != null && flightVelocity.lengthSqr() > 1.0E-4) {
             Entity targetEnt = server.getEntity(targetUuid);
             if (targetEnt instanceof LivingEntity living && living.isAlive()) {
-                Vec3 aimPos = living.position().add(0.0D, living.getBbHeight() * 0.5D, 0.0D);
+                Vec3 aimPos = com.github.ob_yekt.simpleskills.prayer.PrayerTargeting.bodyPoint(living, 0.5);
                 Vec3 toTarget = aimPos.subtract(position());
                 double speed = flightVelocity.length();
                 if (toTarget.lengthSqr() > 4.0D) {
@@ -264,9 +264,25 @@ public final class LightSpearEntity extends Entity {
             }
         }
 
+        if (fromPlayer) {
+            // Seraphim eyes sit outside its main hitbox: a spear that meets a lit eye breaks it.
+            for (SeraphimPartEntity part : server.getEntitiesOfClass(SeraphimPartEntity.class, sweepBox,
+                    pt -> pt.isSpellSolid(server))) {
+                var clip = part.getBoundingBox().inflate(0.3).clip(start, segmentEnd);
+                if (clip.isEmpty()) continue;
+                CelestialSeraphimEntity boss = part.parentBoss(server);
+                double dSq = start.distanceToSqr(clip.get());
+                if (boss != null && dSq < bestDistSq && isValidTarget(boss, ownerEnt)) {
+                    bestDistSq = dSq;
+                    hitEntity = boss;
+                    hitPos = clip.get();
+                }
+            }
+        }
+
         if (hitEntity != null) {
             setPos(hitPos);
-            applyHit(server, hitEntity, ownerEnt);
+            applyHit(server, hitEntity, ownerEnt, hitPos);
             enterImpacted(server, hitPos);
             return;
         }
@@ -292,10 +308,10 @@ public final class LightSpearEntity extends Entity {
         return !(candidate instanceof AetherialHarpyEntity) && !(candidate instanceof AetherialWispEntity);
     }
 
-    private void applyHit(ServerLevel server, LivingEntity victim, @Nullable Entity ownerEnt) {
+    private void applyHit(ServerLevel server, LivingEntity victim, @Nullable Entity ownerEnt, Vec3 hitPos) {
         if (fromPlayer && ownerEnt instanceof ServerPlayer sp) {
             DamageSource src = sp.damageSources().indirectMagic(sp, sp);
-            PrayerManager.hurtPrayerDirect(server, victim, src, damage, false);
+            PrayerManager.hurtPrayerAt(server, victim, src, damage, false, hitPos);
         } else if (ownerEnt instanceof LivingEntity mobOwner) {
             victim.damageCooldownTime = 0;
             DamageSource src = mobOwner.damageSources().indirectMagic(this, mobOwner);
@@ -317,7 +333,7 @@ public final class LightSpearEntity extends Entity {
 
     private Vec3 computeAimDirection(ServerLevel server, LivingEntity owner, @Nullable LivingEntity target) {
         if (target != null && target.isAlive()) {
-            Vec3 aimPos = target.position().add(0.0, target.getBbHeight() * 0.55, 0.0);
+            Vec3 aimPos = com.github.ob_yekt.simpleskills.prayer.PrayerTargeting.bodyPoint(target, 0.55);
             Vec3 delta = aimPos.subtract(position());
             if (delta.lengthSqr() > 1.0E-4) return delta.normalize();
         }

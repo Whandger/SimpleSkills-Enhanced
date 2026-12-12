@@ -342,7 +342,7 @@ public final class PrayerManager {
 
         Vec3 impact = switch (ability) {
             case SHADOW_BOLT -> lockedTarget != null
-                    ? lockedTarget.position().add(0, lockedTarget.getBbHeight() * 0.5, 0)
+                    ? PrayerTargeting.bodyPoint(lockedTarget, 0.5)
                     : castPoint;
             case HOLY_BOLT, DIVINE_SMITE, LIFE_DRAIN, CURSE_OF_WEAKNESS, CORRUPTION,
                     SPARK, CHAIN_LIGHTNING, FIREBALL, ICE_SHARD, ICE_PRISON, LIGHTNING_BOLT ->
@@ -367,6 +367,7 @@ public final class PrayerManager {
             if (impactTick > 0) {
                 visual.setSpellPayload(player.getUUID(), targetUuid, impact, ability, level, impactTick);
                 visual.setFreeAim(freeAim);
+                visual.initProjectileFlight();
             }
         });
 
@@ -434,7 +435,7 @@ public final class PrayerManager {
                     entity -> canPrayerDamage(entity, player, friendlyFire))) {
                 if (hurtPrayer(serverLevel, victim, player.damageSources().indirectMagic(player, player), damage, false)) {
                     applyEffect(victim, "minecraft:slowness", 40, 1);
-                    Vec3 knock = victim.position().add(0, victim.getBbHeight() * 0.5, 0).subtract(impactPos);
+                    Vec3 knock = PrayerTargeting.bodyPoint(victim, 0.5).subtract(impactPos);
                     if (knock.lengthSqr() > 1.0E-4) {
                         Vec3 push = knock.normalize().scale(0.45);
                         victim.setDeltaMovement(victim.getDeltaMovement().add(push.x, 0.22, push.z));
@@ -473,7 +474,7 @@ public final class PrayerManager {
         } else {
             LivingEntity target = resolveImpactTarget(serverLevel, player, targetUuid, impactPos, freeAim, friendlyFire);
             if (target != null) {
-                particlePos = target.position().add(0, target.getBbHeight() * 0.5, 0);
+                particlePos = PrayerTargeting.bodyPoint(target, 0.5);
                 float damage = (4.0f + level * 0.12f) * scaling * hitShare;
                 if (ability.specialization() == PrayerSpecialization.UNHOLY && ability.id().equals("life_drain"))
                     damage *= 0.7f;
@@ -484,7 +485,8 @@ public final class PrayerManager {
 
                 // Cada golpe conta, mesmo dentro da invencibilidade pós-dano do mob (feixes do Holy Bolt,
                 // raios e pulsos de área). Ver hurtPrayer.
-                boolean hit = hurtPrayer(serverLevel, target, player.damageSources().indirectMagic(player, player), damage, false);
+                boolean hit = hurtPrayerAt(serverLevel, target, player.damageSources().indirectMagic(player, player),
+                        damage, false, impactPos);
                 if (hit) {
                     if (ability.specialization() == PrayerSpecialization.UNHOLY && ability.id().equals("life_drain")) {
                         player.heal(Math.max(1.0f, damage * 0.35f));
@@ -508,8 +510,8 @@ public final class PrayerManager {
                         for (LivingEntity chained : nearby) {
                             if (jumps++ >= 3)
                                 break;
-                            Vec3 from = source.position().add(0, source.getBbHeight() * 0.55, 0);
-                            Vec3 to = chained.position().add(0, chained.getBbHeight() * 0.55, 0);
+                            Vec3 from = PrayerTargeting.bodyPoint(source, 0.55);
+                            Vec3 to = PrayerTargeting.bodyPoint(chained, 0.55);
                             PrayerVisualEffects.playConnection(serverLevel, from, to, ability);
                             hurtPrayer(serverLevel, chained, player.damageSources().indirectMagic(player, player), damage * 0.65f, false);
                             source = chained;
@@ -536,7 +538,7 @@ public final class PrayerManager {
             // while dashes/teleports dodge it
             return serverLevel.getEntity(targetUuid) instanceof LivingEntity target
                     && canPrayerDamage(target, player, friendlyFire)
-                    && target.position().distanceToSqr(impactPos) <= 20.25 ? target : null;
+                    && PrayerTargeting.distanceToBody(serverLevel, target, impactPos) <= 4.5 ? target : null;
         }
         if (!freeAim) return null;
 
@@ -553,6 +555,18 @@ public final class PrayerManager {
             if (distance <= nearestDistance) {
                 nearestDistance = distance;
                 nearest = candidate;
+            }
+        }
+        if (nearest == null) {
+            // Os olhos do Serafim ficam fora da hitbox principal: um impacto num olho acerta o Serafim.
+            for (var part : serverLevel.getEntitiesOfClass(
+                    com.github.ob_yekt.simpleskills.aetherial.entity.SeraphimPartEntity.class,
+                    AABB.ofSize(impactPos, 6.0, 6.0, 6.0), pt -> pt.isSpellSolid(serverLevel))) {
+                var boss = part.parentBoss(serverLevel);
+                if (boss != null && canPrayerDamage(boss, player, friendlyFire)
+                        && part.getBoundingBox().inflate(FREE_AIM_HIT_RADIUS).contains(impactPos)) {
+                    return boss;
+                }
             }
         }
         return nearest;
@@ -576,6 +590,23 @@ public final class PrayerManager {
     /** Refreshes the player's Prayer skillbook/wheel state on the client (e.g. after Angelic Rune unlock). */
     public static void refreshMenu(ServerPlayer player) {
         if (player != null) sendMenu(player);
+    }
+
+    /**
+     * Like hurtPrayer, for a hit that knows where it landed. On the Seraphim a point on a lit eye breaks
+     * that eye; everything else takes normal Prayer damage.
+     */
+    public static boolean hurtPrayerAt(ServerLevel level, LivingEntity victim, DamageSource source,
+                                       float amount, boolean keepVelocity, Vec3 point) {
+        if (victim instanceof com.github.ob_yekt.simpleskills.aetherial.entity.CelestialSeraphimEntity seraphim) {
+            APPLYING_PRAYER_DAMAGE.set(true);
+            try {
+                return seraphim.hurtAtPoint(level, source, amount, point);
+            } finally {
+                APPLYING_PRAYER_DAMAGE.set(false);
+            }
+        }
+        return hurtPrayer(level, victim, source, amount, keepVelocity);
     }
 
     private static boolean hurtPrayer(ServerLevel level, LivingEntity victim, DamageSource source,

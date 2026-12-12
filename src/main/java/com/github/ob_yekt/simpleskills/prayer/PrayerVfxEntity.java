@@ -50,6 +50,16 @@ public final class PrayerVfxEntity extends Entity {
     private static final EntityDataAccessor<Integer> DURATION = SynchedEntityData.defineId(PrayerVfxEntity.class, EntityDataSerializers.INT);
     /** Tempo de vida autoritativo do servidor; o cliente usa para não atrasar pelo ping. */
     private static final EntityDataAccessor<Integer> LIFE = SynchedEntityData.defineId(PrayerVfxEntity.class, EntityDataSerializers.INT);
+    /**
+     * Relógio de animação dos projéteis reais. A animação de cada magia foi desenhada para chegar ao
+     * destino em FLIGHT_NOMINAL ticks; o voo real leva FLIGHT_REAL ticks (distância / velocidade).
+     * Durante o voo o relógio corre na proporção NOMINAL/REAL; depois volta a correr 1:1. FLIGHT_REAL
+     * <= 0 desliga a conversão (todas as outras magias).
+     */
+    private static final EntityDataAccessor<Float> FLIGHT_REAL = SynchedEntityData.defineId(PrayerVfxEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> FLIGHT_NOMINAL = SynchedEntityData.defineId(PrayerVfxEntity.class, EntityDataSerializers.FLOAT);
+    /** Alcance de um projétil lançado com mira livre: segue reto até bater em algo ou chegar aqui. */
+    private static final double PROJECTILE_RANGE = 64.0;
 
     private int life;
     private int maxLife = 24;
@@ -76,6 +86,12 @@ public final class PrayerVfxEntity extends Entity {
     private boolean freeAim = false;
     private boolean friendlyFire = false;
     private boolean lightEnabled = true;
+    /** Projéteis reais: onde o projétil estava no tick anterior (varredura de colisão) e se já bateu/chegou. */
+    private Vec3 flightPrev = null;
+    /** Olho do Serafim mirado no lançamento: a magia persegue esse olho, não o núcleo. */
+    private UUID trackedPartUuid = null;
+    private boolean trackedPartChosen = false;
+    private boolean flightResolved = false;
 
     /**
      * Gancho só do cliente para efeitos puramente visuais (partículas do estilo visual ativo).
@@ -190,7 +206,9 @@ public final class PrayerVfxEntity extends Entity {
                 .define(OWNER, -1)
                 .define(TARGET, -1)
                 .define(DURATION, 24)
-                .define(LIFE, 0);
+                .define(LIFE, 0)
+                .define(FLIGHT_REAL, -1.0F)
+                .define(FLIGHT_NOMINAL, 0.0F);
     }
 
     @Override protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput input) {}
@@ -214,11 +232,11 @@ public final class PrayerVfxEntity extends Entity {
             // nada acende no ponto da mira antes de o feitiço chegar lá.
             boolean travels = PrayerLighting.isProjectile(ability) || PrayerVisualEffects.travelsFromHand(ability);
             int arrival = impactTicks.length > 0 ? impactTicks[0] : peak;
-            if (travels && life < arrival) {
+            if (travels && anim() < arrival) {
                 Entity caster = casterUuid != null ? server.getEntity(casterUuid) : null;
                 Vec3 from = ability == PrayerAbility.METEOR ? impactPos.add(0, 12, 0)
                         : (caster != null ? caster.getEyePosition() : impactPos);
-                double p = Math.min(1.0, life / (double) Math.max(1, arrival));
+                double p = Math.min(1.0, anim() / Math.max(1, arrival));
                 center = from.add(impactPos.subtract(from).scale(p));
             } else {
                 center = impactPos.add(0, 0.5, 0);
@@ -232,7 +250,7 @@ public final class PrayerVfxEntity extends Entity {
             double lift = offset.lengthSquared() > 1.0E-4 ? 0.0 : 1.0;
             center = position().add(offset.x() * p, offset.y() * p + lift, offset.z() * p);
         }
-        PrayerLighting.update(getUUID(), server, ability, life, maxLife, peak, center);
+        PrayerLighting.update(getUUID(), server, ability, (int) anim(), maxLife, peak, center);
     }
 
     @Override public void tick() {
@@ -280,13 +298,14 @@ public final class PrayerVfxEntity extends Entity {
             }
 
             // Mantém o alvo sincronizado e atualiza o ponto de impacto enquanto o projétil/raio voa
-            if (targetUuid != null && payloadAbility != PrayerAbility.HOLY_CONVERGENCE) {
+            if (targetUuid != null && payloadAbility != PrayerAbility.HOLY_CONVERGENCE
+                    && !(flightResolved && isTrueProjectile())) {
                 Entity target = server.getEntity(targetUuid);
                 if (!mobSpellPayload && target != null && entityData.get(TARGET) != target.getId()) {
                     entityData.set(TARGET, target.getId());
                 }
                 if (!impactFired && target instanceof LivingEntity living && living.isAlive()) {
-                    Vec3 liveCenter = living.position().add(0, living.getBbHeight() * 0.5, 0);
+                    Vec3 liveCenter = homingPoint(server, living);
                     if (mobSpellPayload) {
                         // Gentle early-flight tracking (ticks 1..6 only), then completely locked for 0.6-0.8s so players can dodge!
                         if (life <= 6 && impactPos != null) {
@@ -311,6 +330,10 @@ public final class PrayerVfxEntity extends Entity {
                 server.sendParticles(ParticleTypes.END_ROD, impactPos.x, impactPos.y, impactPos.z, 2, 0.25, 0.25, 0.25, 0.02);
             }
 
+            if (!flightResolved && isTrueProjectile()) {
+                tickProjectileFlight(server);
+            }
+
             if (payloadAbility == PrayerAbility.SHADOW_BOLT && !impactFired) {
                 tickShadowBolt(server);
             } else if (payloadAbility == PrayerAbility.SPEARS_OF_LIGHT && !mobSpellPayload && !kingSpellPayload) {
@@ -323,7 +346,7 @@ public final class PrayerVfxEntity extends Entity {
                     && payloadAbility != PrayerAbility.SPEARS_OF_LIGHT
                     && payloadAbility != PrayerAbility.HOLY_CONVERGENCE) {
                 // Cada golpe dispara no seu tick com a sua fração do dano (1 golpe = dano inteiro)
-                while (nextImpact < impactTicks.length && life >= impactTicks[nextImpact]) {
+                while (nextImpact < impactTicks.length && anim() >= impactTicks[nextImpact]) {
                     nextImpact++;
                     if (kingSpellPayload) {
                         AbyssalFallenKingEntity.executeBossSpellImpact(server, casterUuid, targetUuid,
@@ -339,8 +362,126 @@ public final class PrayerVfxEntity extends Entity {
             }
 
             updateLighting(server);
-            if (life >= maxLife) discard();
+            if (anim() >= maxLife) discard();
         }
+    }
+
+    /**
+     * Ponto que a magia persegue. Normalmente o centro do alvo; no Serafim, se o jogador mirou um olho
+     * aceso, o próprio olho (que gira no anel), até ele apagar.
+     */
+    private Vec3 homingPoint(ServerLevel server, LivingEntity living) {
+        if (living instanceof com.github.ob_yekt.simpleskills.aetherial.entity.CelestialSeraphimEntity) {
+            if (!trackedPartChosen) {
+                trackedPartChosen = true;
+                if (impactPos != null) {
+                    for (var part : server.getEntitiesOfClass(
+                            com.github.ob_yekt.simpleskills.aetherial.entity.SeraphimPartEntity.class,
+                            AABB.ofSize(impactPos, 4.0, 4.0, 4.0),
+                            pt -> pt.partIndex() >= 0 && pt.isSpellSolid(server) && pt.parentBoss(server) == living)) {
+                        if (part.getBoundingBox().inflate(0.5).contains(impactPos)) {
+                            trackedPartUuid = part.getUUID();
+                            break;
+                        }
+                    }
+                }
+            }
+            if (trackedPartUuid != null) {
+                Entity part = server.getEntity(trackedPartUuid);
+                if (part instanceof com.github.ob_yekt.simpleskills.aetherial.entity.SeraphimPartEntity eye
+                        && eye.isSpellSolid(server)) {
+                    return eye.getBoundingBox().getCenter();
+                }
+                trackedPartUuid = null; // o olho apagou: volta para o núcleo
+            }
+        }
+        return PrayerTargeting.bodyPoint(living, 0.5);
+    }
+
+    /**
+     * Magias de projétil lançadas por jogador: o projétil voa de verdade e bate no que estiver no caminho.
+     * Só essas três têm um projétil que sai da mão e voa até a mira; as outras são feixes instantâneos,
+     * golpes do céu ou áreas.
+     */
+    private boolean isTrueProjectile() {
+        return !kingSpellPayload && !mobSpellPayload && impactPos != null
+                && (payloadAbility == PrayerAbility.FIREBALL || payloadAbility == PrayerAbility.ICE_SHARD
+                || payloadAbility == PrayerAbility.SHADOW_BOLT);
+    }
+
+    /**
+     * Fração do caminho (0 = mão, 1 = destino) no tick dado. É a mesma curva que o renderer de cada magia
+     * usa para desenhar o projétil (PrayerFireballVfx, PrayerIceShardVfx, PrayerShadowBoltVfx), então a
+     * colisão do servidor acontece exatamente onde o jogador vê o projétil.
+     */
+    private static double flightFraction(PrayerAbility ability, double age, int duration) {
+        return switch (ability) {
+            case FIREBALL -> {
+                double lin = Math.min(1.0, Math.max(0.0, age / Math.max(4.0, duration * 0.58)));
+                yield lin * lin * (2.2 - 1.2 * lin);
+            }
+            case ICE_SHARD -> smooth(2.0, duration * 0.58, age);
+            case SHADOW_BOLT -> smooth(0.0, 0.26, age / Math.max(1.0, duration));
+            default -> 1.0;
+        };
+    }
+
+    /** Tick em que o projétil desenhado chega ao destino. */
+    private static double arrivalTick(PrayerAbility ability, int duration) {
+        return switch (ability) {
+            case FIREBALL -> Math.max(4.0, duration * 0.58);
+            case ICE_SHARD -> duration * 0.58;
+            case SHADOW_BOLT -> duration * 0.26;
+            default -> 0.0;
+        };
+    }
+
+    private static double smooth(double start, double end, double value) {
+        double t = Math.min(1.0, Math.max(0.0, (value - start) / Math.max(1.0E-5, end - start)));
+        return t * t * (3 - 2 * t);
+    }
+
+    /**
+     * Um tick de voo: varre o trecho percorrido desde o tick anterior procurando bloco ou alvo. Se bater
+     * antes do destino, o impacto passa a ser ali: o destino (END) vira o ponto atingido e o tempo de vida
+     * pula para o tick de chegada. Como o projétil desenhado já estava naquele ponto, a animação segue
+     * direto para o impacto sem salto.
+     */
+    private void tickProjectileFlight(ServerLevel server) {
+        double arrival = arrivalTick(payloadAbility, maxLife);
+        Vec3 start = position();
+        Vec3 path = impactPos.subtract(start);
+        Vec3 current = start.add(path.scale(flightFraction(payloadAbility, anim(), maxLife)));
+        Vec3 previous = flightPrev != null ? flightPrev : start;
+        flightPrev = current;
+
+        Entity caster = casterUuid != null ? server.getEntity(casterUuid) : null;
+        PrayerTargeting.SweepHit hit = PrayerTargeting.sweep(server, caster != null ? caster : this,
+                previous, current, friendlyFire);
+        if (hit == null) {
+            if (anim() >= arrival) flightResolved = true; // chegou ao destino sem bater em nada no caminho
+            return;
+        }
+
+        flightResolved = true;
+        impactPos = hit.point();
+        entityData.set(END, new Vector3f(
+                (float) (impactPos.x - getX()),
+                (float) (impactPos.y - getY()),
+                (float) (impactPos.z - getZ())));
+        // O cliente passa a desenhar até o ponto atingido (END), não até o centro de um alvo travado.
+        entityData.set(TARGET, -1);
+        if (hit.entity() != null) {
+            targetUuid = hit.entity().getUUID();
+            freeAim = false;
+        } else {
+            // Bateu num bloco: o golpe acerta quem estiver encostado no ponto, se houver alguém.
+            targetUuid = null;
+            freeAim = true;
+        }
+
+        // O voo termina agora: o relógio de animação salta para a chegada (anim() == nominal neste tick).
+        if (anim() < arrival) entityData.set(FLIGHT_REAL, (float) life);
     }
 
     private void executeMobSpellImpact(ServerLevel server, float hitShare) {
@@ -368,7 +509,7 @@ public final class PrayerVfxEntity extends Entity {
                     }
                 }
                 PrayerVisualEffects.spawnImpactParticles(server,
-                        target.position().add(0, target.getBbHeight() * 0.5, 0), payloadAbility);
+                        PrayerTargeting.bodyPoint(target, 0.5), payloadAbility);
                 return;
             }
         }
@@ -409,7 +550,7 @@ public final class PrayerVfxEntity extends Entity {
 
             for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class, coneBox,
                     e -> PrayerManager.canPrayerDamageEntity(e, player, friendlyFire))) {
-                Vec3 vc = victim.position().add(0.0, victim.getBbHeight() * 0.5, 0.0);
+                Vec3 vc = PrayerTargeting.bodyPoint(victim, 0.5);
                 double proj = vc.subtract(origin).dot(dir);
                 if (proj < 0.5 || proj > range) continue;
                 double u = proj / range;
@@ -435,7 +576,7 @@ public final class PrayerVfxEntity extends Entity {
             AABB sweep = new AABB(origin, beamEnd).inflate(1.85);
             for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class, sweep,
                     e -> PrayerManager.canPrayerDamageEntity(e, player, friendlyFire))) {
-                Vec3 vc = victim.position().add(0.0, victim.getBbHeight() * 0.5, 0.0);
+                Vec3 vc = PrayerTargeting.bodyPoint(victim, 0.5);
                 double proj = vc.subtract(origin).dot(dir);
                 if (proj < 0.0 || proj > range) continue;
                 Vec3 closest = origin.add(dir.scale(proj));
@@ -504,7 +645,7 @@ public final class PrayerVfxEntity extends Entity {
             if (next != null && next.isAlive() && next.isHovering()) {
                 PrayerTargeting.Aim aim = PrayerTargeting.aim(player, 44.0, friendlyFire);
                 Vec3 aimPoint = (!freeAim && aim.entity() != null && aim.entity().isAlive())
-                        ? aim.entity().position().add(0, aim.entity().getBbHeight() * 0.55, 0)
+                        ? PrayerTargeting.bodyPoint(aim.entity(), 0.55)
                         : aim.point();
                 next.launchToward(aimPoint, 1.80);
             }
@@ -514,7 +655,7 @@ public final class PrayerVfxEntity extends Entity {
         if (life >= 120) {
             PrayerTargeting.Aim aim = PrayerTargeting.aim(player, 44.0, friendlyFire);
             Vec3 aimPoint = (!freeAim && aim.entity() != null && aim.entity().isAlive())
-                    ? aim.entity().position().add(0, aim.entity().getBbHeight() * 0.55, 0)
+                    ? PrayerTargeting.bodyPoint(aim.entity(), 0.55)
                     : aim.point();
             while (!hoveringSpears.isEmpty()) {
                 LightSpearEntity s = hoveringSpears.poll();
@@ -533,7 +674,7 @@ public final class PrayerVfxEntity extends Entity {
 
         // 1. Mantém a orbe e o buraco negro acompanhando o centro do mob atingido
         if (primaryTarget != null) {
-            impactPos = primaryTarget.position().add(0, primaryTarget.getBbHeight() * 0.5, 0);
+            impactPos = PrayerTargeting.bodyPoint(primaryTarget, 0.5);
             entityData.set(END, new Vector3f(
                     (float) (impactPos.x - getX()),
                     (float) (impactPos.y - getY()),
@@ -544,11 +685,11 @@ public final class PrayerVfxEntity extends Entity {
         if (impactPos == null) return;
 
         // 2. Fase de Buraco Negro (entre 26% da duração e o tick de explosão)
-        double progress = (double) life / Math.max(1, maxLife);
-        if (progress >= 0.26 && life < impactTick) {
+        double progress = anim() / Math.max(1, maxLife);
+        if (progress >= 0.26 && anim() < impactTick) {
             // Prende o mob atingido no centro da singularidade enquanto não explode
             if (primaryTarget != null) {
-                Vec3 targetCenter = primaryTarget.position().add(0, primaryTarget.getBbHeight() * 0.5, 0);
+                Vec3 targetCenter = PrayerTargeting.bodyPoint(primaryTarget, 0.5);
                 Vec3 toCore = impactPos.subtract(targetCenter);
                 Vec3 pinVel = toCore.lengthSqr() > 0.01 ? toCore.scale(0.45) : Vec3.ZERO;
                 primaryTarget.setDeltaMovement(pinVel);
@@ -563,7 +704,7 @@ public final class PrayerVfxEntity extends Entity {
                             && (friendlyFire || !(e instanceof Player)));
 
             for (LivingEntity entity : nearbyEntities) {
-                Vec3 entityCenter = entity.position().add(0, entity.getBbHeight() * 0.5, 0);
+                Vec3 entityCenter = PrayerTargeting.bodyPoint(entity, 0.5);
                 Vec3 pull = impactPos.subtract(entityCenter);
                 double dist = pull.length();
                 if (dist > 0.28) {
@@ -600,7 +741,7 @@ public final class PrayerVfxEntity extends Entity {
             Entity target = level().getEntity(id);
             if (target != null && target.isAlive()) {
                 Vec3 targetCenter = target.getPosition(partialTick)
-                        .add(0.0, target.getBbHeight() * 0.5, 0.0);
+                        .add(0.0, PrayerTargeting.bodyOffsetY(target, 0.5), 0.0);
                 lastKnownEndOffset = targetCenter.subtract(this.getPosition(partialTick));
                 return lastKnownEndOffset;
             }
@@ -640,6 +781,66 @@ public final class PrayerVfxEntity extends Entity {
     }
 
     public int life() { return life; }
+
+    /** Converte uma idade real (ticks) no relógio de animação; ver FLIGHT_REAL. */
+    public double animTime(double realAge) {
+        float real = entityData.get(FLIGHT_REAL);
+        if (real <= 0.0F) return realAge;
+        float nominal = entityData.get(FLIGHT_NOMINAL);
+        return realAge < real ? realAge * nominal / real : realAge - real + nominal;
+    }
+
+    /** Idade da animação para desenhar, com o tempo parcial do frame. */
+    public float animAge(float partialTick) {
+        return (float) animTime(life + partialTick);
+    }
+
+    /** Tick atual no relógio de animação (partículas do cliente). */
+    public int animLife() {
+        return (int) Math.floor(animTime(life));
+    }
+
+    private double anim() {
+        return animTime(life);
+    }
+
+    /** Velocidade de cruzeiro de cada projétil, em blocos por tick. */
+    private static double projectileSpeed(PrayerAbility ability) {
+        return switch (ability) {
+            case ICE_SHARD -> 2.0;
+            case SHADOW_BOLT -> 1.3;
+            default -> 1.5;
+        };
+    }
+
+    /**
+     * Prepara o voo de um projétil real (chamar depois de setSpellPayload/setFreeAim, antes do spawn).
+     * Com mira livre o projétil segue reto na direção da mira até o primeiro bloco ou PROJECTILE_RANGE,
+     * em vez de parar no ponto mirado. O tempo de voo sai da distância e de uma velocidade fixa, então
+     * um mob perto e um alvo longe são atingidos com a mesma velocidade.
+     */
+    public void initProjectileFlight() {
+        if (!isTrueProjectile() || !(level() instanceof ServerLevel server)) return;
+        Vec3 start = position();
+        if (targetUuid == null) {
+            Vec3 dir = impactPos.subtract(start);
+            if (dir.lengthSqr() > 1.0E-6) {
+                Vec3 far = start.add(dir.normalize().scale(Math.max(PROJECTILE_RANGE, dir.length())));
+                net.minecraft.world.phys.BlockHitResult block = server.clip(new net.minecraft.world.level.ClipContext(
+                        start, far, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                        net.minecraft.world.level.ClipContext.Fluid.NONE, this));
+                impactPos = block.getType() != net.minecraft.world.phys.HitResult.Type.MISS ? block.getLocation() : far;
+                entityData.set(END, new Vector3f(
+                        (float) (impactPos.x - getX()),
+                        (float) (impactPos.y - getY()),
+                        (float) (impactPos.z - getZ())));
+            }
+        }
+        double distance = impactPos.distanceTo(start);
+        double real = Math.max(3.0, distance / projectileSpeed(payloadAbility));
+        entityData.set(FLIGHT_NOMINAL, (float) arrivalTick(payloadAbility, maxLife));
+        entityData.set(FLIGHT_REAL, (float) real);
+    }
     public int maxLife() { return maxLife; }
     @Override public boolean shouldRender(double x, double y, double z) { return true; }
     @Override public boolean isPickable() { return false; }

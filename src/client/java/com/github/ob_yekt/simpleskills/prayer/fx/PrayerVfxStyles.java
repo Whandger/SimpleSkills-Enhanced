@@ -63,7 +63,7 @@ public enum PrayerVfxStyles {
             if (entity.style() == PrayerVisualEffects.STYLE_CRIMSON_SPARK) return;
             PrayerAbility ability = PrayerVfxRenderer.abilityOf(entity.style());
             if (ability == null) return;
-            int life = entity.life();
+            int life = entity.animLife();
             // No máximo 4 ticks de atraso (lag/ping): melhor pular partículas velhas do que despejar todas.
             int from = Math.max(entity.clientFxCursor + 1, life - 3);
             entity.clientFxCursor = life;

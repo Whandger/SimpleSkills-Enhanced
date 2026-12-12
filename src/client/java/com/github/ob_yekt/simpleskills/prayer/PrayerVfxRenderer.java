@@ -35,7 +35,8 @@ public final class PrayerVfxRenderer extends EntityRenderer<PrayerVfxEntity, Pra
         state.style = entity.style();
         state.end = entity.endOffset(partialTick);
         state.hand = entity.handOffset(partialTick);
-        state.age = entity.life() + partialTick;
+        // Relógio de animação: nos projéteis reais o voo dura distância / velocidade, não um tempo fixo.
+        state.age = entity.animAge(partialTick);
         state.duration = entity.maxLife();
         state.seed = entity.getUUID().getLeastSignificantBits() ^ entity.getUUID().getMostSignificantBits();
         state.visualStyle = PrayerVfxStyles.of(entity);

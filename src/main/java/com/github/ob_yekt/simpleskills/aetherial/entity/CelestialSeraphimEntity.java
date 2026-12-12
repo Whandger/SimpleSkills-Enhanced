@@ -45,6 +45,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Vector3f;
@@ -334,6 +335,17 @@ public class CelestialSeraphimEntity extends Monster {
         return new Vec3(arenaCenter.x + Math.cos(ang) * rad, arenaCenter.y, arenaCenter.z + Math.sin(ang) * rad);
     }
 
+    /**
+     * The visible body (core, rings) floats {@link #CORE_LOCAL_Y} blocks above the entity position, so the
+     * hitbox is centered there too. Otherwise anything that looks for living entities (Prayer spells, area
+     * damage, arrows that test the main box) only ever found an invisible box under the boss.
+     */
+    @Override
+    protected AABB makeBoundingBox(Vec3 pos) {
+        AABB base = super.makeBoundingBox(pos);
+        return base.move(0.0D, CORE_LOCAL_Y - base.getYsize() * 0.5D, 0.0D);
+    }
+
     public Vec3 coreWorldPos() {
         return new Vec3(getX(), getY() + CORE_LOCAL_Y, getZ());
     }
@@ -589,6 +601,32 @@ public class CelestialSeraphimEntity extends Monster {
                 part.setPos(ep.x, ep.y - 0.65D, ep.z);
             }
         }
+    }
+
+    /** True if a spell or projectile should stop on this part: the core, or an eye that is still lit. */
+    public boolean isPartSolid(int partIndex) {
+        return partIndex < 0 || (partIndex < EYE_COUNT && (activeEyesMask() & (1 << partIndex)) != 0);
+    }
+
+    /**
+     * Damage that knows where it landed (Prayer spells, their projectiles): a point on a lit eye breaks
+     * that eye, anything else hits the core. Plain hurtServer always counts as a core hit.
+     */
+    public boolean hurtAtPoint(ServerLevel server, DamageSource source, float amount, Vec3 point) {
+        if (point != null) {
+            SeraphimPartEntity best = null;
+            double bestDist = Double.MAX_VALUE;
+            for (int i = 0; i < EYE_COUNT; i++) {
+                SeraphimPartEntity part = eyeParts[i];
+                if (part == null || part.isRemoved() || !isPartSolid(i)) continue;
+                AABB box = part.getBoundingBox().inflate(0.45D);
+                if (!box.contains(point)) continue;
+                double d = box.getCenter().distanceToSqr(point);
+                if (d < bestDist) { bestDist = d; best = part; }
+            }
+            if (best != null) return onPartHit(server, best.partIndex(), source, amount, best.position());
+        }
+        return onPartHit(server, -1, source, amount, point != null ? point : coreWorldPos());
     }
 
     /** Routes hits on either the 3x3x3 Radiant Core (-1) or an active 1.2x1.2 Ring Eye (0..7). */

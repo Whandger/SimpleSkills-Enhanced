@@ -172,14 +172,32 @@ public final class PrayerMagicWheelScreen extends Screen {
             boolean hover = slot == hovered;
             PrayerAbility ability = findAbility(spells.get(slot));
 
-            int border = selected ? GOLD : hover ? 0xFFB08A3E : 0xFF05070A;
+            int school = ability != null ? schoolColor(ability) : 0;
+            int border, fill, plate, number;
+            if (ability == null) {
+                // Espaço vazio: mantém o visual neutro de antes.
+                border = selected ? GOLD : hover ? 0xFFB08A3E : 0xFF05070A;
+                fill = selected ? SLOT_ACTIVE : hover ? 0xFF4A3A20 : SLOT_BG;
+                plate = selected ? GOLD_DIM : 0xFF0A0806;
+                number = selected ? GOLD : MUTED;
+            } else {
+                // A caixa toma a cor da escola da magia; passar o mouse e estar ativa só a deixam mais viva.
+                border = selected ? school : mix(0xFF05070A, school, hover ? 0.85F : 0.55F);
+                fill = mix(SLOT_BG, school, selected ? 0.42F : hover ? 0.32F : 0.2F);
+                plate = mix(0xFF0A0806, school, selected ? 0.55F : 0.28F);
+                number = selected ? 0xFFFFFFFF : mix(MUTED, school, 0.5F);
+            }
+            if (selected) {
+                // Ativa: contorno extra dourado por fora, para continuar claro qual é a magia em uso.
+                g.fill(x0 - 2, y0 - 2, x0 + SLOT_W + 2, y0 + SLOT_H + 2, GOLD);
+            }
             g.fill(x0 - 1, y0 - 1, x0 + SLOT_W + 1, y0 + SLOT_H + 1, border);
-            g.fill(x0, y0, x0 + SLOT_W, y0 + SLOT_H, selected ? SLOT_ACTIVE : hover ? 0xFF4A3A20 : SLOT_BG);
+            g.fill(x0, y0, x0 + SLOT_W, y0 + SLOT_H, fill);
 
             // Número do espaço numa "placa" à esquerda
-            g.fill(x0 + 2, y0 + 2, x0 + 16, y0 + SLOT_H - 2, selected ? GOLD_DIM : 0xFF0A0806);
+            g.fill(x0 + 2, y0 + 2, x0 + 16, y0 + SLOT_H - 2, plate);
             g.centeredText(font, Component.literal(String.valueOf(slot + 1)), x0 + 9, y0 + (SLOT_H - 8) / 2,
-                    selected ? GOLD : MUTED);
+                    number);
 
             int labelX = x0 + 20;
             if (ability != null) {
@@ -192,8 +210,32 @@ public final class PrayerMagicWheelScreen extends Screen {
                     : PrayerText.text(ability.translationKey()).getString();
             label = font.plainSubstrByWidth(label, x0 + SLOT_W - labelX - 4);
             g.text(font, Component.literal(label), labelX, y0 + (SLOT_H - 8) / 2,
-                    selected ? GOLD : ability == null ? MUTED : TEXT, false);
+                    ability == null ? (selected ? GOLD : MUTED) : (selected ? 0xFFFFFFFF : TEXT), false);
         }
+    }
+
+    /** Cor da escola: gelo azul-claro, eletricidade azul, fogo laranja, sagrado amarelo, profano roxo. */
+    private static int schoolColor(PrayerAbility ability) {
+        if (ability.element() != null) {
+            return switch (ability.element()) {
+                case ICE -> 0xFF9CE6FF;
+                case ELECTRICITY -> 0xFF3D7BFF;
+                case FIRE -> 0xFFFF7432;
+            };
+        }
+        return switch (ability.specialization()) {
+            case DIVINE -> 0xFFFFD447;
+            case UNHOLY -> 0xFFA85CE6;
+            case ELEMENTALIST -> 0xFF68D9F2;
+        };
+    }
+
+    /** Mistura duas cores ARGB opacas: t = 0 é a primeira, t = 1 é a segunda. */
+    private static int mix(int a, int b, float t) {
+        int r = Math.round(((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);
+        int gr = Math.round(((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t);
+        int bl = Math.round((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * t);
+        return 0xFF000000 | (r << 16) | (gr << 8) | bl;
     }
 
     private void drawHint(GuiGraphicsExtractor g) {

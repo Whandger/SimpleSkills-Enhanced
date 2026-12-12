@@ -97,6 +97,20 @@ public final class SeraphimPartEntity extends Entity {
         return boss.onPartHit(level, this.partIndex, source, amount, position());
     }
 
+    /** The boss this part belongs to (server side), or null if it is gone. */
+    public CelestialSeraphimEntity parentBoss(ServerLevel level) {
+        if (parentUuid == null) return null;
+        Entity parent = level.getEntity(parentUuid);
+        return parent instanceof CelestialSeraphimEntity boss && !boss.isRemoved() && !boss.isDyingCinematic()
+                ? boss : null;
+    }
+
+    /** Server: whether a spell should stop here (the core, or an eye that is still lit). */
+    public boolean isSpellSolid(ServerLevel level) {
+        CelestialSeraphimEntity boss = parentBoss(level);
+        return boss != null && boss.isPartSolid(this.partIndex);
+    }
+
     @Override public boolean isPickable() { return true; }
     @Override public boolean canBeHitByProjectile() { return true; }
     @Override public boolean isPushable() { return false; }

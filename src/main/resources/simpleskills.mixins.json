@@ -88,6 +88,7 @@
     "FURNACES.FryingPanFurnaceFuelMixin",
     "LORE.CraftingResultInventoryMixin",
     "LORE.ItemEntityMixin",
+    "LootRarityChestMixin",
     "LORE.PlayerInventoryMixin",
     "LORE.SimpleInventoryMixin",
     "SMITHING.AnvilScreenHandlerMixin",
