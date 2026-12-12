@@ -40,7 +40,7 @@ public final class AbyssLoreScreen extends Screen {
     };
     private static final String[] ILLUSTRATIONS = {
             "discovery", "city", "crimson_gift", "rupture", "last_king", "bridge", "castle", "colossus",
-            "discovery", "city", "castle"
+            "sky_leaves", "sky_glimpse", "sky_sanctuary"
     };
 
     private static AbyssLoreScreen active;
