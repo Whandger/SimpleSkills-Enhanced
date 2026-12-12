@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:block",
+  "pools": [{
+    "rolls": 1,
+    "entries": [{ "type": "minecraft:item", "name": "aetherial_sanctuary:ivory_log" }]
+  }],
+  "random_sequence": "aetherial_sanctuary:blocks/ivory_log"
+}

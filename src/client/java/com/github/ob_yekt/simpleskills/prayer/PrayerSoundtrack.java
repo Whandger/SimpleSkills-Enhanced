@@ -135,6 +135,20 @@ public final class PrayerSoundtrack {
                 l.add(ticks(42).repeat(14, d -> d * .9).snd(LIGHTNING_BOLT_THUNDER, .8f, 1f, .2f)
                         .snd(LIGHTNING_BOLT_IMPACT, .6f, 1.2f, .15f).impact(.8f, 200, 0));
             }
+            case HOLY_CONVERGENCE -> {
+                l.add(ticks(0).where(At.HAND).snd(BEACON_ACTIVATE, .95f, 1.45f).snd(AMETHYST_BLOCK_RESONATE, .9f, 1.6f));
+                l.add(ticks(10).where(At.HAND).snd(BEACON_POWER_SELECT, .85f, 1.75f));
+                l.add(ticks(24).where(At.TARGET).snd(BEACON_POWER_SELECT, 1.1f, 1.15f)
+                        .snd(FIREWORK_ROCKET_LARGE_BLAST, 1.15f, 1.15f)
+                        .snd(AMETHYST_CLUSTER_BREAK, .95f, 1.3f)
+                        .impact(1.6f, 280, 95).frame(2.0));
+                hits(l, ab, (c, i, n) -> c.where(At.TARGET).snd(AMETHYST_BLOCK_CHIME, .85f, 1.35f + i * .08f)
+                        .snd(EXPERIENCE_ORB_PICKUP, .65f, 1.2f).impact(.55f, 140, 0));
+            }
+            case SPEARS_OF_LIGHT -> {
+                l.add(ticks(0).where(At.HAND).snd(BEACON_ACTIVATE, .9f, 1.7f).snd(ENCHANTMENT_TABLE_USE, .85f, 1.55f));
+                l.add(ticks(6).repeat(12, d -> d - 12).where(At.HAND).snd(AMETHYST_BLOCK_CHIME, .45f, 1.65f, .18f));
+            }
             // ---------------------------------------------------------------- UNHOLY
             case SHADOW_BOLT -> {
                 l.add(ticks(0).where(At.HAND).snd(WITHER_SHOOT, .6f, 1.6f).snd(VEX_CHARGE, .9f, .8f));

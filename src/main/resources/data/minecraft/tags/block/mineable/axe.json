@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "simpleskills:abyssal_charred_timber",
-    "simpleskills:abyssal_chest"
+    "simpleskills:abyssal_chest",
+    "aetherial_sanctuary:ivory_log",
+    "aetherial_sanctuary:ivory_planks"
   ]
 }

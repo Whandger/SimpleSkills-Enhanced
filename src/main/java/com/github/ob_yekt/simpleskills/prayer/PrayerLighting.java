@@ -33,10 +33,10 @@ public final class PrayerLighting {
     /** Magias fortes: iluminam bastante no centro da explosão. */
     private static final Set<String> STRONG = Set.of("meteor", "thunderstorm", "inferno", "blizzard",
             "absolute_zero", "storm_judgment", "radiant_nova", "divine_smite", "celestial_wrath",
-            "apocalypse", "soul_explosion");
+            "apocalypse", "soul_explosion", "holy_convergence", "spears_of_light");
     /** Magias que voam até o alvo: a luz acompanha o trajeto. */
     private static final Set<String> PROJECTILES = Set.of("spark", "fireball", "ice_shard",
-            "holy_bolt", "shadow_bolt", "meteor");
+            "holy_bolt", "shadow_bolt", "meteor", "holy_convergence");
 
     private static final class Source {
         final ServerLevel level;
@@ -130,6 +130,43 @@ public final class PrayerLighting {
         s.lastUpdate = life;
     }
 
+    /** Direct ColorLight helper for entity-driven spells (e.g. Harpy laser & Light Spears). */
+    public static void updatePoint(UUID id, ServerLevel level, Block lightBlock, int wantedLevel, Vec3 center, int tick) {
+        if (id == null || level == null || lightBlock == null || center == null) return;
+        Source s = SOURCES.get(id);
+        if (s == null) {
+            if (SOURCES.size() >= MAX_ACTIVE) return;
+            s = new Source(level, lightBlock);
+            SOURCES.put(id, s);
+        } else if (s.lightBlock != lightBlock) {
+            restore(s);
+            s.lightBlock = lightBlock;
+        }
+        if (s.cell != null && Math.abs(tick - s.lastUpdate) < UPDATE_EVERY_TICKS) return;
+
+        int clamped = Math.min(LightBlock.MAX_LEVEL, Math.max(0, wantedLevel));
+        if (clamped < 1) {
+            restore(s);
+            s.lastUpdate = tick;
+            return;
+        }
+
+        BlockPos cell = usableCell(level, BlockPos.containing(center.x, center.y, center.z), s.cell);
+        if (cell == null) return;
+        if (s.cell != null && !cell.equals(s.cell)) restore(s);
+        if (s.cell == null) {
+            s.original = level.getBlockState(cell);
+            s.cell = cell;
+            s.lightLevel = -1;
+        }
+        if (clamped != s.lightLevel) {
+            level.setBlock(s.cell, s.lightBlock.defaultBlockState().setValue(LightBlock.LEVEL, clamped),
+                    Block.UPDATE_CLIENTS);
+            s.lightLevel = clamped;
+        }
+        s.lastUpdate = tick;
+    }
+
     /** Remove a luz de um efeito e devolve o bloco original. */
     public static void release(UUID id) {
         Source s = SOURCES.remove(id);
@@ -143,6 +180,8 @@ public final class PrayerLighting {
 
     /** Selects an invisible LightBlock whose registry ID has a matching ColorLight RGB entry. */
     private static Block lightBlockFor(PrayerAbility ability) {
+        if (ability == PrayerAbility.HOLY_CONVERGENCE) return PrayerLightingBlocks.ANGELIC_LASER;
+        if (ability == PrayerAbility.SPEARS_OF_LIGHT) return PrayerLightingBlocks.LIGHT_SPEAR;
         if (ability.specialization() == PrayerSpecialization.DIVINE) return PrayerLightingBlocks.HOLY;
         if (ability.specialization() == PrayerSpecialization.UNHOLY) return PrayerLightingBlocks.UNHOLY;
 

@@ -18,6 +18,8 @@ import net.minecraft.server.level.ServerPlayer;
 
 /** Builds the unlocked, selectable profession-title list and its clickable chat menu. */
 public final class RankTitleManager {
+    public static final String DIVINE_POWER_TITLE_ID = "prayer_divine_power";
+
     public record TitleOption(String id, Skills skill, int requiredLevel, String translationKey, boolean craftedWeaponRank) {}
 
     private static final List<Skills> TEN_RANK_SKILLS = List.of(
@@ -83,7 +85,10 @@ public final class RankTitleManager {
             row.addProperty("name", getLocalizedTitle(player, option));
             row.addProperty("level", option.requiredLevel());
             row.addProperty("requirement", option.craftedWeaponRank()
-                    ? SkillTabTranslations.get(player, "gui.simpleskills.rank_titles.crafted_weapon") : "");
+                    ? SkillTabTranslations.get(player, "gui.simpleskills.rank_titles.crafted_weapon")
+                    : DIVINE_POWER_TITLE_ID.equals(option.id())
+                            ? SkillTabTranslations.get(player, "gui.simpleskills.rank_titles.angelic_rune")
+                            : "");
             rows.add(row);
         }
         JsonObject labels = new JsonObject();
@@ -111,6 +116,10 @@ public final class RankTitleManager {
             if (TEN_RANK_SKILLS.contains(skill)) {
                 addTenRanks(options, skill, profession);
                 if (skill == Skills.CRAFTING) addCraftingWeaponTitles(options);
+                if (skill == Skills.PRAYER) {
+                    options.add(new TitleOption(DIVINE_POWER_TITLE_ID, Skills.PRAYER, 1,
+                            "skill.simpleskills.rank.prayer.divine_power", false));
+                }
             } else if (skill == Skills.AGILITY) {
                 AgilityRank[] ranks = AgilityRank.values();
                 for (int i = 0; i < ranks.length; i++) {
@@ -173,6 +182,9 @@ public final class RankTitleManager {
         if (option.craftedWeaponRank()) {
             String rarityId = option.id().substring("crafting_rarity_".length());
             return DatabaseManager.getInstance().getCraftedWeaponRanks(player.getStringUUID()).contains(rarityId);
+        }
+        if (DIVINE_POWER_TITLE_ID.equals(option.id())) {
+            return DatabaseManager.getInstance().hasAngelicRuneUnlocked(player.getStringUUID());
         }
         return XPManager.getSkillLevel(player.getStringUUID(), option.skill()) >= option.requiredLevel();
     }

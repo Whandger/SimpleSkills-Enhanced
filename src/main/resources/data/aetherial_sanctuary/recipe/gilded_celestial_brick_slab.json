@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "BBB"
+  ],
+  "key": {
+    "B": "aetherial_sanctuary:gilded_celestial_bricks"
+  },
+  "result": {
+    "id": "aetherial_sanctuary:gilded_celestial_brick_slab",
+    "count": 6
+  }
+}

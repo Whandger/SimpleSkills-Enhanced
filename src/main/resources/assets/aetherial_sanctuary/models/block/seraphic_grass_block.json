@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "aetherial_sanctuary:block/seraphic_grass_block_top",
+    "bottom": "aetherial_sanctuary:block/seraphic_dirt",
+    "side": "aetherial_sanctuary:block/seraphic_grass_block_side"
+  }
+}

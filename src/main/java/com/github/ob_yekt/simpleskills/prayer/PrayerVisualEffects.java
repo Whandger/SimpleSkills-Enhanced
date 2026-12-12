@@ -21,7 +21,8 @@ public final class PrayerVisualEffects {
             PrayerAbility.FIREBALL,
             PrayerAbility.ICE_SHARD,
             PrayerAbility.ICE_PRISON,
-            PrayerAbility.LIGHTNING_BOLT
+            PrayerAbility.LIGHTNING_BOLT,
+            PrayerAbility.HOLY_CONVERGENCE
     );
 
     private PrayerVisualEffects() {}
@@ -51,7 +52,7 @@ public final class PrayerVisualEffects {
         int duration = durationFor(ability);
         Vec3 start = switch (ability) {
             case METEOR, DIVINE_HEALING -> impact;
-            case SHADOWSTEP -> hand;
+            case SHADOWSTEP, SPEARS_OF_LIGHT -> hand;
             case LIGHT_ORB -> caster.position();
             default -> HAND_CASTS.contains(ability) ? hand : impact;
         };
@@ -59,7 +60,8 @@ public final class PrayerVisualEffects {
         // Dono = o efeito sabe onde está o conjurador (mão). Soul Harvest precisa dele porque a área
         // fica na mira e as almas voltam para quem lançou.
         int owner = ability == PrayerAbility.DIVINE_HEALING || ability == PrayerAbility.LIGHTNING_BOLT
-                || ability == PrayerAbility.SOUL_HARVEST ? caster.getId() : -1;
+                || ability == PrayerAbility.SOUL_HARVEST || ability == PrayerAbility.HOLY_CONVERGENCE
+                || ability == PrayerAbility.SPEARS_OF_LIGHT ? caster.getId() : -1;
         PrayerVfxEntity visual = new PrayerVfxEntity(level, style, start, end, owner, duration);
         beforeSpawn.accept(visual);
         level.addFreshEntity(visual);

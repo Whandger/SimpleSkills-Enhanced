@@ -31,6 +31,8 @@ public final class DivineFx {
             case RADIANT_NOVA -> radiantNova(f, g);
             case SACRED_HEALING -> sacredHealing(f, g, k);
             case CELESTIAL_WRATH -> celestialWrath(f, g, k);
+            case HOLY_CONVERGENCE -> holyConvergence(f, g, k);
+            case SPEARS_OF_LIGHT -> spearsOfLight(f, g);
             default -> { }
         }
     }
@@ -405,6 +407,126 @@ public final class DivineFx {
         }
     }
 
+    // 11. HOLY_CONVERGENCE — seis feixes dourados giram em cone estreitando até fundirem-se num
+    //     laser sagrado concentrado de núcleo branco, fitas helicoidais e clarões no impacto.
+    private static void holyConvergence(FxFrame f, FxCanvas g, FxCanvas k) {
+        double a = f.age;
+        float life = (float) envelope(a, 0, 2, f.duration - 8, f.duration);
+        if (life <= 0.01f) return;
+
+        double dx = f.dx, dy = f.dy, dz = f.dz;
+        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 0.25) { dx = 0; dy = 0; dz = 16; len = 16; }
+        double dirX = dx / len, dirY = dy / len, dirZ = dz / len;
+
+        // Orthonormal basis perpendicular to beam axis
+        double ux = Math.abs(dirY) > 0.92 ? 1 : 0, uy = Math.abs(dirY) > 0.92 ? 0 : 1, uz = 0;
+        double rx = dirY * uz - dirZ * uy;
+        double ry = dirZ * ux - dirX * uz;
+        double rz = dirX * uy - dirY * ux;
+        double rl = Math.sqrt(rx * rx + ry * ry + rz * rz);
+        if (rl < 1.0E-5) { rx = 1; ry = 0; rz = 0; rl = 1; }
+        rx /= rl; ry /= rl; rz /= rl;
+        double vx = ry * dirZ - rz * dirY;
+        double vy = rz * dirX - rx * dirZ;
+        double vz = rx * dirY - ry * dirX;
+
+        double converge = smooth(0, 24, a);
+        double fire = smooth(22.5, 26.5, a) * (1 - smooth(54, f.duration, a));
+
+        // Casting sigil & flare at origin
+        g.ring(0, 0, 0, dirX, dirY, dirZ, 0.42 + 0.28 * (1 - converge) + 0.16 * fire, 0.04,
+                GOLD, 0.85f * life, 0.4, f.seed, a * 0.14);
+        g.flare(0, 0, 0, 0.65 + 0.55 * converge + 0.35 * fire, a * 0.08, WHITE, GOLD, 0.85f * life);
+
+        // Phase 1: 6 volumetric spinning cone beams converging to center
+        double coneW = 1 - smooth(24, 28, a);
+        if (coneW > 0.01) {
+            double open = Math.pow(1 - converge, 1.45);
+            double r0 = 0.34 * open + 0.05;
+            double r1 = Math.min(11.0, (0.35 + len * 0.14) * open + 0.06);
+            double spin = a * (0.16 + 0.22 * converge);
+            float ca = (float) (smooth(0, 4, a) * coneW * life);
+
+            g.ring(dx, dy, dz, dirX, dirY, dirZ, Math.max(0.22, r1), 0.04, CREAM, 0.7f * ca, 0.35, f.seed + 5, -spin);
+            for (int i = 0; i < 6; i++) {
+                double ang = spin + i * TAU / 6.0;
+                double cs = Math.cos(ang), sn = Math.sin(ang);
+                double nx = rx * cs + vx * sn, ny = ry * cs + vy * sn, nz = rz * cs + vz * sn;
+                g.energyBeam(nx * r0, ny * r0, nz * r0,
+                        dx + nx * r1, dy + ny * r1, dz + nz * r1,
+                        0.048 + 0.022 * converge, WHITE, GOLD, 0.9f * ca, 0.75f * ca);
+            }
+        }
+
+        // Convergence snap flash
+        if (a >= 23 && a <= 34) {
+            FxKit.impactFlash(g, 0, 0, 0, a - 24, 0.95, WHITE, GOLD, f.seed + 30);
+            FxKit.impactFlash(g, dx, dy, dz, a - 24, 1.45, WHITE, AMBER, f.seed + 31);
+        }
+
+        // Phase 2: Concentrated central radiant Holy laser + helical ribbons + impact burst
+        if (fire > 0.01) {
+            double pulse = 1 + 0.12 * Math.sin(a * 2.1);
+            g.energyBeam(0, 0, 0, dx, dy, dz, 0.22 * fire * pulse, WHITE, GOLD, (float) (0.98 * fire * life),
+                    (float) (0.92 * fire * life));
+            g.energyBeam(0, 0, 0, dx, dy, dz, 0.36 * fire * pulse, CREAM, AMBER, (float) (0.38 * fire * life),
+                    (float) (0.45 * fire * life));
+
+            // 3 luminous helical ribbons wrapping the 80-block central beam
+            for (int s = 0; s < 3; s++) {
+                double base = s * TAU / 3.0 - a * 0.38;
+                g.begin();
+                int pts = 30;
+                for (int p = 0; p < pts; p++) {
+                    double u = p / (double) (pts - 1);
+                    double ang = base + u * TAU * 5.5;
+                    double rad = 0.30 * fire * Math.sin(u * Math.PI);
+                    double cs = Math.cos(ang), sn = Math.sin(ang);
+                    g.point(dirX * (u * len) + (rx * cs + vx * sn) * rad,
+                            dirY * (u * len) + (ry * cs + vy * sn) * rad,
+                            dirZ * (u * len) + (rz * cs + vz * sn) * rad,
+                            0.055 * fire, mixColor(CREAM, AMBER, u), (float) (0.82 * fire * life));
+                }
+                g.ribbon();
+            }
+
+            // Sliding energy rings across the 80-block beam
+            int rings = Math.min(18, Math.max(4, (int) (len / 4.5)));
+            for (int r = 0; r < rings; r++) {
+                double u = ((r / (double) rings) + a * 0.045) % 1.0;
+                g.ring(dirX * (u * len), dirY * (u * len), dirZ * (u * len),
+                        dirX, dirY, dirZ, (0.24 + 0.24 * Math.sin(u * Math.PI)) * fire, 0.04,
+                        CREAM, (float) (0.72 * fire * life), 0.3, f.seed + 50 + r, a * 0.2);
+            }
+
+            // Target impact flare & radiant sparks
+            g.flare(dx, dy, dz, 1.35 * fire * pulse, -a * 0.12, WHITE, GOLD, (float) (0.92 * fire * life));
+            g.glow(dx, dy, dz, 1.15 * fire, WHITE, AMBER, (float) (0.55 * fire * life));
+            g.sparks(dx, dy, dz, f.seed + 90L, f.count(12, 5), a - 24, 34, 0.35, -dirX, -dirY, -dirZ,
+                    0.9, 0.035, 0.06, 0.01, 1.2, WHITE, GOLD, (float) (0.85 * fire * life));
+        }
+    }
+
+    // 12. SPEARS_OF_LIGHT — auréola seráfica atrás do conjurador com selos que pulsam enquanto as
+    //     lanças físicas surgem a cada 0.1s e disparam a cada 0.2s.
+    private static void spearsOfLight(FxFrame f, FxCanvas g) {
+        double a = f.age, gy = f.originGround + 0.04;
+        float life = (float) envelope(a, 0, 5, f.duration - 10, f.duration);
+        if (life <= 0.01f) return;
+
+        FxKit.sigil(g, 0, gy, 0, 1.55, ramp(0, 10, a), a * 0.05, GOLD, CREAM, 0.65f * life, f.seed);
+        g.ring(0, 2.05, 0, 0, 1, 0, 1.45, 0.055, CREAM, 0.8f * life, 0.45, f.seed + 11, a * 0.11);
+        g.ring(0, 2.05, 0, 0, 1, 0, 1.05, 0.035, AMBER, 0.6f * life, 0.35, f.seed + 12, -a * 0.16);
+        for (int i = 0; i < 8; i++) {
+            double ang = a * 0.09 + i * TAU / 8.0;
+            double x = Math.cos(ang) * 1.45, z = Math.sin(ang) * 1.45;
+            double y = 2.05 + Math.sin(a * 0.24 + i) * 0.18;
+            float p = (float) (0.45 + 0.55 * Math.sin(a * 1.5 + i * 0.8)) * life;
+            g.flare(x, y, z, 0.36, a * 0.1 + i, WHITE, GOLD, 0.85f * p);
+        }
+    }
+
     // ---- Partículas (cliente) ------------------------------------------------------------------
 
     public static void tick(FxEmit e, int t) {
@@ -462,6 +584,29 @@ public final class DivineFx {
                     double x = FxKit.discX(e.seed, i, 8.4), z = FxKit.discZ(e.seed, i, 8.4);
                     e.groundDust(x, 0, z, 8, 0.9, 0.2);
                     e.burst(ParticleTypes.END_ROD, x, 0.4, z, 5, 0.3, 0.18);
+                }
+            }
+            case HOLY_CONVERGENCE -> {
+                if (t < 24 && t % 2 == 0) {
+                    e.burst(ParticleTypes.END_ROD, 0, 0, 0, 2, 0.4, 0.06);
+                    e.burst(FxEmit.dust(0xFFE99A, 1.1f), e.dx, e.dy, e.dz, 2, 0.9 * (1.0 - t / 24.0), 0.04);
+                } else if (t == 24) {
+                    e.at(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFF5C2), e.dx, e.dy, e.dz, 0, 0, 0);
+                    e.burst(ParticleTypes.END_ROD, e.dx, e.dy, e.dz, 12, 0.45, 0.22);
+                    e.burst(ParticleTypes.FIREWORK, e.dx, e.dy, e.dz, 6, 0.35, 0.16);
+                } else if (t > 24 && t <= 58 && t % 2 == 0) {
+                    double frac = e.rnd();
+                    e.at(ParticleTypes.END_ROD, e.dx * frac, e.dy * frac, e.dz * frac,
+                            e.rs() * 0.04, e.rs() * 0.04, e.rs() * 0.04);
+                    e.burst(FxEmit.dust(0xFFF0B0, 1.25f), e.dx, e.dy, e.dz, 3, 0.35, 0.10);
+                }
+            }
+            case SPEARS_OF_LIGHT -> {
+                if (t < e.duration - 6 && t % 2 == 0) {
+                    e.ring(ParticleTypes.END_ROD, 0, 2.0, 0, 1.35, 2, 0.02, 0.04);
+                }
+                if (t == 2) {
+                    e.burst(FxEmit.dust(0xFFE07A, 1.3f), 0, 1.8, 0, 10, 0.9, 0.07);
                 }
             }
             default -> { }

@@ -27,6 +27,8 @@ public final class PrayerAbilityVfx {
             case RADIANT_NOVA -> PrayerRadiantNovaVfx.draw(m, out, age, duration);
             case SACRED_HEALING -> PrayerSacredHealingVfx.draw(m, out, age, duration);
             case CELESTIAL_WRATH -> PrayerCelestialWrathVfx.draw(m, out, age, duration);
+            case HOLY_CONVERGENCE -> PrayerHolyConvergenceVfx.draw(m, out, destination, age, duration);
+            case SPEARS_OF_LIGHT -> PrayerSpearsOfLightVfx.draw(m, out, age, duration);
             case SHADOW_BOLT -> PrayerShadowBoltVfx.draw(m, out, destination, age, duration);
             case LIFE_DRAIN -> PrayerLifeDrainVfx.draw(m, out, destination.subtract(hand), age, duration);
             case CURSE_OF_WEAKNESS -> PrayerCurseOfWeaknessVfx.draw(m, out, destination, age, duration);

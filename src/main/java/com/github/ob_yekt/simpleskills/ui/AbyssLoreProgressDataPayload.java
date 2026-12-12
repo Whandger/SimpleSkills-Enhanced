@@ -13,7 +13,8 @@ public record AbyssLoreProgressDataPayload(
         int totalLevel,
         int bridgeX, int bridgeY, int bridgeZ,
         int castleX, int castleY, int castleZ,
-        BlockPos colossusRegionCenter
+        BlockPos colossusRegionCenter,
+        BlockPos aetherialSanctuaryCenter
 ) implements CustomPacketPayload {
     public static final int UNKNOWN_COORDINATE = Integer.MIN_VALUE;
     public static final BlockPos UNKNOWN_BLOCK_POS = BlockPos.ZERO;
@@ -29,6 +30,7 @@ public record AbyssLoreProgressDataPayload(
                     ByteBufCodecs.VAR_INT, AbyssLoreProgressDataPayload::castleY,
                     ByteBufCodecs.VAR_INT, AbyssLoreProgressDataPayload::castleZ,
                     BlockPos.STREAM_CODEC, AbyssLoreProgressDataPayload::colossusRegionCenter,
+                    BlockPos.STREAM_CODEC, AbyssLoreProgressDataPayload::aetherialSanctuaryCenter,
                     AbyssLoreProgressDataPayload::new);
 
     @Override

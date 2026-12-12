@@ -26,5 +26,21 @@
   "simpleskills:abyssal_brazier": {
     "color": "#FFD27F",
     "light": 14
+  },
+  "aetherial_sanctuary:aetherial_lantern": {
+    "color": "#FFE699",
+    "light": 15
+  },
+  "aetherial_sanctuary:chiseled_celestial_gold": {
+    "color": "#FFE070",
+    "light": 7
+  },
+  "aetherial_sanctuary:golden_leaves": {
+    "color": "#FFD659",
+    "light": 7
+  },
+  "aetherial_sanctuary:prismatic_water": {
+    "color": "#99F0FF",
+    "light": 6
   }
 }

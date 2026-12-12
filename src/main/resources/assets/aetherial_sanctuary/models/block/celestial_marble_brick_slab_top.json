@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "aetherial_sanctuary:block/celestial_marble_bricks",
+    "top": "aetherial_sanctuary:block/celestial_marble_bricks",
+    "side": "aetherial_sanctuary:block/celestial_marble_bricks"
+  }
+}

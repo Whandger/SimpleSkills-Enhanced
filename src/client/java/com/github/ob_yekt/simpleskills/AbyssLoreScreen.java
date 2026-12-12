@@ -16,7 +16,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** The eight-spread Vhal'Kareth chronicle, unlocked by the player's combined profession levels. */
+/** The eleven-spread chronicle, unlocked by the player's combined profession levels. */
 public final class AbyssLoreScreen extends Screen {
     private static final int WIDTH = 628;
     private static final int HEIGHT = 336;
@@ -33,11 +33,14 @@ public final class AbyssLoreScreen extends Screen {
     private static final int MUTED_INK = 0xFF756043;
     private static final int RIBBON = 0xFF8C1D24;
     private static final int RIBBON_SHADE = 0xFF561015;
-    private static final int PAGE_COUNT = 8;
-    private static final int[] UNLOCK_LEVELS = {15, 45, 75, 105, 135, 165, 195, 225};
-    private static final String[] ROMAN_NUMERALS = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII"};
+    private static final int PAGE_COUNT = 11;
+    private static final int[] UNLOCK_LEVELS = {15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315};
+    private static final String[] ROMAN_NUMERALS = {
+            "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"
+    };
     private static final String[] ILLUSTRATIONS = {
-            "discovery", "city", "crimson_gift", "rupture", "last_king", "bridge", "castle", "colossus"
+            "discovery", "city", "crimson_gift", "rupture", "last_king", "bridge", "castle", "colossus",
+            "sky_leaves", "sky_glimpse", "sky_sanctuary"
     };
 
     private static AbyssLoreScreen active;
@@ -50,6 +53,9 @@ public final class AbyssLoreScreen extends Screen {
     private int castleZ = AbyssLoreProgressDataPayload.UNKNOWN_COORDINATE;
     private int colossusX = AbyssLoreProgressDataPayload.UNKNOWN_COORDINATE;
     private int colossusZ = AbyssLoreProgressDataPayload.UNKNOWN_COORDINATE;
+    private int sanctuaryX = AbyssLoreProgressDataPayload.UNKNOWN_COORDINATE;
+    private int sanctuaryY = AbyssLoreProgressDataPayload.UNKNOWN_COORDINATE;
+    private int sanctuaryZ = AbyssLoreProgressDataPayload.UNKNOWN_COORDINATE;
     private int currentPage;
     private int refreshTicks;
     private int left;
@@ -98,6 +104,14 @@ public final class AbyssLoreScreen extends Screen {
         colossusX = colossusLocationKnown ? payload.colossusRegionCenter().getX()
                 : AbyssLoreProgressDataPayload.UNKNOWN_COORDINATE;
         colossusZ = colossusLocationKnown ? payload.colossusRegionCenter().getZ()
+                : AbyssLoreProgressDataPayload.UNKNOWN_COORDINATE;
+        boolean sanctuaryLocationKnown = !payload.aetherialSanctuaryCenter()
+                .equals(AbyssLoreProgressDataPayload.UNKNOWN_BLOCK_POS);
+        sanctuaryX = sanctuaryLocationKnown ? payload.aetherialSanctuaryCenter().getX()
+                : AbyssLoreProgressDataPayload.UNKNOWN_COORDINATE;
+        sanctuaryY = sanctuaryLocationKnown ? payload.aetherialSanctuaryCenter().getY()
+                : AbyssLoreProgressDataPayload.UNKNOWN_COORDINATE;
+        sanctuaryZ = sanctuaryLocationKnown ? payload.aetherialSanctuaryCenter().getZ()
                 : AbyssLoreProgressDataPayload.UNKNOWN_COORDINATE;
         currentPage = Math.min(currentPage, unlockedPageCount() - 1);
         currentPage = Math.max(0, currentPage);
@@ -365,6 +379,9 @@ public final class AbyssLoreScreen extends Screen {
         } else if (page == 8) {
             textY += 6;
             drawColossusCoordinateNote(g, x, textY, maxWidth);
+        } else if (page == 11) {
+            textY += 6;
+            drawCoordinateLine(g, x, textY, maxWidth, sanctuaryX, sanctuaryY, sanctuaryZ);
         }
     }
 

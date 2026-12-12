@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:block",
+  "pools": [{
+    "rolls": 1,
+    "entries": [{ "type": "minecraft:item", "name": "aetherial_sanctuary:golden_leaves" }]
+  }],
+  "random_sequence": "aetherial_sanctuary:blocks/golden_leaves"
+}
