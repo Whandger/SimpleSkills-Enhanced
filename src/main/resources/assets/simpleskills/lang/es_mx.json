@@ -987,6 +987,8 @@
   "message.simpleskills.seraphim.final_light": "§c¡LUZ FINAL! Rompe 5 Ojos de los Anillos, ¡o refúgiate en un sello santuario!",
   "message.simpleskills.seraphim.final_light_broken": "§b¡La Luz Final se quiebra! El Serafín se desploma: ¡ataca el Núcleo!",
   "message.simpleskills.seraphim.called_up": "§6[Rune Legacy] §e¡Un pilar de luz te eleva al juicio del Serafín!",
+  "message.simpleskills.boss.golem_execution": "¡%s parte al gólem en dos — solo lucha contra ti!",
+  "message.simpleskills.seraphim.no_building": "¡La luz del Serafín prohíbe construir en su arena!",
   "hud.simpleskills.seraphim.phase3": "Fase III",
   "hud.simpleskills.seraphim.invulnerable": "Escudo Radiante",
   "hud.simpleskills.seraphim.final_light": "¡LUZ FINAL!",

@@ -134,6 +134,9 @@ public class CelestialSeraphimEntity extends Monster {
             SynchedEntityData.defineId(CelestialSeraphimEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_CORE_EXPOSED =
             SynchedEntityData.defineId(CelestialSeraphimEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Synced so clients can also refuse building inside the sky arena (no ghost blocks). */
+    private static final EntityDataAccessor<Boolean> DATA_SKY_ARENA =
+            SynchedEntityData.defineId(CelestialSeraphimEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> DATA_ARENA_FLOOR_Y =
             SynchedEntityData.defineId(CelestialSeraphimEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> DATA_ATTACK_PARAM =
@@ -217,11 +220,12 @@ public class CelestialSeraphimEntity extends Monster {
 
     public void setSkyArena(BlockPos anchor) {
         this.hasSkyArena = true;
+        entityData.set(DATA_SKY_ARENA, true);
         setArenaAnchor(anchor);
     }
 
     public BlockPos getArenaAnchor() { return arenaAnchor; }
-    public boolean hasSkyArena() { return hasSkyArena; }
+    public boolean hasSkyArena() { return level().isClientSide() ? entityData.get(DATA_SKY_ARENA) : hasSkyArena; }
     public int getTicksSinceLastAttack() { return ticksSinceLastAttack; }
 
     private void markAttackedPlayer() {
@@ -246,6 +250,7 @@ public class CelestialSeraphimEntity extends Monster {
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
         this.hasSkyArena = input.getBooleanOr("HasSkyArena", false);
+        entityData.set(DATA_SKY_ARENA, hasSkyArena);
         this.introDone = input.getBooleanOr("IntroDone", true);
         this.finalLightUsed = input.getBooleanOr("FinalLightUsed", false);
         entityData.set(DATA_PHASE, Mth.clamp(input.getIntOr("BossPhase", 1), 1, 3));
@@ -265,6 +270,7 @@ public class CelestialSeraphimEntity extends Monster {
                 .define(DATA_PHASE, 1)
                 .define(DATA_ACTIVE_EYES, 0xFF) // All 8 eyes lit
                 .define(DATA_CORE_EXPOSED, false)
+                .define(DATA_SKY_ARENA, false)
                 .define(DATA_ARENA_FLOOR_Y, (float) AetherialWorldgen.BOSS_ARENA_FLOOR_Y)
                 .define(DATA_ATTACK_PARAM, 0)
                 .define(DATA_ARENA_CENTER, new Vector3f(0.0F, (float) AetherialWorldgen.BOSS_ARENA_FLOOR_Y, 0.0F))

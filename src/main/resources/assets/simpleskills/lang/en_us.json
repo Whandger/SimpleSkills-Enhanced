@@ -997,6 +997,8 @@
   "message.simpleskills.seraphim.final_light": "§cFINAL LIGHT! Shatter 5 Ring Eyes — or shelter inside a sanctuary sigil!",
   "message.simpleskills.seraphim.final_light_broken": "§bThe Final Light shatters! The Seraphim collapses — strike the Core!",
   "message.simpleskills.seraphim.called_up": "§6[Rune Legacy] §eA pillar of light lifts you into the Seraphim's trial!",
+  "message.simpleskills.boss.golem_execution": "%s cuts down the golem — it fights no one but you!",
+  "message.simpleskills.seraphim.no_building": "The Seraphim's light forbids building in its arena!",
   "hud.simpleskills.seraphim.phase3": "Phase III",
   "hud.simpleskills.seraphim.invulnerable": "Radiant Ward",
   "hud.simpleskills.seraphim.final_light": "FINAL LIGHT!",

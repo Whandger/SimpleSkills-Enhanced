@@ -114,6 +114,8 @@ public class SimpleskillsClient implements ClientModInitializer {
                 com.github.ob_yekt.simpleskills.abyss.client.AbyssalKingVfxRenderer::new);
         EntityRendererRegistry.register(com.github.ob_yekt.simpleskills.abyss.KatanaBladeWaveEntity.TYPE,
                 com.github.ob_yekt.simpleskills.abyss.client.KatanaBladeWaveRenderer::new);
+        EntityRendererRegistry.register(com.github.ob_yekt.simpleskills.abyss.entity.CrimsonExecutionSlashEntity.TYPE,
+                com.github.ob_yekt.simpleskills.abyss.client.CrimsonExecutionSlashRenderer::new);
         Keybinds.register();
         TreeFellerItemTooltip.register();
         EquipmentLevelTooltip.register();

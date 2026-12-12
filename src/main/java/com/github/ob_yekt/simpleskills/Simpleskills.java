@@ -87,6 +87,7 @@ public class Simpleskills implements ModInitializer {
 		AbyssalFallenKingEntity.register();
 		AbyssalSamuraiEntity.register();
 		CrimsonColossusEntity.register();
+		com.github.ob_yekt.simpleskills.abyss.entity.CrimsonExecutionSlashEntity.register();
 		AbyssPredatorMobs.register();
 		AetherialMobs.register();
 		FishingItems.register();

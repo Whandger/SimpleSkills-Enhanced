@@ -987,6 +987,8 @@
   "message.simpleskills.seraphim.final_light": "§cLUMIÈRE FINALE ! Brisez 5 Yeux des Anneaux — ou abritez-vous dans un sceau sanctuaire !",
   "message.simpleskills.seraphim.final_light_broken": "§bLa Lumière Finale se brise ! Le Séraphin s'effondre — frappez le Noyau !",
   "message.simpleskills.seraphim.called_up": "§6[Rune Legacy] §eUn pilier de lumière vous élève jusqu'au jugement du Séraphin !",
+  "message.simpleskills.boss.golem_execution": "%s tranche le golem — il ne combat que vous !",
+  "message.simpleskills.seraphim.no_building": "La lumière du Séraphin interdit de construire dans son arène !",
   "hud.simpleskills.seraphim.phase3": "Phase III",
   "hud.simpleskills.seraphim.invulnerable": "Égide Radieuse",
   "hud.simpleskills.seraphim.final_light": "LUMIÈRE FINALE !",

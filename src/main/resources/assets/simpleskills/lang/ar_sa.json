@@ -987,6 +987,8 @@
   "message.simpleskills.seraphim.final_light": "§cالنور الأخير! حطّم 5 من عيون الحلقات — أو احتمِ داخل ختم ملاذ!",
   "message.simpleskills.seraphim.final_light_broken": "§bتحطّم النور الأخير! انهار السيرافيم — اضرب النواة!",
   "message.simpleskills.seraphim.called_up": "§6[Rune Legacy] §eعمود من النور يرفعك إلى محاكمة السيرافيم!",
+  "message.simpleskills.boss.golem_execution": "%s يشطر الغولم — إنه لا يقاتل أحدًا سواك!",
+  "message.simpleskills.seraphim.no_building": "نور السيرافيم يمنع البناء في ساحته!",
   "hud.simpleskills.seraphim.phase3": "المرحلة الثالثة",
   "hud.simpleskills.seraphim.invulnerable": "درع مشع",
   "hud.simpleskills.seraphim.final_light": "النور الأخير!",

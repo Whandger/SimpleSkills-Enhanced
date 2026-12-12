@@ -6,6 +6,18 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.FireChargeItem;
+import net.minecraft.world.item.FlintAndSteelItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -51,6 +63,87 @@ public final class SeraphimArenaManager {
         if (registered) return;
         registered = true;
         ServerTickEvents.END_LEVEL_TICK.register(SeraphimArenaManager::onWorldTick);
+        registerBuildGuards();
+    }
+
+    /**
+     * No breaking or placing blocks inside the sky arena while the fight is on: no pillars,
+     * walls or holes in the floor. Creative and spectator players are exempt.
+     */
+    private static void registerBuildGuards() {
+        PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) -> {
+            if (isExempt(player) || !isProtectedBlock(world, pos)) return true;
+            warnBuild(player);
+            return false;
+        });
+        // Stops the mining animation too (both sides), not only the final break.
+        AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) ->
+                !isExempt(player) && isProtectedBlock(world, pos) ? InteractionResult.FAIL : InteractionResult.PASS);
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            if (isExempt(player) || !isPlacingItem(player.getItemInHand(hand).getItem())) return InteractionResult.PASS;
+            BlockPos placeAt = hit.getBlockPos().relative(hit.getDirection());
+            if (isProtectedBlock(world, placeAt) || isProtectedBlock(world, hit.getBlockPos())) {
+                warnBuild(player);
+                return InteractionResult.FAIL;
+            }
+            return InteractionResult.PASS;
+        });
+        // Buckets can also empty from a plain right-click.
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            if (isExempt(player) || !(player.getItemInHand(hand).getItem() instanceof BucketItem)) {
+                return InteractionResult.PASS;
+            }
+            if (isProtectedBlock(world, player.blockPosition())) {
+                warnBuild(player);
+                return InteractionResult.FAIL;
+            }
+            return InteractionResult.PASS;
+        });
+    }
+
+    private static boolean isExempt(Player player) {
+        return player.isCreative() || player.isSpectator();
+    }
+
+    private static boolean isPlacingItem(Item item) {
+        return item instanceof BlockItem || item instanceof BucketItem
+                || item instanceof FlintAndSteelItem || item instanceof FireChargeItem;
+    }
+
+    private static void warnBuild(Player player) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.sendOverlayMessage(Component.translatable("message.simpleskills.seraphim.no_building")
+                    .withStyle(ChatFormatting.GOLD));
+        }
+    }
+
+    /**
+     * True if the block is inside a sky arena whose fight is on. The server checks its live arenas;
+     * the client checks Seraphim nearby that own a sky arena (their center and floor are synced).
+     */
+    public static boolean isProtectedBlock(Level world, BlockPos pos) {
+        if (world instanceof ServerLevel server) {
+            for (ArenaInstance arena : ACTIVE.values()) {
+                if (arena.level == server && inArenaBox(pos, arena.cx, arena.floorY, arena.cz)) return true;
+            }
+            return false;
+        }
+        double reach = HALF * 2.0D + 8.0D;
+        AABB around = new AABB(pos).inflate(reach, WALL_HEIGHT + 16.0D, reach);
+        for (CelestialSeraphimEntity boss : world.getEntitiesOfClass(CelestialSeraphimEntity.class, around,
+                e -> !e.isRemoved() && e.hasSkyArena())) {
+            Vec3 c = boss.arenaCenter();
+            if (inArenaBox(pos, (int) Math.floor(c.x), (int) boss.arenaFloorY(), (int) Math.floor(c.z))) return true;
+        }
+        return false;
+    }
+
+    /** The floor (floorY - 1), the walls, the ceiling and everything between them. */
+    private static boolean inArenaBox(BlockPos pos, int cx, int floorY, int cz) {
+        return Math.abs(pos.getX() - cx) <= HALF
+                && Math.abs(pos.getZ() - cz) <= HALF
+                && pos.getY() >= floorY - 1
+                && pos.getY() <= floorY + WALL_HEIGHT;
     }
 
     public static boolean isArenaActiveNear(ServerLevel level, BlockPos pos) {

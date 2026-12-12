@@ -997,6 +997,8 @@
   "message.simpleskills.seraphim.final_light": "§cLUZ FINAL! Destrua 5 Olhos dos Anéis — ou se abrigue dentro de um selo santuário!",
   "message.simpleskills.seraphim.final_light_broken": "§bA Luz Final se despedaça! O Serafim desaba — ataque o Núcleo!",
   "message.simpleskills.seraphim.called_up": "§6[Rune Legacy] §eUm pilar de luz te ergue até o julgamento do Serafim!",
+  "message.simpleskills.boss.golem_execution": "%s decepa o golem — ele só luta contra você!",
+  "message.simpleskills.seraphim.no_building": "A luz do Serafim proíbe construir em sua arena!",
   "hud.simpleskills.seraphim.phase3": "Fase III",
   "hud.simpleskills.seraphim.invulnerable": "Escudo Radiante",
   "hud.simpleskills.seraphim.final_light": "LUZ FINAL!",
