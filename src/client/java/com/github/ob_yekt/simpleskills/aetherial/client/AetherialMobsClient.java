@@ -6,6 +6,7 @@ import com.github.ob_yekt.simpleskills.aetherial.entity.CelestialSeraphimEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.LightSpearEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.SeraphicLightSlashEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.SeraphimPartEntity;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 
@@ -28,5 +29,9 @@ public final class AetherialMobsClient {
 
         SeraphicElytraClientHandler.register();
         SeraphimBossHud.register();
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            SeraphimFeedback.tick(client);
+            SeraphimMusic.tick(client);
+        });
     }
 }

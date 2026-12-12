@@ -102,16 +102,12 @@ public final class SeraphimArenaManager {
             placeWallRing(level, cx, floorY + dy, cz, refractor);
         }
 
-        // 3. Teleport all alive players inside the Colosseum (plus summoner) onto the sky arena
-        int tpZ = cz + 44;
+        // 3. Teleport every player inside the Colosseum (plus the summoner) onto the sky arena
+        int index = 0;
         for (ServerPlayer player : level.players()) {
             if (!player.isAlive() || player.isSpectator()) continue;
-            if (player == summoner || player.blockPosition().distSqr(altarPos) <= 68.0D * 68.0D) {
-                player.teleportTo(level, cx + 0.5D, floorY + 0.2D, tpZ + 0.5D,
-                        java.util.Set.of(), 180.0F, -12.0F, false);
-                player.fallDistance = 0.0F;
-                player.sendSystemMessage(Component.translatable("message.simpleskills.seraphim.summoned")
-                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            if (player == summoner || isInsideColosseum(player, altarPos)) {
+                pullToSkyArena(level, player, cx, floorY, cz, index++, "message.simpleskills.seraphim.summoned");
             }
         }
 
@@ -126,12 +122,37 @@ public final class SeraphimArenaManager {
             clearBox(level, cx, floorY, cz, 6);
             return false;
         }
-        boss.setPos(cx + 0.5D, floorY + 12.0D, cz - 10.5D);
+        boss.setPos(cx + 0.5D, floorY + 34.0D, cz - 6.5D); // Intro: descends from the sky
         boss.setSkyArena(new BlockPos(cx, floorY, cz));
         level.addFreshEntity(boss);
 
         ACTIVE.put(boss.getUUID(), new ArenaInstance(level, boss.getUUID(), altarPos, cx, floorY, cz, 6));
         return true;
+    }
+
+    /** The Colosseum around the altar: its full footprint plus the stands, from the lower plaza up to the rim. */
+    private static boolean isInsideColosseum(ServerPlayer player, BlockPos altarPos) {
+        double dx = player.getX() - (altarPos.getX() + 0.5D);
+        double dz = player.getZ() - (altarPos.getZ() + 0.5D);
+        double dy = player.getY() - altarPos.getY();
+        double r = AetherialWorldgen.COLOSSEUM_OUTER_RADIUS + 16.0D;
+        return dx * dx + dz * dz <= r * r && dy >= -24.0D && dy <= 48.0D;
+    }
+
+    /** Lifts a player onto the sky arena floor, spread along an arc facing the boss so nobody stacks up. */
+    private static void pullToSkyArena(ServerLevel level, ServerPlayer player, int cx, int floorY, int cz,
+                                       int index, String messageKey) {
+        double ang = Math.PI * 0.5D + ((index % 9) - 4) * 0.16D; // arc on the south side (+Z)
+        double r = 44.0D + (index / 9) * 3.0D;
+        double x = cx + 0.5D + Math.cos(ang) * r;
+        double z = cz + 0.5D + Math.sin(ang) * r;
+        player.teleportTo(level, x, floorY + 0.2D, z, java.util.Set.of(), 180.0F, -12.0F, false);
+        player.fallDistance = 0.0F;
+        player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40, 0, false, false));
+        level.sendParticles(ParticleTypes.END_ROD, x, floorY + 1.0D, z, 30, 0.5, 1.2, 0.5, 0.08);
+        level.playSound(null, BlockPos.containing(x, floorY + 1, z), SoundEvents.PLAYER_TELEPORT,
+                SoundSource.PLAYERS, 1.0F, 1.4F);
+        player.sendSystemMessage(Component.translatable(messageKey).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
     }
 
     /** Re-attaches a reloaded Celestial Seraphim to the arena manager so its Refractor box can never be orphaned. */
@@ -201,6 +222,18 @@ public final class SeraphimArenaManager {
             Entity ent = level.getEntity(arena.bossUuid);
             boolean centerLoaded = level.isLoaded(new BlockPos(arena.cx, arena.floorY, arena.cz));
             CelestialSeraphimEntity boss = (ent instanceof CelestialSeraphimEntity s && !s.isRemoved()) ? s : null;
+
+            // Late arrivals: anyone who walks into the Colosseum while the trial is on is called up to it
+            if (boss != null && !boss.isDyingCinematic() && (level.getGameTime() % 10L) == 0L) {
+                int index = 0;
+                for (ServerPlayer player : level.players()) {
+                    if (!player.isAlive() || player.isSpectator() || player.isCreative()) continue;
+                    if (player.getY() < arena.floorY - 12 && isInsideColosseum(player, arena.altarPos)) {
+                        pullToSkyArena(level, player, arena.cx, arena.floorY, arena.cz, index++,
+                                "message.simpleskills.seraphim.called_up");
+                    }
+                }
+            }
             boolean bossDefeatedOrGone = centerLoaded && boss == null;
 
             boolean anyValidCombatPlayer = false;

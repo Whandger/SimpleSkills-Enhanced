@@ -60,10 +60,16 @@ import org.joml.Vector3f;
  * - Radiant Core: 3x3x3 central vulnerable cube
  * - Solar Halo: 9b diameter floating 2b above the outer ring
  *
- * Phases:
- * - Phase 1 (100%-50%): Omniscient Gaze — extinguish ring eyes to expose the Radiant Core; eye beams + elemental wisps
- * - Phase 2 (<50%): Judgment of the Heavens — updraft wind currents, faster rings, elemental barrages,
- *   sky pillars, and Signature Attack: Astronomical Alignment (3.5s Astrolabe charge w/ counterplay stun + 4s spiral Pillars & Solar Climax)
+ * Fight structure (telegraph -> react -> punish, escalating every phase):
+ * - Intro (5s, invulnerable): descends from the sky, rings assemble, wings burst open.
+ * - Phase 1 (100%-66%): Omniscient Gaze — extinguish ring eyes to expose the Radiant Core; eye beams,
+ *   elemental barrage, prismatic starfall and spin lasers.
+ * - Phase shift (invulnerable): column of light, eyes reignite, ground nova to jump over.
+ * - Phase 2 (66%-33%): Judgment of the Heavens — updrafts, sweeping pillars, Seraphic Dive (lane telegraph,
+ *   dash, grounded punish window) and the Astrolabe signature (core interrupt -> stun).
+ * - Phase 3 (33%-0%): Supernova — faster rings and shorter cooldowns, chained dives, rotating Judgment Cross.
+ * - Final Light (12%, once): break 5 eyes to topple the boss, or shelter inside a sanctuary sigil.
+ * HP is gated at each threshold so no phase transition can be skipped.
  * - Death Cinematic (6.0s / 120 ticks): 4 distinct stages culminating in harmless shockwave & heavenly ascension.
  */
 public class CelestialSeraphimEntity extends Monster {
@@ -77,6 +83,29 @@ public class CelestialSeraphimEntity extends Monster {
     public static final int STATE_SPIN_EYE_LASERS = 7;  // Every 20s (400t): spins rapidly shooting lasers from all intact eyes!
     public static final int STATE_SWEEPING_PILLARS = 8; // Every 25s (500t): wall of light pillars sweeps across the arena!
     public static final int STATE_PRISMATIC_STARFALL = 9; // Rainbow arcs + falling celestial stars!
+    public static final int STATE_INTRO = 10;           // Descends from the sky, rings assemble, wings burst (invulnerable)
+    public static final int STATE_PHASE_SHIFT = 11;     // Invulnerable transition: column of light + ground nova
+    public static final int STATE_SERAPHIC_DIVE = 12;   // Telegraphed lane -> dash across the arena -> grounded punish window
+    public static final int STATE_JUDGMENT_CROSS = 13;  // Phase III: 4 rotating ground lasers (jump over them!)
+    public static final int STATE_FINAL_LIGHT = 14;     // Desperation: break the eyes or hide in a sanctuary sigil
+
+    // Fight structure: Phase I (100-66%) -> Phase II (66-33%) -> Phase III (33-0%) + one Final Light at 12%
+    public static final float PHASE_TWO_RATIO = 0.66F;
+    public static final float PHASE_THREE_RATIO = 0.33F;
+    public static final float FINAL_LIGHT_RATIO = 0.12F;
+
+    public static final int INTRO_TICKS = 100;
+    public static final int INTRO_BURST_TICK = 62;
+    public static final int PHASE_SHIFT_TICKS = 72;
+    public static final int PHASE_SHIFT_NOVA_TICK = 44;
+    public static final int DIVE_DASH_TICKS = 14;
+    public static final int DIVE_RECOVER_TICKS = 44;
+    public static final int JUDGMENT_TICKS = 150;
+    public static final int JUDGMENT_WARN_TICKS = 26;
+    public static final int JUDGMENT_ARMS = 4;
+    public static final int FINAL_LIGHT_TICKS = 170;
+    public static final int FINAL_LIGHT_SIGILS = 3;
+    public static final double FINAL_LIGHT_SIGIL_R = 4.5D;
 
     public static final int ASTROLABE_CHARGE_TICKS = 70; // 3.5s
     public static final int ASTROLABE_FIRE_TICKS = 80;   // 4.0s
@@ -113,8 +142,21 @@ public class CelestialSeraphimEntity extends Monster {
             SynchedEntityData.defineId(CelestialSeraphimEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<org.joml.Vector3fc> DATA_STAR_CENTER =
             SynchedEntityData.defineId(CelestialSeraphimEntity.class, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<org.joml.Vector3fc> DATA_DIVE_START =
+            SynchedEntityData.defineId(CelestialSeraphimEntity.class, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<org.joml.Vector3fc> DATA_DIVE_END =
+            SynchedEntityData.defineId(CelestialSeraphimEntity.class, EntityDataSerializers.VECTOR3);
 
     private BlockPos arenaAnchor;
+    private boolean introDone = false;
+    private boolean finalLightUsed = false;
+    private int stunDuration = STUN_TICKS;
+    private int diveChainsLeft = 0;
+    private int judgmentTimer = 0;
+    private int repositionTimer = 60;
+    private int burstTicks = 0;
+    private double orbitOffset = 0.0D;
+    private Vec3 dashFrom = Vec3.ZERO;
     private boolean hasSkyArena = false;
     private int ticksSinceLastAttack = 0;
     private SeraphimPartEntity corePart;
@@ -190,6 +232,9 @@ public class CelestialSeraphimEntity extends Monster {
     protected void addAdditionalSaveData(ValueOutput output) {
         super.addAdditionalSaveData(output);
         output.putBoolean("HasSkyArena", hasSkyArena);
+        output.putBoolean("IntroDone", introDone);
+        output.putBoolean("FinalLightUsed", finalLightUsed);
+        output.putInt("BossPhase", phase());
         if (arenaAnchor != null) {
             output.putInt("ArenaX", arenaAnchor.getX());
             output.putInt("ArenaY", arenaAnchor.getY());
@@ -201,6 +246,9 @@ public class CelestialSeraphimEntity extends Monster {
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
         this.hasSkyArena = input.getBooleanOr("HasSkyArena", false);
+        this.introDone = input.getBooleanOr("IntroDone", true);
+        this.finalLightUsed = input.getBooleanOr("FinalLightUsed", false);
+        entityData.set(DATA_PHASE, Mth.clamp(input.getIntOr("BossPhase", 1), 1, 3));
         int ax = input.getIntOr("ArenaX", Integer.MIN_VALUE);
         if (ax != Integer.MIN_VALUE) {
             int ay = input.getIntOr("ArenaY", AetherialWorldgen.BOSS_ARENA_FLOOR_Y);
@@ -220,7 +268,9 @@ public class CelestialSeraphimEntity extends Monster {
                 .define(DATA_ARENA_FLOOR_Y, (float) AetherialWorldgen.BOSS_ARENA_FLOOR_Y)
                 .define(DATA_ATTACK_PARAM, 0)
                 .define(DATA_ARENA_CENTER, new Vector3f(0.0F, (float) AetherialWorldgen.BOSS_ARENA_FLOOR_Y, 0.0F))
-                .define(DATA_STAR_CENTER, new Vector3f(0.0F, (float) AetherialWorldgen.BOSS_ARENA_FLOOR_Y, 0.0F));
+                .define(DATA_STAR_CENTER, new Vector3f(0.0F, (float) AetherialWorldgen.BOSS_ARENA_FLOOR_Y, 0.0F))
+                .define(DATA_DIVE_START, new Vector3f(0.0F, (float) AetherialWorldgen.BOSS_ARENA_FLOOR_Y, 0.0F))
+                .define(DATA_DIVE_END, new Vector3f(0.0F, (float) AetherialWorldgen.BOSS_ARENA_FLOOR_Y, 0.0F));
     }
 
     public int bossState() { return entityData.get(DATA_BOSS_STATE); }
@@ -238,7 +288,45 @@ public class CelestialSeraphimEntity extends Monster {
         var v = entityData.get(DATA_STAR_CENTER);
         return new Vec3(v.x(), v.y(), v.z());
     }
+    public Vec3 diveStart() {
+        var v = entityData.get(DATA_DIVE_START);
+        return new Vec3(v.x(), v.y(), v.z());
+    }
+    public Vec3 diveEnd() {
+        var v = entityData.get(DATA_DIVE_END);
+        return new Vec3(v.x(), v.y(), v.z());
+    }
     public boolean isDyingCinematic() { return bossState() == STATE_DYING; }
+    /** Intro and phase transitions are cinematic beats: the boss cannot be damaged during them. */
+    public boolean isInvulnerableBeat() {
+        int st = bossState();
+        return st == STATE_INTRO || st == STATE_PHASE_SHIFT;
+    }
+
+    /** Telegraph length of the Seraphic Dive lane (shorter in Phase III). Shared by server and renderer. */
+    public static int diveTelegraphTicks(int phase) {
+        return phase >= 3 ? 18 : 26;
+    }
+
+    /** Rotation of the Judgment Cross arms: accelerates, then reverses direction halfway through. */
+    public static double judgmentAngle(int param, float t) {
+        double dir = (param & 1) == 0 ? 1.0D : -1.0D;
+        double active = Math.max(0.0D, t - JUDGMENT_WARN_TICKS);
+        double half = (JUDGMENT_TICKS - JUDGMENT_WARN_TICKS) * 0.5D;
+        double speed = 0.030D;
+        double a = active <= half
+                ? active * active / half * speed * 0.5D + active * speed * 0.5D
+                : half * speed - (active - half) * speed * 1.2D;
+        return (Math.floorMod(param, 628) / 100.0D) + dir * a;
+    }
+
+    /** Ground position of Final Light sanctuary sigil i (players inside are spared by the Supernova). */
+    public static Vec3 finalLightSigilPos(Vec3 arenaCenter, int seed, int i) {
+        long h = AetherialWorldgen.mix64(seed * 0x9E3779B97F4A7C15L ^ (i * 0x632BE59BD9B4E019L));
+        double ang = (Math.floorMod(seed, 360) * Math.PI / 180.0D) + i * (Math.PI * 2.0D / FINAL_LIGHT_SIGILS);
+        double rad = 20.0D + (Long.remainderUnsigned(h, 10000L) / 10000.0D) * 16.0D;
+        return new Vec3(arenaCenter.x + Math.cos(ang) * rad, arenaCenter.y, arenaCenter.z + Math.sin(ang) * rad);
+    }
 
     public Vec3 coreWorldPos() {
         return new Vec3(getX(), getY() + CORE_LOCAL_Y, getZ());
@@ -247,10 +335,13 @@ public class CelestialSeraphimEntity extends Monster {
     /** Deterministic ring rotation angles shared by server hitboxes and client 3D renderer! */
     public static void computeRingEulerAngles(int bossState, int stateTick, int phase, float time,
                                               float[] outOuter, float[] outMid, float[] outInner) {
-        float speed = phase >= 2 ? 1.55F : 1.0F;
-        if (bossState == STATE_SPIN_EYE_LASERS) {
+        float speed = phase >= 3 ? 2.0F : (phase >= 2 ? 1.55F : 1.0F);
+        if (bossState == STATE_FINAL_LIGHT) speed = 0.55F; // Slows down so the eyes can be targeted
+        if (bossState == STATE_SPIN_EYE_LASERS || bossState == STATE_PHASE_SHIFT) {
             // Spins rapidly while firing lasers from every intact eye!
-            float spinBoost = stateTick * 0.14F;
+            float spinBoost = bossState == STATE_PHASE_SHIFT
+                    ? stateTick * 0.22F * Mth.sin(Mth.clamp(stateTick / (float) PHASE_SHIFT_TICKS, 0.0F, 1.0F) * Mth.PI)
+                    : stateTick * 0.14F;
             outOuter[0] = 0.18F * Mth.sin(spinBoost * 0.6F);
             outOuter[1] = time * 0.031F + spinBoost * 1.35F;
             outOuter[2] = 0.22F * Mth.cos(spinBoost * 0.5F);
@@ -382,6 +473,14 @@ public class CelestialSeraphimEntity extends Monster {
             return;
         }
 
+        if (!introDone) {
+            introDone = true;
+            setBossState(STATE_INTRO);
+            markAttackedPlayer();
+            server.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2.6F, 0.55F);
+            server.playSound(null, blockPosition(), SoundEvents.END_PORTAL_SPAWN, SoundSource.HOSTILE, 1.6F, 1.4F);
+        }
+
         ticksSinceLastAttack++;
         if (hasSkyArena && ticksSinceLastAttack >= SeraphimArenaManager.INACTIVITY_TIMEOUT_TICKS) {
             SeraphimArenaManager.despawnAndClear(server, this);
@@ -399,11 +498,21 @@ public class CelestialSeraphimEntity extends Monster {
         ensureSubParts(server);
         updateSubPartPositions();
 
-        // Check Phase 2 transition (< 50% HP)
-        if (phase() == 1 && getHealth() <= getMaxHealth() * 0.5F) {
-            entityData.set(DATA_PHASE, 2);
-            triggerPhaseTwoTransition(server);
+        // Phase gates: HP is clamped at each threshold (see applyBossDamage) so no phase can be skipped
+        if (!isInvulnerableBeat()) {
+            float max = getMaxHealth();
+            if (phase() == 1 && getHealth() <= max * PHASE_TWO_RATIO + 0.01F) {
+                startPhaseShift(server, 2);
+            } else if (phase() == 2 && getHealth() <= max * PHASE_THREE_RATIO + 0.01F) {
+                startPhaseShift(server, 3);
+            } else if (phase() >= 3 && !finalLightUsed && getHealth() <= max * FINAL_LIGHT_RATIO
+                    && bossState() != STATE_STUNNED) {
+                startFinalLight(server);
+            }
         }
+        if (judgmentTimer > 0) judgmentTimer--;
+        if (burstTicks > 0) burstTicks--;
+        if (repositionTimer > 0) repositionTimer--;
 
         // Core exposed timer
         if (coreExposedTimer > 0) {
@@ -438,6 +547,11 @@ public class CelestialSeraphimEntity extends Monster {
             case STATE_SPIN_EYE_LASERS -> tickSpinEyeLasers(server, t);
             case STATE_SWEEPING_PILLARS -> tickSweepingPillars(server, t);
             case STATE_PRISMATIC_STARFALL -> tickPrismaticStarfall(server, t);
+            case STATE_INTRO -> tickIntro(server, t);
+            case STATE_PHASE_SHIFT -> tickPhaseShift(server, t);
+            case STATE_SERAPHIC_DIVE -> tickSeraphicDive(server, t);
+            case STATE_JUDGMENT_CROSS -> tickJudgmentCross(server, t);
+            case STATE_FINAL_LIGHT -> tickFinalLight(server, t);
             default -> setBossState(STATE_IDLE);
         }
 
@@ -477,6 +591,12 @@ public class CelestialSeraphimEntity extends Monster {
         if (source.getEntity() instanceof ServerPlayer attacker && !attacker.isCreative() && !attacker.isSpectator()) {
             markAttackedPlayer();
         }
+        if (isInvulnerableBeat()) {
+            // Cinematic beat: a radiant ward deflects everything
+            server.playSound(null, BlockPos.containing(hitPos), SoundEvents.SHIELD_BLOCK.value(), SoundSource.HOSTILE, 1.2F, 1.7F);
+            server.sendParticles(ParticleTypes.END_ROD, hitPos.x, hitPos.y + 0.6, hitPos.z, 6, 0.3, 0.3, 0.3, 0.06);
+            return false;
+        }
 
         // 1. Hitting one of the 8 Ring Eyes (1.2x1.2 hitbox)
         if (partIndex >= 0 && partIndex < EYE_COUNT) {
@@ -488,9 +608,15 @@ public class CelestialSeraphimEntity extends Monster {
                 server.playSound(null, BlockPos.containing(hitPos), SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.3F, 1.45F);
                 server.playSound(null, BlockPos.containing(hitPos), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 1.2F, 1.65F);
                 server.sendParticles(ParticleTypes.END_ROD, hitPos.x, hitPos.y + 0.6, hitPos.z, 14, 0.4, 0.4, 0.4, 0.14);
+                server.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFF8FD3E8), hitPos.x, hitPos.y + 0.6, hitPos.z, 1, 0, 0, 0, 0);
 
-                // Count extinguished eyes: extinguishing 4+ eyes exposes the Radiant Core!
                 int remaining = Integer.bitCount(newMask);
+                // Final Light counterplay: shattering 5 of the 8 eyes breaks the Supernova and topples the boss
+                if (bossState() == STATE_FINAL_LIGHT) {
+                    if (remaining <= 3) breakFinalLight(server);
+                    return applyBossDamage(server, source, Math.max(amount, 26.0F));
+                }
+                // Count extinguished eyes: extinguishing 4+ eyes exposes the Radiant Core!
                 if (remaining <= 4 && !isCoreExposed()) {
                     entityData.set(DATA_CORE_EXPOSED, true);
                     coreExposedTimer = 150; // 7.5 seconds of full Core exposure!
@@ -511,9 +637,7 @@ public class CelestialSeraphimEntity extends Monster {
             server.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFF5C2), hitPos.x, hitPos.y + 1.5, hitPos.z, 1, 0, 0, 0, 0);
             server.sendParticles(ParticleTypes.END_ROD, hitPos.x, hitPos.y + 1.5, hitPos.z, 36, 1.4, 1.4, 1.4, 0.25);
 
-            setBossState(STATE_STUNNED);
-            entityData.set(DATA_CORE_EXPOSED, true);
-            coreExposedTimer = STUN_TICKS + 10;
+            enterStun(STUN_TICKS);
             broadcastToArena(server, "message.simpleskills.seraphim.interrupted", ChatFormatting.AQUA);
             return applyBossDamage(server, source, amount * 2.0F + 110.0F);
         }
@@ -536,25 +660,61 @@ public class CelestialSeraphimEntity extends Monster {
     private boolean applyBossDamage(ServerLevel server, DamageSource source, float amount) {
         if (isDyingCinematic()) return false;
         float nextHp = getHealth() - Math.max(1.0F, amount);
-        if (nextHp <= 0.0F) {
+        if (nextHp <= 0.0F && phase() >= 3) {
             setHealth(1.0F);
             startDeathCinematic(server);
             return true;
         }
         this.damageCooldownTime = 0;
-        return super.hurtServer(server, source, amount);
+        // Damage gate: HP never drops past the current phase threshold before the transition plays
+        float gate = phase() == 1 ? getMaxHealth() * PHASE_TWO_RATIO
+                : (phase() == 2 ? getMaxHealth() * PHASE_THREE_RATIO : 0.0F);
+        if (gate > 0.0F && nextHp <= gate) {
+            setHealth(gate); // the phase shift starts on the next tick
+            server.playSound(null, blockPosition(), getHurtSound(source), SoundSource.HOSTILE, 1.6F, 0.8F);
+            return true;
+        }
+        boolean hurt = super.hurtServer(server, source, amount);
+        if (gate > 0.0F && getHealth() < gate) {
+            setHealth(gate);
+        }
+        return hurt;
+    }
+
+    private void enterStun(int ticks) {
+        stunDuration = ticks;
+        setBossState(STATE_STUNNED);
+        entityData.set(DATA_CORE_EXPOSED, true);
+        coreExposedTimer = ticks + 10;
+    }
+
+    private int scaledCooldown(int base) {
+        return switch (phase()) {
+            case 3 -> Math.round(base * 0.62F);
+            case 2 -> Math.round(base * 0.82F);
+            default -> base;
+        };
     }
 
     private void tickIdle(ServerLevel server) {
         List<ServerPlayer> players = arenaPlayers(server);
         ServerPlayer nearest = findNearestPlayer(players);
 
+        // Dynamic repositioning: every few seconds the Seraphim snaps to a new orbit angle with a wing burst
+        if (nearest != null && repositionTimer <= 0) {
+            repositionTimer = (phase() >= 3 ? 40 : 60) + random.nextInt(40);
+            orbitOffset += (random.nextBoolean() ? 1.0D : -1.0D) * (0.9D + random.nextDouble() * 1.4D);
+            burstTicks = 14;
+            server.playSound(null, blockPosition(), SoundEvents.PHANTOM_FLAP, SoundSource.HOSTILE, 2.0F, 0.6F + random.nextFloat() * 0.2F);
+            server.playSound(null, blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.HOSTILE, 1.6F, 1.3F);
+        }
+
         double targetX;
         double targetZ;
         double targetY;
         if (nearest != null) {
             // Actively track & reposition toward a dynamic combat orbit (~22 blocks away) around the detected player!
-            double ang = tickCount * 0.024D;
+            double ang = tickCount * 0.024D + orbitOffset;
             double desiredX = nearest.getX() + Math.cos(ang) * 22.0D;
             double desiredZ = nearest.getZ() + Math.sin(ang) * 22.0D;
             double maxOffset = AetherialWorldgen.BOSS_ARENA_HALF - 18.0D;
@@ -566,25 +726,25 @@ public class CelestialSeraphimEntity extends Monster {
             targetZ = arenaAnchor.getZ() + 0.5D + Math.sin(tickCount * 0.018D) * 14.0D;
             targetY = arenaAnchor.getY() + 12.0D + Math.sin(tickCount * 0.05D) * 2.0D;
         }
-        glideToward(targetX, targetY, targetZ, 0.36D);
+        glideToward(targetX, targetY, targetZ, burstTicks > 0 ? 1.15D : 0.36D);
 
         if (players.isEmpty()) return;
 
         // Every 20s (400t): Rapid Spin Eye-Laser Barrage (fires from every intact eye!)
         if (spinLaserTimer <= 0 && activeEyesMask() != 0) {
-            spinLaserTimer = 400;
+            spinLaserTimer = phase() >= 3 ? 300 : 400;
             setBossState(STATE_SPIN_EYE_LASERS);
-            attackCooldown = 42;
+            attackCooldown = scaledCooldown(42);
             markAttackedPlayer();
             server.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2.2F, 1.65F);
             return;
         }
         // Every 25s (500t): Sweeping Wall of Light Pillars across the arena!
-        if (sweepingPillarTimer <= 0) {
-            sweepingPillarTimer = 500;
+        if (sweepingPillarTimer <= 0 && phase() >= 2) {
+            sweepingPillarTimer = phase() >= 3 ? 420 : 500;
             entityData.set(DATA_ATTACK_PARAM, (sweepAxisFlip++) & 1);
             setBossState(STATE_SWEEPING_PILLARS);
-            attackCooldown = 44;
+            attackCooldown = scaledCooldown(44);
             markAttackedPlayer();
             server.playSound(null, blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 2.2F, 0.9F);
             return;
@@ -592,27 +752,401 @@ public class CelestialSeraphimEntity extends Monster {
 
         if (attackCooldown <= 0) {
             int pick = attackCycle++;
-            if (phase() >= 2 && (pick % 4 == 0)) {
+            int ph = phase();
+            if (ph >= 3 && judgmentTimer <= 0) {
+                startJudgmentCross(server);
+            } else if (ph >= 2 && pick % (ph >= 3 ? 5 : 4) == 0) {
                 startAstrolabe(server);
+            } else if (ph >= 2 && pick % 3 == 2) {
+                startSeraphicDive(server, players.get(random.nextInt(players.size())), ph >= 3 ? 1 : 0);
             } else if (pick % 3 == 1) {
-                ServerPlayer target = players.get(random.nextInt(players.size()));
-                entityData.set(DATA_ATTACK_PARAM, random.nextInt(100000));
-                entityData.set(DATA_STAR_CENTER, new Vector3f(
-                        (float) target.getX(), (float) arenaAnchor.getY(), (float) target.getZ()));
-                setBossState(STATE_PRISMATIC_STARFALL);
-                attackCooldown = 48;
-                markAttackedPlayer();
-                server.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 2.2F, 1.35F);
+                startPrismaticStarfall(server, players.get(random.nextInt(players.size())));
             } else if ((pick & 1) == 0) {
                 setBossState(STATE_EYE_BEAMS);
-                attackCooldown = 42;
+                attackCooldown = scaledCooldown(42);
                 markAttackedPlayer();
             } else {
                 setBossState(STATE_ELEMENTAL_BARRAGE);
-                attackCooldown = 46;
+                attackCooldown = scaledCooldown(46);
                 markAttackedPlayer();
             }
         }
+    }
+
+    private void startPrismaticStarfall(ServerLevel server, ServerPlayer target) {
+        entityData.set(DATA_ATTACK_PARAM, random.nextInt(100000));
+        entityData.set(DATA_STAR_CENTER, new Vector3f(
+                (float) target.getX(), (float) arenaAnchor.getY(), (float) target.getZ()));
+        setBossState(STATE_PRISMATIC_STARFALL);
+        attackCooldown = scaledCooldown(48);
+        markAttackedPlayer();
+        server.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 2.2F, 1.35F);
+    }
+
+    // =========================================================================
+    // INTRO (invulnerable): descend from the heavens, rings assemble, wings burst open
+    // =========================================================================
+    private void tickIntro(ServerLevel server, int t) {
+        markAttackedPlayer();
+        double cx = arenaAnchor.getX() + 0.5D;
+        double cz = arenaAnchor.getZ() + 0.5D;
+        double targetY = arenaAnchor.getY() + 12.0D;
+        if (t < INTRO_BURST_TICK) {
+            glideToward(cx, targetY + 4.0D * (1.0D - t / (double) INTRO_BURST_TICK), cz - 6.0D, 0.55D);
+            if (t % 12 == 0) {
+                server.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 2.2F, 0.5F + t * 0.012F);
+            }
+            if (t % 4 == 0) {
+                Vec3 c = coreWorldPos();
+                server.sendParticles(ParticleTypes.END_ROD, c.x, c.y + 6.0, c.z, 6, 1.2, 8.0, 1.2, 0.02);
+            }
+        } else {
+            glideToward(cx, targetY, cz - 6.0D, 0.25D);
+        }
+        if (t == INTRO_BURST_TICK) {
+            Vec3 c = coreWorldPos();
+            server.playSound(null, blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 2.6F, 1.55F);
+            server.playSound(null, blockPosition(), SoundEvents.BELL_RESONATE, SoundSource.HOSTILE, 2.6F, 0.6F);
+            server.playSound(null, blockPosition(), SoundEvents.PHANTOM_FLAP, SoundSource.HOSTILE, 2.6F, 0.5F);
+            server.playSound(null, blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.HOSTILE, 2.0F, 0.8F);
+            server.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFF5C2), c.x, c.y, c.z, 2, 0.5, 0.5, 0.5, 0);
+            server.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 80, 6.0, 4.0, 6.0, 0.35);
+            // Harmless wingbeat gust: shoves players back and announces the fight
+            for (ServerPlayer p : arenaPlayers(server)) {
+                Vec3 away = new Vec3(p.getX() - c.x, 0.0D, p.getZ() - c.z);
+                if (away.lengthSqr() > 1.0E-4) {
+                    Vec3 push = away.normalize().scale(0.9D);
+                    p.setDeltaMovement(p.getDeltaMovement().add(push.x, 0.45D, push.z));
+                    p.needsSync = true;
+                }
+            }
+        }
+        if (t >= INTRO_TICKS) {
+            setBossState(STATE_IDLE);
+            attackCooldown = 30;
+        }
+    }
+
+    // =========================================================================
+    // PHASE SHIFT (invulnerable): column of light, eyes reignite, ground nova (jump it!)
+    // =========================================================================
+    private void startPhaseShift(ServerLevel server, int targetPhase) {
+        entityData.set(DATA_PHASE, targetPhase);
+        entityData.set(DATA_ATTACK_PARAM, targetPhase);
+        entityData.set(DATA_CORE_EXPOSED, false);
+        entityData.set(DATA_ACTIVE_EYES, 0xFF);
+        coreExposedTimer = 0;
+        diveChainsLeft = 0;
+        firePatches.clear();
+        setBossState(STATE_PHASE_SHIFT);
+        markAttackedPlayer();
+        server.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2.6F, targetPhase >= 3 ? 0.7F : 1.0F);
+        server.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.HOSTILE, 1.6F, 1.6F);
+        broadcastToArena(server, targetPhase >= 3 ? "message.simpleskills.seraphim.phase3_warn"
+                : "message.simpleskills.seraphim.phase2_warn", ChatFormatting.LIGHT_PURPLE);
+    }
+
+    private void tickPhaseShift(ServerLevel server, int t) {
+        markAttackedPlayer();
+        int target = attackParam();
+        glideToward(arenaAnchor.getX() + 0.5D, arenaAnchor.getY() + 16.0D, arenaAnchor.getZ() + 0.5D, 0.45D);
+        Vec3 c = coreWorldPos();
+        double floorY = arenaAnchor.getY();
+        if (t < PHASE_SHIFT_NOVA_TICK && t % 6 == 0) {
+            server.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 2.2F, 0.6F + t * 0.025F);
+            server.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 24, 9.0, 6.0, 9.0, -0.25);
+        }
+        if (t == PHASE_SHIFT_NOVA_TICK) {
+            server.playSound(null, arenaAnchor, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 2.6F, 0.6F);
+            server.playSound(null, arenaAnchor, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.HOSTILE, 2.4F, 0.75F);
+            server.playSound(null, blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 2.4F, target >= 3 ? 1.1F : 1.45F);
+            server.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFF5C2), c.x, c.y, c.z, 3, 1.0, 1.0, 1.0, 0);
+            if (target == 2) {
+                triggerPhaseTwoTransition(server);
+            } else {
+                broadcastToArena(server, "message.simpleskills.seraphim.phase3", ChatFormatting.RED);
+                for (ServerPlayer p : arenaPlayers(server)) {
+                    Vec3 vel = p.getDeltaMovement();
+                    p.setDeltaMovement(vel.x, Math.max(vel.y + 0.6D, 0.6D), vel.z);
+                    p.needsSync = true;
+                }
+            }
+        }
+        // Ground nova ring expanding from the center: jump or glide over it
+        if (t >= PHASE_SHIFT_NOVA_TICK && t <= PHASE_SHIFT_NOVA_TICK + 20) {
+            double ringR = (t - PHASE_SHIFT_NOVA_TICK) * 3.8D;
+            for (ServerPlayer p : arenaPlayers(server)) {
+                if (p.getY() > floorY + 2.35D) continue;
+                double dist = Math.hypot(p.getX() - (arenaAnchor.getX() + 0.5D), p.getZ() - (arenaAnchor.getZ() + 0.5D));
+                if (Math.abs(dist - ringR) <= 2.4D) {
+                    p.hurtServer(server, damageSources().indirectMagic(this, this), 12.0F);
+                    Vec3 push = new Vec3(p.getX() - arenaAnchor.getX(), 0.0, p.getZ() - arenaAnchor.getZ()).normalize().scale(0.8);
+                    p.setDeltaMovement(p.getDeltaMovement().add(push.x, 0.4, push.z));
+                    p.needsSync = true;
+                }
+            }
+        }
+        if (t >= PHASE_SHIFT_TICKS) {
+            setBossState(STATE_IDLE);
+            attackCooldown = 24;
+            if (target >= 3) {
+                judgmentTimer = 0;      // Phase III opens with the Judgment Cross
+                spinLaserTimer = 260;
+            } else {
+                sweepingPillarTimer = 60; // Phase II opens with the sweeping pillars
+            }
+        }
+    }
+
+    // =========================================================================
+    // SERAPHIC DIVE: glowing lane telegraph -> high-speed dash -> grounded punish window (core exposed)
+    // =========================================================================
+    private void startSeraphicDive(ServerLevel server, ServerPlayer target, int chains) {
+        double floorY = arenaAnchor.getY();
+        double limit = AetherialWorldgen.BOSS_ARENA_HALF - 8.0D;
+        double ax = arenaAnchor.getX() + 0.5D;
+        double az = arenaAnchor.getZ() + 0.5D;
+        Vec3 start = new Vec3(Mth.clamp(getX(), ax - limit, ax + limit), floorY, Mth.clamp(getZ(), az - limit, az + limit));
+        Vec3 toTarget = new Vec3(target.getX() - start.x, 0.0D, target.getZ() - start.z);
+        if (toTarget.lengthSqr() < 4.0D) toTarget = new Vec3(ax - start.x, 0.0D, az - start.z);
+        if (toTarget.lengthSqr() < 1.0E-3) toTarget = new Vec3(1.0D, 0.0D, 0.0D);
+        Vec3 dir = toTarget.normalize();
+        double len = Math.min(toTarget.length() + 22.0D, 70.0D);
+        Vec3 end = start.add(dir.scale(len));
+        end = new Vec3(Mth.clamp(end.x, ax - limit, ax + limit), floorY, Mth.clamp(end.z, az - limit, az + limit));
+        entityData.set(DATA_DIVE_START, new Vector3f((float) start.x, (float) floorY, (float) start.z));
+        entityData.set(DATA_DIVE_END, new Vector3f((float) end.x, (float) floorY, (float) end.z));
+        diveChainsLeft = chains;
+        setBossState(STATE_SERAPHIC_DIVE);
+        attackCooldown = scaledCooldown(40);
+        markAttackedPlayer();
+        server.playSound(null, blockPosition(), SoundEvents.ELYTRA_FLYING, SoundSource.HOSTILE, 1.6F, 1.6F);
+        server.playSound(null, blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 2.2F, 1.6F);
+    }
+
+    private void tickSeraphicDive(ServerLevel server, int t) {
+        List<ServerPlayer> players = arenaPlayers(server);
+        if (players.isEmpty()) {
+            setBossState(STATE_IDLE);
+            return;
+        }
+        markAttackedPlayer();
+        int tele = diveTelegraphTicks(phase());
+        Vec3 start = diveStart();
+        Vec3 end = diveEnd();
+        double floorY = arenaAnchor.getY();
+        Vec3 dir = end.subtract(start);
+        Vec3 back = dir.lengthSqr() > 1.0E-4 ? dir.normalize().scale(-6.0D) : Vec3.ZERO;
+
+        if (t <= tele) {
+            // Anticipation: rear back and rise, wings fold
+            glideToward(start.x + back.x, floorY - 1.0D, start.z + back.z, 0.7D);
+            if (t == tele - 6) {
+                server.playSound(null, blockPosition(), SoundEvents.TRIDENT_RIPTIDE_3.value(), SoundSource.HOSTILE, 2.4F, 0.7F);
+            }
+            return;
+        }
+        int dt = t - tele;
+        if (dt <= DIVE_DASH_TICKS) {
+            if (dt == 1) dashFrom = position();
+            Vec3 p0 = new Vec3(getX(), floorY, getZ());
+            double f1 = dt / (double) DIVE_DASH_TICKS;
+            Vec3 p1 = new Vec3(Mth.lerp(f1, dashFrom.x, end.x), floorY, Mth.lerp(f1, dashFrom.z, end.z));
+            // Swoops down fast, then the core skims the floor at ~3.5 blocks height
+            double y = Mth.lerp(Math.min(1.0D, f1 * 3.0D), dashFrom.y, floorY + 3.5D - CORE_LOCAL_Y);
+            setPos(p1.x, y, p1.z);
+            if (dt == 1) {
+                server.playSound(null, blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.HOSTILE, 2.6F, 0.6F);
+                server.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 1.4F, 1.6F);
+            }
+            if (dt % 2 == 0) {
+                firePatches.add(new SacredFirePatch(new Vec3(p1.x, floorY + 0.15D, p1.z), 50));
+            }
+            server.sendParticles(ParticleTypes.END_ROD, p1.x, floorY + 2.5, p1.z, 10, 2.0, 1.2, 2.0, 0.12);
+            server.sendParticles(ParticleTypes.CLOUD, p1.x, floorY + 0.5, p1.z, 4, 2.5, 0.2, 2.5, 0.06);
+            double coreY = y + CORE_LOCAL_Y;
+            for (ServerPlayer p : players) {
+                if (p.getY() > coreY + 3.0D || p.getY() < coreY - 7.0D) continue;
+                double d = distToSegment2D(p.getX(), p.getZ(), p0, p1);
+                if (d <= 4.6D) {
+                    p.hurtServer(server, damageSources().indirectMagic(this, this), phase() >= 3 ? 20.0F : 17.0F);
+                    Vec3 side = new Vec3(-dir.z, 0.0D, dir.x).normalize();
+                    double sgn = Math.signum((p.getX() - p1.x) * side.x + (p.getZ() - p1.z) * side.z);
+                    if (sgn == 0) sgn = 1;
+                    p.setDeltaMovement(p.getDeltaMovement().add(side.x * sgn * 1.1D, 0.55D, side.z * sgn * 1.1D));
+                    p.needsSync = true;
+                }
+            }
+            if (dt == DIVE_DASH_TICKS) {
+                // Crash landing: boss slumps, core exposed for a punish window
+                server.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 2.2F, 0.85F);
+                server.playSound(null, blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 1.4F, 0.6F);
+                server.sendParticles(ParticleTypes.EXPLOSION_EMITTER, p1.x, floorY + 0.5, p1.z, 1, 0, 0, 0, 0);
+                if (diveChainsLeft <= 0) {
+                    entityData.set(DATA_CORE_EXPOSED, true);
+                    coreExposedTimer = Math.max(coreExposedTimer, DIVE_RECOVER_TICKS + 4);
+                }
+            }
+            return;
+        }
+        // Chained dive (Phase III): immediately telegraph a new lane from the landing point
+        if (diveChainsLeft > 0) {
+            ServerPlayer target = findNearestPlayer(players);
+            if (target != null) {
+                int left = diveChainsLeft - 1;
+                startSeraphicDive(server, target, left);
+                return;
+            }
+        }
+        // Recovery / punish window: grounded, core at melee height
+        int rt = dt - DIVE_DASH_TICKS;
+        glideToward(end.x, floorY + 5.0D - CORE_LOCAL_Y, end.z, 0.2D);
+        if (rt % 8 == 0) {
+            Vec3 c = coreWorldPos();
+            server.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 6, 1.6, 1.6, 1.6, 0.1);
+        }
+        if (rt >= DIVE_RECOVER_TICKS) {
+            server.playSound(null, blockPosition(), SoundEvents.PHANTOM_FLAP, SoundSource.HOSTILE, 2.2F, 0.7F);
+            setBossState(STATE_IDLE);
+            attackCooldown = scaledCooldown(26);
+            burstTicks = 16;
+        }
+    }
+
+    private static double distToSegment2D(double px, double pz, Vec3 a, Vec3 b) {
+        double abx = b.x - a.x, abz = b.z - a.z;
+        double len2 = abx * abx + abz * abz;
+        double f = len2 < 1.0E-6 ? 0.0D : Mth.clamp(((px - a.x) * abx + (pz - a.z) * abz) / len2, 0.0D, 1.0D);
+        double cx = a.x + abx * f - px, cz = a.z + abz * f - pz;
+        return Math.sqrt(cx * cx + cz * cz);
+    }
+
+    // =========================================================================
+    // JUDGMENT CROSS (Phase III): 4 rotating ground lasers sweep the whole arena; jump over them
+    // =========================================================================
+    private void startJudgmentCross(ServerLevel server) {
+        entityData.set(DATA_ATTACK_PARAM, random.nextInt(100000));
+        setBossState(STATE_JUDGMENT_CROSS);
+        judgmentTimer = 640;
+        attackCooldown = scaledCooldown(50);
+        markAttackedPlayer();
+        server.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2.4F, 0.5F);
+        broadcastToArena(server, "message.simpleskills.seraphim.judgment", ChatFormatting.GOLD);
+    }
+
+    private void tickJudgmentCross(ServerLevel server, int t) {
+        List<ServerPlayer> players = arenaPlayers(server);
+        if (players.isEmpty()) {
+            setBossState(STATE_IDLE);
+            return;
+        }
+        markAttackedPlayer();
+        glideToward(arenaAnchor.getX() + 0.5D, arenaAnchor.getY() + 14.0D, arenaAnchor.getZ() + 0.5D, 0.4D);
+        double floorY = arenaAnchor.getY();
+        double cx = arenaAnchor.getX() + 0.5D;
+        double cz = arenaAnchor.getZ() + 0.5D;
+        if (t == JUDGMENT_WARN_TICKS) {
+            server.playSound(null, arenaAnchor, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.HOSTILE, 2.4F, 1.2F);
+            server.playSound(null, arenaAnchor, SoundEvents.BEACON_POWER_SELECT, SoundSource.HOSTILE, 2.4F, 0.6F);
+        }
+        int half = JUDGMENT_WARN_TICKS + (JUDGMENT_TICKS - JUDGMENT_WARN_TICKS) / 2;
+        if (t == half - 10) {
+            server.playSound(null, arenaAnchor, SoundEvents.BELL_RESONATE, SoundSource.HOSTILE, 2.4F, 1.5F);
+        }
+        if (t > JUDGMENT_WARN_TICKS && t % 10 == 0) {
+            server.playSound(null, arenaAnchor, SoundEvents.BEACON_AMBIENT, SoundSource.HOSTILE, 2.0F, 1.8F);
+        }
+        if (t > JUDGMENT_WARN_TICKS && t < JUDGMENT_TICKS - 4) {
+            double base = judgmentAngle(attackParam(), t);
+            for (ServerPlayer p : players) {
+                if (p.getY() > floorY + 1.05D || p.getY() < floorY - 2.0D) continue; // Jumped over it!
+                double px = p.getX() - cx, pz = p.getZ() - cz;
+                double r = Math.hypot(px, pz);
+                if (r < 3.0D || r > 74.0D) continue;
+                double pa = Math.atan2(pz, px);
+                for (int arm = 0; arm < JUDGMENT_ARMS; arm++) {
+                    double a = base + arm * (Math.PI * 2.0D / JUDGMENT_ARMS);
+                    double diff = Mth.wrapDegrees((pa - a) * Mth.RAD_TO_DEG) * Mth.DEG_TO_RAD;
+                    if (Math.abs(diff) * r <= 1.1D) {
+                        if (p.hurtServer(server, damageSources().indirectMagic(this, this), 12.0F)) {
+                            p.setDeltaMovement(p.getDeltaMovement().add(px / r * 0.45D, 0.55D, pz / r * 0.45D));
+                            p.needsSync = true;
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        if (t >= JUDGMENT_TICKS) {
+            setBossState(STATE_IDLE);
+            attackCooldown = scaledCooldown(30);
+        }
+    }
+
+    // =========================================================================
+    // FINAL LIGHT (desperation, once): break 5 eyes to topple the boss, or shelter in a sanctuary sigil
+    // =========================================================================
+    private void startFinalLight(ServerLevel server) {
+        finalLightUsed = true;
+        firePatches.clear();
+        diveChainsLeft = 0;
+        coreExposedTimer = 0;
+        entityData.set(DATA_CORE_EXPOSED, false);
+        entityData.set(DATA_ACTIVE_EYES, 0xFF);
+        entityData.set(DATA_ATTACK_PARAM, random.nextInt(100000));
+        setBossState(STATE_FINAL_LIGHT);
+        markAttackedPlayer();
+        server.playSound(null, blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 2.6F, 0.9F);
+        server.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2.6F, 0.45F);
+        broadcastToArena(server, "message.simpleskills.seraphim.final_light", ChatFormatting.RED);
+    }
+
+    private void tickFinalLight(ServerLevel server, int t) {
+        markAttackedPlayer();
+        glideToward(arenaAnchor.getX() + 0.5D, arenaAnchor.getY() + 15.0D, arenaAnchor.getZ() + 0.5D, 0.4D);
+        Vec3 c = coreWorldPos();
+        if (t % 20 == 0) {
+            float p = t / (float) FINAL_LIGHT_TICKS;
+            server.playSound(null, blockPosition(), SoundEvents.BEACON_AMBIENT, SoundSource.HOSTILE, 2.6F, 0.5F + p * 1.4F);
+            server.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 2.2F, 0.5F + p * 1.4F);
+        }
+        if (t % 3 == 0) {
+            server.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 10, 14.0, 8.0, 14.0, -0.4);
+        }
+        if (t >= FINAL_LIGHT_TICKS) {
+            // SUPERNOVA: everyone outside a sanctuary sigil is scorched
+            server.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 3.0F, 0.5F);
+            server.playSound(null, blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 2.6F, 0.6F);
+            server.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFFFFF), c.x, c.y, c.z, 4, 2.0, 2.0, 2.0, 0);
+            Vec3 center = arenaCenter();
+            for (ServerPlayer p : arenaPlayers(server)) {
+                boolean safe = false;
+                for (int i = 0; i < FINAL_LIGHT_SIGILS; i++) {
+                    Vec3 s = finalLightSigilPos(center, attackParam(), i);
+                    double dx = p.getX() - s.x, dz = p.getZ() - s.z;
+                    if (dx * dx + dz * dz <= FINAL_LIGHT_SIGIL_R * FINAL_LIGHT_SIGIL_R) {
+                        safe = true;
+                        break;
+                    }
+                }
+                if (!safe) {
+                    p.damageCooldownTime = 0;
+                    p.hurtServer(server, damageSources().indirectMagic(this, this), 30.0F);
+                }
+            }
+            enterStun(60); // Exhausted after unleashing everything
+        }
+    }
+
+    private void breakFinalLight(ServerLevel server) {
+        Vec3 c = coreWorldPos();
+        server.playSound(null, blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 2.6F, 0.5F);
+        server.playSound(null, blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.HOSTILE, 2.4F, 0.8F);
+        server.playSound(null, blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 2.4F, 0.7F);
+        server.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFF8FD3E8), c.x, c.y, c.z, 2, 1.0, 1.0, 1.0, 0);
+        server.sendParticles(ParticleTypes.END_ROD, c.x, c.y, c.z, 60, 4.0, 4.0, 4.0, 0.4);
+        broadcastToArena(server, "message.simpleskills.seraphim.final_light_broken", ChatFormatting.AQUA);
+        enterStun(150);
     }
 
     private void tickEyeBeams(ServerLevel server, int t) {
@@ -633,7 +1167,7 @@ public class CelestialSeraphimEntity extends Monster {
             markAttackedPlayer();
             int mask = activeEyesMask();
             int fired = 0;
-            for (int i = 0; i < EYE_COUNT && fired < 4; i++) {
+            for (int i = 0; i < EYE_COUNT && fired < (phase() >= 3 ? 6 : 4); i++) {
                 if ((mask & (1 << i)) == 0) continue;
                 ServerPlayer target = players.get((i + t) % players.size());
                 Vec3 eyePos = computeEyeWorldPos(i, tickCount);
@@ -799,8 +1333,9 @@ public class CelestialSeraphimEntity extends Monster {
             Vec3 c = coreWorldPos();
             server.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.x, c.y, c.z, 8, 2.0, 2.0, 2.0, 0.12);
         }
-        if (t >= STUN_TICKS) {
+        if (t >= stunDuration) {
             setBossState(STATE_IDLE);
+            attackCooldown = scaledCooldown(30);
         }
     }
 

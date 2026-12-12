@@ -85,9 +85,11 @@ public final class SeraphimBossHud implements HudElement {
         Font font = client.font;
         float animSec = (now % 100_000_000_000L) / 1_000_000_000.0F;
 
+        drawTitleCard(graphics, font, boss, screenW, graphics.guiHeight());
+
         // 1. Boss Title cleanly centered above the celestial crest
         Component title = Component.literal("✦ ").append(boss.getDisplayName()).append(Component.literal(" ✦"));
-        int titleColor = boss.phase() >= 2 ? 0xFFE6FAFF : 0xFFFFE58A;
+        int titleColor = boss.phase() >= 3 ? 0xFFFFB8A8 : (boss.phase() >= 2 ? 0xFFE6FAFF : 0xFFFFE58A);
         int titleW = font.width(title);
         graphics.text(font, title, cx - titleW / 2, frameY - 10, titleColor, true);
 
@@ -105,6 +107,11 @@ public final class SeraphimBossHud implements HudElement {
         if (fillPx > 0) {
             int fillV = boss.phase() >= 2 ? 47 : 35;
             graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, barX, barY, BAR_OFF_X, fillV, fillPx, BAR_H, TEX_W, TEX_H);
+            if (boss.phase() >= 3) {
+                // Phase III: the bar burns rose-red and throbs
+                int a = (int) ((0.38F + 0.12F * Mth.sin(animSec * 6.0F)) * 255.0F);
+                graphics.fill(barX, barY, barX + fillPx, barY + BAR_H, (a << 24) | 0xFF5A48);
+            }
 
             // Animated radiant light shimmer sweeping gently across the bar
             int shimmerPos = (int) ((animSec * 52.0F) % (BAR_W + 40)) - 20;
@@ -117,7 +124,13 @@ public final class SeraphimBossHud implements HudElement {
 
             // State-reactive pulse tint (Astrolabe Charge warning / Stunned vulnerability)
             int st = boss.bossState();
-            if (st == CelestialSeraphimEntity.STATE_ASTROLABE_CHARGE || st == CelestialSeraphimEntity.STATE_ASTROLABE_FIRE) {
+            if (boss.isInvulnerableBeat()) {
+                int alpha = (int) ((0.30F + 0.20F * Mth.sin(animSec * 8.0F)) * 255.0F);
+                graphics.fill(barX, barY, barX + fillPx, barY + BAR_H, (alpha << 24) | 0xFFFFFF);
+            } else if (st == CelestialSeraphimEntity.STATE_FINAL_LIGHT) {
+                int alpha = (int) ((0.25F + 0.25F * Mth.sin(animSec * 16.0F)) * 255.0F);
+                graphics.fill(barX, barY, barX + fillPx, barY + BAR_H, (alpha << 24) | 0xFF3020);
+            } else if (st == CelestialSeraphimEntity.STATE_ASTROLABE_CHARGE || st == CelestialSeraphimEntity.STATE_ASTROLABE_FIRE) {
                 int alpha = (int) ((0.18F + 0.16F * Mth.sin(animSec * 12.0F)) * 255.0F);
                 graphics.fill(barX, barY, barX + fillPx, barY + BAR_H, (alpha << 24) | 0xFFF4A8);
             } else if (st == CelestialSeraphimEntity.STATE_STUNNED) {
@@ -126,9 +139,12 @@ public final class SeraphimBossHud implements HudElement {
             }
         }
 
-        // 5. Phase II 50% threshold notch marker
-        int midX = barX + BAR_W / 2;
-        graphics.fill(midX, barY, midX + 1, barY + BAR_H, 0xCC3A2812);
+        // 5. Phase threshold notches (66% -> Phase II, 33% -> Phase III)
+        for (float ratio : new float[]{CelestialSeraphimEntity.PHASE_TWO_RATIO, CelestialSeraphimEntity.PHASE_THREE_RATIO}) {
+            int nx = barX + Math.round(BAR_W * ratio);
+            graphics.fill(nx, barY - 1, nx + 1, barY + BAR_H + 1, 0xEE3A2812);
+            graphics.fill(nx - 1, barY - 2, nx + 2, barY - 1, 0xFFFFE58A);
+        }
 
         // 6. Subtle HP numbers centered inside the bar
         String hpText = Math.round(hp) + " / " + Math.round(maxHp);
@@ -164,7 +180,20 @@ public final class SeraphimBossHud implements HudElement {
         // Left status tag (State / Phase)
         Component statusComp;
         int statusColor;
-        if (boss.bossState() == CelestialSeraphimEntity.STATE_STUNNED) {
+        if (boss.bossState() == CelestialSeraphimEntity.STATE_INTRO
+                || boss.bossState() == CelestialSeraphimEntity.STATE_PHASE_SHIFT) {
+            statusComp = Component.translatable("hud.simpleskills.seraphim.invulnerable");
+            statusColor = 0xFFFFFFFF;
+        } else if (boss.bossState() == CelestialSeraphimEntity.STATE_FINAL_LIGHT) {
+            statusComp = Component.translatable("hud.simpleskills.seraphim.final_light");
+            statusColor = (((int) (animSec * 6.0F)) & 1) == 0 ? 0xFFFF6050 : 0xFFFFE0A0;
+        } else if (boss.bossState() == CelestialSeraphimEntity.STATE_JUDGMENT_CROSS) {
+            statusComp = Component.translatable("hud.simpleskills.seraphim.judgment");
+            statusColor = 0xFFFFB070;
+        } else if (boss.bossState() == CelestialSeraphimEntity.STATE_SERAPHIC_DIVE && boss.isCoreExposed()) {
+            statusComp = Component.translatable("hud.simpleskills.seraphim.grounded");
+            statusColor = 0xFF8FD3E8;
+        } else if (boss.bossState() == CelestialSeraphimEntity.STATE_STUNNED) {
             statusComp = Component.translatable("hud.simpleskills.seraphim.stunned");
             statusColor = 0xFF8FD3E8;
         } else if (boss.bossState() == CelestialSeraphimEntity.STATE_ASTROLABE_CHARGE
@@ -174,6 +203,9 @@ public final class SeraphimBossHud implements HudElement {
         } else if (boss.isCoreExposed()) {
             statusComp = Component.translatable("hud.simpleskills.seraphim.core_exposed");
             statusColor = 0xFFFFF0A0;
+        } else if (boss.phase() >= 3) {
+            statusComp = Component.translatable("hud.simpleskills.seraphim.phase3");
+            statusColor = 0xFFFF9C8C;
         } else if (boss.phase() >= 2) {
             statusComp = Component.translatable("hud.simpleskills.seraphim.phase2");
             statusColor = 0xFFB8ECFF;
@@ -189,6 +221,59 @@ public final class SeraphimBossHud implements HudElement {
         int eyeTextW = font.width(eyeCountText);
         graphics.text(font, eyeCountText, barX + BAR_W - eyeTextW, subY - 1,
                 litEyes <= 4 ? 0xFFFFE578 : 0xFF8FD3E8, true);
+    }
+
+    /**
+     * Cinematic title card: the boss name during the intro wing-burst, and the phase name at each phase shift.
+     * Big scaled text with a fade in/out and letter-spacing that settles in.
+     */
+    private static void drawTitleCard(GuiGraphicsExtractor graphics, Font font, CelestialSeraphimEntity boss,
+                                      int screenW, int screenH) {
+        int st = boss.bossState();
+        float t = boss.stateTick();
+        Component main;
+        Component sub;
+        int color;
+        float start;
+        float dur;
+        if (st == CelestialSeraphimEntity.STATE_INTRO) {
+            main = boss.getDisplayName();
+            sub = Component.translatable("hud.simpleskills.seraphim.title_sub");
+            color = 0xFFE58A;
+            start = CelestialSeraphimEntity.INTRO_BURST_TICK - 6;
+            dur = CelestialSeraphimEntity.INTRO_TICKS - start;
+        } else if (st == CelestialSeraphimEntity.STATE_PHASE_SHIFT) {
+            boolean three = boss.attackParam() >= 3;
+            main = Component.translatable(three ? "hud.simpleskills.seraphim.card_phase3" : "hud.simpleskills.seraphim.card_phase2");
+            sub = Component.translatable(three ? "hud.simpleskills.seraphim.card_phase3_sub" : "hud.simpleskills.seraphim.card_phase2_sub");
+            color = three ? 0xFF8C78 : 0xBFEFFF;
+            start = CelestialSeraphimEntity.PHASE_SHIFT_NOVA_TICK - 4;
+            dur = CelestialSeraphimEntity.PHASE_SHIFT_TICKS - start;
+        } else {
+            return;
+        }
+        float local = t - start;
+        if (local < 0.0F || local > dur) return;
+        float fadeIn = Mth.clamp(local / 6.0F, 0.0F, 1.0F);
+        float fadeOut = Mth.clamp((dur - local) / 8.0F, 0.0F, 1.0F);
+        float alpha = Math.min(fadeIn, fadeOut);
+        int a = Math.max(8, (int) (alpha * 255.0F));
+        float scale = 3.0F - 0.6F * fadeIn;
+        int cy = screenH / 3;
+
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(screenW / 2.0F, cy);
+        graphics.pose().scale(scale, scale);
+        int w = font.width(main);
+        graphics.text(font, main, -w / 2, -font.lineHeight, (a << 24) | color, true);
+        graphics.pose().popMatrix();
+
+        // Thin gold rule under the name, expanding outwards
+        int ruleHalf = (int) (90 * fadeIn);
+        graphics.fill(screenW / 2 - ruleHalf, cy + 6, screenW / 2 + ruleHalf, cy + 7, (a << 24) | color);
+
+        int sw = font.width(sub);
+        graphics.text(font, sub, screenW / 2 - sw / 2, cy + 11, (a << 24) | 0xF4F0E0, true);
     }
 
     private static CelestialSeraphimEntity findNearestSeraphim(Minecraft client) {
