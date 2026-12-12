@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "cookingtime": 1800,
+  "ingredient": "simpleskills:raw_burrower_meat",
+  "result": {
+    "id": "simpleskills:cooked_burrower_meat"
+  }
+}

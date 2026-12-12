@@ -728,6 +728,7 @@ public class ConfigManager {
                 new CookingMapping("item.minecraft.cooked_salmon", 200),     // Higher than meats to reward fishing effort
                 new CookingMapping("item.minecraft.cooked_cod", 195),        // Same as salmon
                 new CookingMapping("item.minecraft.cooked_rabbit", 285),     // Increased for rarity and biome specificity
+                new CookingMapping("item.simpleskills.cooked_burrower_meat", 420),
 
                 new CookingMapping("item.minecraft.baked_potato", 150),      // Commonly eaten, easy to get
                 new CookingMapping("item.minecraft.golden_carrot", 230),     // Slightly higher for gold and carrot effort

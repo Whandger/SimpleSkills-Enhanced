@@ -926,5 +926,8 @@
   "item.simpleskills.abyssal_bow.tooltip.blight": "Aplica Praga Carmesim ao atingir.",
   "gui.simpleskills.settings.level.material.abyssal_bow": "Arco do Abismo",
   "death.attack.simpleskills.crimson_blight": "%1$s foi consumido pela Praga do Cristal Carmesim",
-  "death.attack.simpleskills.crimson_blight.player": "%1$s sucumbiu à Praga do Cristal Carmesim enquanto lutava contra %2$s"
+  "death.attack.simpleskills.crimson_blight.player": "%1$s sucumbiu à Praga do Cristal Carmesim enquanto lutava contra %2$s",
+  "item.simpleskills.raw_burrower_meat": "Carne Crua de Escavador",
+  "item.simpleskills.raw_burrower_meat.tooltip": "É preciso cozinhar esta carne para que seja comestível.",
+  "item.simpleskills.cooked_burrower_meat": "Carne Assada de Escavador"
 }

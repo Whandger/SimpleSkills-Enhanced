@@ -81,6 +81,7 @@ public final class FryingPanBlockEntity extends BlockEntity {
     private boolean sideTwoPerfect;
     private boolean xpAwarded;
     private int baseXp;
+    private int cookTimeMultiplier = 1;
     private String rawIngredientId = "";
     private FryingPanQuality quality = FryingPanQuality.RAW;
     private FryingPanQuality sideOneQuality = FryingPanQuality.RAW;
@@ -129,6 +130,7 @@ public final class FryingPanBlockEntity extends BlockEntity {
         sideTwoPerfect = input.getBooleanOr("SideTwoPerfect", false);
         xpAwarded = input.getBooleanOr("XPAwarded", false);
         baseXp = Math.max(0, input.getIntOr("BaseXP", 0));
+        cookTimeMultiplier = Math.max(1, input.getIntOr("CookTimeMultiplier", 1));
         rawIngredientId = input.getStringOr("RawIngredient", "");
         quality = FryingPanQuality.byId(input.getStringOr("Quality", "raw"));
         sideOneQuality = FryingPanQuality.byId(input.getStringOr("SideOneQuality", quality.id()));
@@ -167,6 +169,7 @@ public final class FryingPanBlockEntity extends BlockEntity {
         output.putBoolean("SideTwoPerfect", sideTwoPerfect);
         output.putBoolean("XPAwarded", xpAwarded);
         output.putInt("BaseXP", baseXp);
+        output.putInt("CookTimeMultiplier", getCookTimeMultiplier());
         if (!rawIngredientId.isBlank()) output.putString("RawIngredient", rawIngredientId);
         output.putString("Quality", quality.id());
         output.putString("SideOneQuality", sideOneQuality.id());
@@ -266,23 +269,25 @@ public final class FryingPanBlockEntity extends BlockEntity {
 
     private FryingPanQuality getCurrentSidePreviewQuality() {
         FryingPanQuality stored = flipped ? sideTwoQuality : sideOneQuality;
-        FryingPanQuality live = FryingPanQuality.fromFlipTick(cookTicks, getCookingLevel());
+        FryingPanQuality live = FryingPanQuality.fromFlipTick(cookTicks, getCookingLevel(), getCookTimeMultiplier());
         return moreCookedQuality(stored, live);
     }
 
     /** Cached on the server when cooking starts and synchronized for client-side UI rendering. */
     public int getCookingLevel() { return cookingLevel; }
+    public int getCookTimeMultiplier() { return Math.max(1, cookTimeMultiplier); }
+    public int getTargetFlipTicks() { return TARGET_FLIP_TICKS * getCookTimeMultiplier(); }
 
     public int getCurrentBurnThreshold() {
-        return FryingPanQuality.burnThreshold(getCookingLevel());
+        return FryingPanQuality.burnThreshold(getCookingLevel(), getCookTimeMultiplier());
     }
 
     public int getReadyBurnThreshold() {
-        return READY_BURN_TICKS + getCookingLevel() / 3;
+        return (READY_BURN_TICKS + getCookingLevel() / 3) * getCookTimeMultiplier();
     }
 
     public boolean isInPerfectFlipWindow() {
-        return !ready && FryingPanQuality.isPerfectFlip(cookTicks, getCookingLevel());
+        return !ready && FryingPanQuality.isPerfectFlip(cookTicks, getCookingLevel(), getCookTimeMultiplier());
     }
 
     /** Computes the world-space center of the skillet bowl based on block facing. */
@@ -339,6 +344,7 @@ public final class FryingPanBlockEntity extends BlockEntity {
 
         int configuredXp = ConfigManager.getCookingXP(recipe.cookedItem().getDescriptionId(), Skills.COOKING);
         baseXp = configuredXp > 0 ? configuredXp : recipe.fallbackXp();
+        cookTimeMultiplier = Math.max(1, recipe.cookTimeMultiplier());
 
         level.playSound(null, worldPosition, SoundEvents.FLINTANDSTEEL_USE,
                 SoundSource.BLOCKS, 0.42F, 1.45F);
@@ -361,9 +367,10 @@ public final class FryingPanBlockEntity extends BlockEntity {
         }
 
         int levelSkill = getCookingLevel();
-        FryingPanQuality turnedSide = FryingPanQuality.fromFlipTick(cookTicks, levelSkill);
+        int scale = getCookTimeMultiplier();
+        FryingPanQuality turnedSide = FryingPanQuality.fromFlipTick(cookTicks, levelSkill, scale);
         boolean perfectSide = turnedSide == FryingPanQuality.MEDIUM
-                && FryingPanQuality.isPerfectFlip(cookTicks, levelSkill);
+                && FryingPanQuality.isPerfectFlip(cookTicks, levelSkill, scale);
 
         if (turnedSide == FryingPanQuality.BURNT) {
             finishBurnt();
@@ -520,14 +527,15 @@ public final class FryingPanBlockEntity extends BlockEntity {
     }
 
     private void recordCurrentSideFromTimer() {
-        FryingPanQuality liveSide = FryingPanQuality.fromFlipTick(cookTicks, getCookingLevel());
+        int scale = getCookTimeMultiplier();
+        FryingPanQuality liveSide = FryingPanQuality.fromFlipTick(cookTicks, getCookingLevel(), scale);
         if (liveSide == FryingPanQuality.BURNT) {
             finishBurnt();
             return;
         }
 
         boolean perfectSide = liveSide == FryingPanQuality.MEDIUM
-                && FryingPanQuality.isPerfectFlip(cookTicks, getCookingLevel());
+                && FryingPanQuality.isPerfectFlip(cookTicks, getCookingLevel(), scale);
         if (!flipped) {
             sideOneRecorded |= liveSide != FryingPanQuality.RAW;
             sideOneQuality = moreCookedQuality(sideOneQuality, liveSide);
@@ -572,6 +580,7 @@ public final class FryingPanBlockEntity extends BlockEntity {
         sideTwoPerfect = false;
         xpAwarded = false;
         baseXp = 0;
+        cookTimeMultiplier = 1;
         cookingLevel = 0;
         rawIngredientId = "";
         quality = FryingPanQuality.RAW;
@@ -742,11 +751,11 @@ public final class FryingPanBlockEntity extends BlockEntity {
         }
 
         pan.cookTicks++;
-        if (pan.cookTicks >= FryingPanQuality.burnThreshold(pan.getCookingLevel())) {
+        if (pan.cookTicks >= pan.getCurrentBurnThreshold()) {
             pan.finishBurnt();
             return;
         }
-        if (pan.cookTicks == TARGET_FLIP_TICKS) {
+        if (pan.cookTicks == pan.getTargetFlipTicks()) {
             level.playSound(null, pos, SoundEvents.CAMPFIRE_CRACKLE,
                     SoundSource.BLOCKS, 0.7F, 1.5F);
         }
@@ -765,7 +774,7 @@ public final class FryingPanBlockEntity extends BlockEntity {
                 float skillMultiplier = ConfigManager.getCookingMultiplier(getCookingLevel());
                 float multiplier = qualityMultiplier * skillMultiplier;
                 int nutrition = Math.max(1, Math.round(originalFood.nutrition() * multiplier));
-                float saturation = Math.min(20.0F, Math.max(0.1F, originalFood.saturation() * multiplier));
+                float saturation = Math.min(40.0F, Math.max(0.1F, originalFood.saturation() * multiplier));
                 result.set(DataComponents.FOOD,
                         new FoodProperties(nutrition, saturation, perfectFlip || originalFood.canAlwaysEat()));
             }

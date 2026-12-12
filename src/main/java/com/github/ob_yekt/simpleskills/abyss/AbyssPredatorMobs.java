@@ -17,6 +17,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
@@ -36,6 +37,8 @@ public final class AbyssPredatorMobs {
     public static Item CRIMSON_CRYSTAL_PEARL;
     public static Item CRYSTALLINE_SILK;
     public static Item ABYSSAL_BOW;
+    public static Item RAW_BURROWER_MEAT;
+    public static Item COOKED_BURROWER_MEAT;
 
     private static boolean registered;
 
@@ -64,6 +67,20 @@ public final class AbyssPredatorMobs {
         ResourceKey<Item> bowKey = itemKey("abyssal_bow");
         ABYSSAL_BOW = Registry.register(BuiltInRegistries.ITEM, bowKey,
                 new AbyssalBowItem(new Item.Properties().setId(bowKey).durability(960).enchantable(14).rarity(Rarity.RARE)));
+
+        ResourceKey<Item> rawBurrowerKey = itemKey("raw_burrower_meat");
+        RAW_BURROWER_MEAT = Registry.register(BuiltInRegistries.ITEM, rawBurrowerKey,
+                new RawBurrowerMeatItem(new Item.Properties()
+                        .setId(rawBurrowerKey)
+                        .food(new FoodProperties(0, 0.0F, true))));
+
+        // Cooked Burrower Meat: double vanilla Steak (8 nutrition / 12.8 saturation -> 16 nutrition / 25.6 saturation)
+        ResourceKey<Item> cookedBurrowerKey = itemKey("cooked_burrower_meat");
+        COOKED_BURROWER_MEAT = Registry.register(BuiltInRegistries.ITEM, cookedBurrowerKey,
+                new Item(new Item.Properties()
+                        .setId(cookedBurrowerKey)
+                        .rarity(Rarity.UNCOMMON)
+                        .food(new FoodProperties(16, 25.6F, false))));
 
         SpawnPlacements.register(
                 CrimsonMimicEntity.TYPE,
@@ -104,6 +121,10 @@ public final class AbyssPredatorMobs {
                 entries.accept(CRIMSON_CRYSTAL_PEARL));
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(entries ->
                 entries.accept(CRYSTALLINE_SILK));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FOOD_AND_DRINKS).register(entries -> {
+            entries.accept(RAW_BURROWER_MEAT);
+            entries.accept(COOKED_BURROWER_MEAT);
+        });
 
         Simpleskills.LOGGER.info("Registered Abyss predators, Crystal Ender Pearl, Crystalline Silk, and Abyssal Bow.");
     }
@@ -113,6 +134,8 @@ public final class AbyssPredatorMobs {
                 CRIMSON_CRYSTAL_PEARL,
                 CRYSTALLINE_SILK,
                 ABYSSAL_BOW,
+                RAW_BURROWER_MEAT,
+                COOKED_BURROWER_MEAT,
                 CRIMSON_MIMIC_SPAWN_EGG,
                 THE_WATCHER_SPAWN_EGG,
                 THE_BURROWER_SPAWN_EGG

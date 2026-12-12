@@ -1,14 +1,19 @@
 package com.github.ob_yekt.simpleskills.cooking;
 
+import com.github.ob_yekt.simpleskills.abyss.AbyssPredatorMobs;
 import com.github.ob_yekt.simpleskills.fishing.FishingItems;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
-/** Supported raw ingredients, their cooked result, and fallback profession XP. */
+/** Supported raw ingredients, their cooked result, fallback profession XP, and cook-time scale. */
 public final class FryingPanRecipes {
-    public record Recipe(Item cookedItem, int fallbackXp) {}
+    public record Recipe(Item cookedItem, int fallbackXp, int cookTimeMultiplier) {
+        public Recipe(Item cookedItem, int fallbackXp) {
+            this(cookedItem, fallbackXp, 1);
+        }
+    }
 
     private static final Map<Item, Recipe> RECIPES = new HashMap<>();
 
@@ -26,6 +31,9 @@ public final class FryingPanRecipes {
         register(Items.SALMON, Items.COOKED_SALMON, 200);
         register(Items.EGG, FryingPanContent.FRIED_EGG, 125);
 
+        // Abyssal predator meat: dense subterranean flesh requiring 3x cooking time per side.
+        register(AbyssPredatorMobs.RAW_BURROWER_MEAT, AbyssPredatorMobs.COOKED_BURROWER_MEAT, 420, 3);
+
         // Fish species added by the Rune Legacy Fishing profession.
         register(FishingItems.RAW_TROUT, FishingItems.COOKED_TROUT, 160);
         register(FishingItems.RAW_BASS, FishingItems.COOKED_BASS, 160);
@@ -41,7 +49,13 @@ public final class FryingPanRecipes {
     }
 
     private static void register(Item raw, Item cooked, int fallbackXp) {
-        if (raw != null && cooked != null) RECIPES.put(raw, new Recipe(cooked, fallbackXp));
+        register(raw, cooked, fallbackXp, 1);
+    }
+
+    private static void register(Item raw, Item cooked, int fallbackXp, int cookTimeMultiplier) {
+        if (raw != null && cooked != null) {
+            RECIPES.put(raw, new Recipe(cooked, fallbackXp, Math.max(1, cookTimeMultiplier)));
+        }
     }
 
     public static Recipe get(Item rawItem) {

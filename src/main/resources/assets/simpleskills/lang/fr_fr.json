@@ -926,5 +926,8 @@
   "item.simpleskills.abyssal_bow.tooltip.blight": "Inflige Fléau Cramoisi à l'impact.",
   "gui.simpleskills.settings.level.material.abyssal_bow": "Arc des Abysses",
   "death.attack.simpleskills.crimson_blight": "%1$s a été consumé par le Fléau du Cristal Cramoisi",
-  "death.attack.simpleskills.crimson_blight.player": "%1$s a succombé au Fléau du Cristal Cramoisi en combattant %2$s"
+  "death.attack.simpleskills.crimson_blight.player": "%1$s a succombé au Fléau du Cristal Cramoisi en combattant %2$s",
+  "item.simpleskills.raw_burrower_meat": "Viande crue de Fouisseur",
+  "item.simpleskills.raw_burrower_meat.tooltip": "Doit être cuite pour être comestible.",
+  "item.simpleskills.cooked_burrower_meat": "Viande cuite de Fouisseur"
 }

@@ -926,5 +926,8 @@
   "item.simpleskills.abyssal_bow.tooltip.blight": "Aplica Plaga Carmesí al impactar.",
   "gui.simpleskills.settings.level.material.abyssal_bow": "Arco del Abismo",
   "death.attack.simpleskills.crimson_blight": "%1$s fue consumido por la Plaga del Cristal Carmesí",
-  "death.attack.simpleskills.crimson_blight.player": "%1$s sucumbió a la Plaga del Cristal Carmesí mientras peleaba contra %2$s"
+  "death.attack.simpleskills.crimson_blight.player": "%1$s sucumbió a la Plaga del Cristal Carmesí mientras peleaba contra %2$s",
+  "item.simpleskills.raw_burrower_meat": "Carne cruda de Excavador",
+  "item.simpleskills.raw_burrower_meat.tooltip": "Debe cocinarse para que sea comestible.",
+  "item.simpleskills.cooked_burrower_meat": "Carne cocinada de Excavador"
 }
