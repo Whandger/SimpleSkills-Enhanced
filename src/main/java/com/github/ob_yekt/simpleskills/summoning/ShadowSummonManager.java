@@ -20,6 +20,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
@@ -37,13 +38,18 @@ public final class ShadowSummonManager {
 
     private ShadowSummonManager() {}
 
-    public static Optional<ShadowSummonEntity> active(ServerPlayer player) {
+    public static Optional<Mob> active(ServerPlayer player) {
         UUID id = ACTIVE.get(player.getUUID());
         if (id == null) return Optional.empty();
         Entity entity = ((ServerLevel) player.level()).getEntity(id);
-        if (entity instanceof ShadowSummonEntity shadow && shadow.isAlive()) return Optional.of(shadow);
+        if (entity instanceof Mob mob && mob instanceof ShadowSummonAccess shadow
+                && shadow.simpleskills$isShadowSummon() && mob.isAlive()) return Optional.of(mob);
         ACTIVE.remove(player.getUUID());
         return Optional.empty();
+    }
+
+    private static Optional<ShadowSummonAccess> activeShadow(ServerPlayer player) {
+        return active(player).map(entity -> (ShadowSummonAccess) entity);
     }
 
     public static void toggle(ServerPlayer player) {
@@ -59,13 +65,14 @@ public final class ShadowSummonManager {
      * its owner; a nearby one is dismissed; with none out, the equipped shadow is summoned.
      */
     public static void toggleOrRecall(ServerPlayer player) {
-        Optional<ShadowSummonEntity> active = active(player);
+        Optional<Mob> active = active(player);
         if (active.isPresent()) {
-            ShadowSummonEntity shadow = active.get();
+            Mob shadow = active.get();
             double max = SummoningConfig.recallDistance;
             if (shadow.level() == player.level() && shadow.distanceToSqr(player) > max * max) {
                 shadow.setTarget(null);
-                shadow.teleportToOwner(player);
+                if (shadow instanceof ShadowSummonEntity generic) generic.teleportToOwner(player);
+                else ShadowSummonBehavior.teleportToOwner(shadow, player);
                 ServerLevel level = (ServerLevel) shadow.level();
                 level.playSound(null, shadow.getX(), shadow.getY(), shadow.getZ(), SoundEvents.ENDERMAN_TELEPORT,
                         SoundSource.PLAYERS, 0.5F, 0.6F);
@@ -102,14 +109,19 @@ public final class ShadowSummonManager {
         }
 
         ServerLevel level = (ServerLevel) player.level();
-        ShadowSummonEntity shadow = ShadowSummonEntity.TYPE.create(level, EntitySpawnReason.MOB_SUMMONED);
+        Entity created = type.get().create(level, EntitySpawnReason.MOB_SUMMONED);
+        Mob shadow = created instanceof Mob mob ? mob : ShadowSummonEntity.TYPE.create(level, EntitySpawnReason.MOB_SUMMONED);
         if (shadow == null) return;
         int summoningLevel = XPManager.getSkillLevel(uuid, Skills.SUMMONING);
         Vec3 look = player.getLookAngle();
         Vec3 side = new Vec3(-look.z, 0, look.x).normalize();
         Vec3 pos = player.position().add(side.scale(1.6)).add(look.x * 0.6, 0, look.z * 0.6);
         shadow.snapTo(pos.x, player.getY(), pos.z, player.getYRot(), 0.0F);
-        shadow.setup(player, type.get(), record, summoningLevel, originalSpeed(type.get()));
+        if (created instanceof Mob nativeMob) {
+            nativeMob.finalizeSpawn(level, level.getCurrentDifficultyAt(nativeMob.blockPosition()),
+                    EntitySpawnReason.MOB_SUMMONED, null);
+        }
+        ((ShadowSummonAccess) shadow).simpleskills$configure(player, type.get(), record, summoningLevel, originalSpeed(type.get()));
         if (!level.noCollision(shadow)) {
             shadow.snapTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0.0F);
         }
@@ -137,7 +149,7 @@ public final class ShadowSummonManager {
     }
 
     public static void dismiss(ServerPlayer player, boolean withEffects) {
-        Optional<ShadowSummonEntity> shadow = active(player);
+        Optional<Mob> shadow = active(player);
         ACTIVE.remove(player.getUUID());
         shadow.ifPresent(s -> {
             if (withEffects && s.level() instanceof ServerLevel level) {
@@ -156,28 +168,30 @@ public final class ShadowSummonManager {
 
     /** Re-applies the equipped shadow (after an equip or appearance change). */
     public static void refresh(ServerPlayer player) {
-        Optional<ShadowSummonEntity> shadow = active(player);
+        Optional<Mob> shadow = active(player);
         if (shadow.isEmpty()) return;
         String equipped = DatabaseManager.getInstance().getEquippedShadow(player.getStringUUID());
         if (equipped == null) {
             dismiss(player, true);
             return;
         }
-        if (!equipped.equals(shadow.get().mobId())) {
+        ShadowSummonAccess access = (ShadowSummonAccess) shadow.get();
+        if (!equipped.equals(access.simpleskills$mobId())) {
             dismiss(player, true);
             COOLDOWN_UNTIL.remove(player.getUUID());
             summon(player);
             return;
         }
         ShadowRecord record = DatabaseManager.getInstance().getShadow(player.getStringUUID(), equipped);
-        if (record != null) shadow.get().setAppearance(ShadowAppearance.byId(record.appearance()));
+        if (record != null) access.simpleskills$setAppearance(ShadowAppearance.byId(record.appearance()));
     }
 
-    static void onShadowDestroyed(ShadowSummonEntity shadow) {
-        UUID owner = shadow.ownerUuid();
+    static void onShadowDestroyed(Mob shadow) {
+        ShadowSummonAccess access = (ShadowSummonAccess) shadow;
+        UUID owner = access.simpleskills$ownerUuid();
         if (owner == null) return;
         ACTIVE.remove(owner, shadow.getUUID());
-        ServerPlayer player = shadow.ownerPlayer();
+        ServerPlayer player = access.simpleskills$ownerPlayer();
         if (player == null) return;
         int level = XPManager.getSkillLevel(player.getStringUUID(), Skills.SUMMONING);
         int cooldown = SummoningBalance.summonCooldownTicks(level);
@@ -187,14 +201,15 @@ public final class ShadowSummonManager {
         sendStatus(player);
     }
 
-    static void onOwnerLost(ShadowSummonEntity shadow) {
-        UUID owner = shadow.ownerUuid();
+    static void onOwnerLost(Mob shadow) {
+        ShadowSummonAccess access = (ShadowSummonAccess) shadow;
+        UUID owner = access.simpleskills$ownerUuid();
         if (owner != null) ACTIVE.remove(owner, shadow.getUUID());
         if (shadow.level() instanceof ServerLevel level) {
             ShadowAuraEntity.burst(level, shadow.position().add(0, 0.5, 0), 16, 0.3);
         }
         shadow.discard();
-        ServerPlayer player = shadow.ownerPlayer();
+        ServerPlayer player = access.simpleskills$ownerPlayer();
         if (player != null) sendStatus(player);
     }
 
@@ -210,12 +225,13 @@ public final class ShadowSummonManager {
 
     public static void sendStatus(ServerPlayer player) {
         if (!ServerPlayNetworking.canSend(player, SummonStatusPayload.TYPE)) return;
-        Optional<ShadowSummonEntity> shadow = active(player);
+        Optional<Mob> shadow = active(player);
+        Optional<ShadowSummonAccess> access = activeShadow(player);
         MinecraftServer server = player.level().getServer();
         long remaining = Math.max(0L, COOLDOWN_UNTIL.getOrDefault(player.getUUID(), 0L) - server.getTickCount());
         ServerPlayNetworking.send(player, new SummonStatusPayload(
                 shadow.map(Entity::getId).orElse(-1),
-                shadow.map(ShadowSummonEntity::mobId).orElse(""),
+                access.map(ShadowSummonAccess::simpleskills$mobId).orElse(""),
                 (int) remaining));
     }
 }

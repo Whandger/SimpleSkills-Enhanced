@@ -122,6 +122,7 @@ public class SimpleskillsClient implements ClientModInitializer {
         EquipmentLevelTooltip.register();
         KatanaClientRendering.register();
         SkillHudRenderer.register();
+        WorldThreatHud.register();
         ClientConfig.load();
         MinigameSettingsSync.register();
         InvestigationHud.register();
@@ -156,6 +157,10 @@ public class SimpleskillsClient implements ClientModInitializer {
                 context.client().execute(() -> AgilityClientState.set(payload)));
         ClientPlayNetworking.registerGlobalReceiver(AgilityDashCooldownPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> AgilityDashHud.onCooldown(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.github.ob_yekt.simpleskills.summoning.WorldThreatPayload.TYPE,
+                (payload, context) -> context.client().execute(() -> WorldThreatHud.accept(payload)));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(WorldThreatHud::clear));
         ClientPlayNetworking.registerGlobalReceiver(RankTitleMenuDataPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> RankTitleMenuScreen.showOrUpdate(payload)));
         ClientPlayNetworking.registerGlobalReceiver(SkillOverviewDataPayload.TYPE, (payload, context) ->

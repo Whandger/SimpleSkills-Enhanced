@@ -15,6 +15,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Summoning HUD, as in the concept art: the "SHADOW EXTRACTED!" banner after an absorption, and a bottom-left
@@ -94,6 +95,8 @@ public final class SummoningHud implements HudElement {
         Component name = Component.translatable("summoning.simpleskills.shadow_name", ShadowUi.mobName(banner.mobId()));
         Component sub = banner.isNew()
                 ? Component.translatable("summoning.simpleskills.banner.new", name)
+                : banner.upgraded()
+                ? Component.translatable("summoning.simpleskills.banner.upgraded", name, banner.shadowLevel(), banner.rank())
                 : Component.translatable("summoning.simpleskills.banner.rank", name, banner.rank());
 
         int cx = g.guiWidth() / 2;
@@ -142,7 +145,8 @@ public final class SummoningHud implements HudElement {
     private static void drawSummonPanel(GuiGraphicsExtractor g, Minecraft mc, float pt) {
         int remaining = Math.max(0, cooldownTicks - (int) (mc.level.getGameTime() - cooldownStartedAt));
         Entity entity = summonEntityId >= 0 ? mc.level.getEntity(summonEntityId) : null;
-        ShadowSummonEntity shadow = entity instanceof ShadowSummonEntity s ? s : null;
+        ShadowSummonAccess shadow = entity instanceof ShadowSummonAccess s && s.simpleskills$isShadowSummon() ? s : null;
+        LivingEntity living = entity instanceof LivingEntity l ? l : null;
         if (shadow == null && remaining <= 0) return;
         Font font = mc.font;
         float t = mc.player.tickCount + pt;
@@ -151,8 +155,8 @@ public final class SummoningHud implements HudElement {
         int y = g.guiHeight() - PANEL_H - 4;
         ShadowUi.sprite(g, "hud_frame", x, y, PANEL_W, PANEL_H);
         ShadowUi.sprite(g, "hud_portrait", x + 5, y + 5, 36, 36);
-        String mob = shadow != null ? shadow.mobId() : summonMob;
-        ShadowAppearance appearance = shadow != null ? shadow.appearance() : ShadowAppearance.VOID;
+        String mob = shadow != null ? shadow.simpleskills$mobId() : summonMob;
+        ShadowAppearance appearance = shadow != null ? shadow.simpleskills$appearance() : ShadowAppearance.VOID;
         if (!mob.isEmpty()) {
             ShadowPreview.draw(g, mob, appearance, x + 7, y + 7, x + 39, y + 39, 30.0F + Mth.sin(t * 0.05F) * 15.0F, t,
                     shadow != null ? 1.0F : 0.45F, 0.0F, 2.0F, 0.55F);
@@ -164,8 +168,8 @@ public final class SummoningHud implements HudElement {
                 : Component.translatable("summoning.simpleskills.shadow_name", ShadowUi.mobName(mob));
         Component key = Keybinds.SUMMON_TOGGLE_KEY.getTranslatedKeyMessage();
 
-        if (shadow != null) {
-            float hp = Mth.clamp(shadow.getHealth() / Math.max(1.0F, shadow.getMaxHealth()), 0.0F, 1.0F);
+        if (shadow != null && living != null) {
+            float hp = Mth.clamp(living.getHealth() / Math.max(1.0F, living.getMaxHealth()), 0.0F, 1.0F);
             Component hpText = Component.translatable("summoning.simpleskills.hud.hp", Math.round(hp * 100.0F));
             float nameScale = ShadowUi.fit(font, name.copy().withStyle(ChatFormatting.BOLD), tw - font.width(hpText) - 4, 1.0F);
             ShadowUi.text(g, font, name.copy().withStyle(ChatFormatting.BOLD), tx, y + 6 + (8 - 8 * nameScale) / 2.0F, nameScale,
@@ -175,9 +179,9 @@ public final class SummoningHud implements HudElement {
             ShadowUi.sprite(g, "bar_frame", tx, y + 17, tw, 10);
             ShadowUi.spriteBar(g, hp > 0.5F ? "bar_green" : hp > 0.25F ? "bar_gold" : "bar_red", tx + 2, y + 19, tw - 4, 6, hp);
 
-            boolean aquatic = shadow.movement().aquatic();
-            float moisture = shadow.moisture();
-            if (aquatic && moisture < 0.999F && !shadow.isInWater()) {
+            boolean aquatic = shadow.simpleskills$movement().aquatic();
+            float moisture = shadow.simpleskills$moisture();
+            if (aquatic && moisture < 0.999F && !living.isInWater()) {
                 ShadowUi.spriteBar(g, "bar_blue", tx + 2, y + 28, tw - 4, 2, moisture);
                 boolean blink = moisture > 0.0F || ((int) (t / 6.0F)) % 2 == 0;
                 if (blink) {

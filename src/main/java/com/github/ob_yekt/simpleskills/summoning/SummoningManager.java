@@ -93,16 +93,23 @@ public final class SummoningManager {
 
     private static void onDeath(LivingEntity victim, DamageSource source) {
         if (!(victim.level() instanceof ServerLevel level)) return;
+        if (victim instanceof ShadowSummonAccess access && access.simpleskills$isShadowSummon()) {
+            if (victim instanceof Mob mob && !(victim instanceof ShadowSummonEntity)) {
+                ShadowSummonManager.onShadowDestroyed(mob);
+            }
+            return;
+        }
         if (!MobPowerEvaluator.isEligible(victim)) return;
         try {
             Entity killer = source.getEntity();
             ServerPlayer player = null;
-            ShadowSummonEntity shadow = null;
+            Mob shadow = null;
             if (killer instanceof ServerPlayer serverPlayer) {
                 player = serverPlayer;
-            } else if (killer instanceof ShadowSummonEntity summon) {
-                shadow = summon;
-                player = summon.ownerPlayer();
+            } else if (killer instanceof Mob mob && mob instanceof ShadowSummonAccess summon
+                    && summon.simpleskills$isShadowSummon()) {
+                shadow = mob;
+                player = summon.simpleskills$ownerPlayer();
             }
             if (player == null) return;
 
@@ -133,7 +140,7 @@ public final class SummoningManager {
                 victim.getType().getDescription()).withStyle(style -> style.withColor(0xB98CFF)), true);
     }
 
-    private static void awardCombatXp(ServerPlayer owner, ShadowSummonEntity shadow, LivingEntity victim,
+    private static void awardCombatXp(ServerPlayer owner, Mob shadow, LivingEntity victim,
                                       MobProfile profile, boolean fromSpawner) {
         // Only real enemies count: hostile creatures, or creatures that were fighting the owner / shadow.
         boolean enemy = victim instanceof Enemy
@@ -144,7 +151,8 @@ public final class SummoningManager {
         int xp = (int) Math.round(SummoningBalance.combatXp(profile) * multiplier);
         if (xp > 0) XPManager.addXPWithNotification(owner, Skills.SUMMONING, xp);
         HIT_CREDIT.remove(victim);
-        DatabaseManager.getInstance().incrementShadowKills(owner.getStringUUID(), shadow.mobId());
+        DatabaseManager.getInstance().incrementShadowKills(owner.getStringUUID(),
+                ((ShadowSummonAccess) shadow).simpleskills$mobId());
     }
 
     /**
@@ -173,9 +181,10 @@ public final class SummoningManager {
      * removed, under the same anti-farm rules as kill XP. Each creature yields hit XP for at most
      * {@code combatHitXpCreditCap} times its max health, so healing creatures cannot be farmed.
      */
-    public static void onShadowHit(ShadowSummonEntity shadow, LivingEntity victim, float dealt) {
+    public static void onShadowHit(ShadowSummonAccess shadowAccess, LivingEntity victim, float dealt) {
         if (dealt <= 0.0F || !(victim.level() instanceof ServerLevel)) return;
-        ServerPlayer owner = shadow.ownerPlayer();
+        Mob shadow = (Mob) shadowAccess;
+        ServerPlayer owner = shadowAccess.simpleskills$ownerPlayer();
         if (owner == null || !MobPowerEvaluator.isEligible(victim)) return;
         boolean enemy = victim instanceof Enemy
                 || (victim instanceof Mob mob && (mob.getTarget() == owner || mob.getTarget() == shadow));
@@ -277,8 +286,8 @@ public final class SummoningManager {
         root.addProperty("xp_next", level >= SummoningBalance.MAX_LEVEL ? -1 : XPManager.getExperienceForLevel(level + 1));
         String equipped = db.getEquippedShadow(uuid);
         root.addProperty("equipped", equipped == null ? "" : equipped);
-        Optional<ShadowSummonEntity> active = ShadowSummonManager.active(player);
-        root.addProperty("active", active.map(ShadowSummonEntity::mobId).orElse(""));
+        Optional<Mob> active = ShadowSummonManager.active(player);
+        root.addProperty("active", active.map(entity -> ((ShadowSummonAccess) entity).simpleskills$mobId()).orElse(""));
         root.addProperty("total_collectable", totalCollectable());
         root.addProperty("cooldown_seconds", SummoningBalance.summonCooldownTicks(level) / 20);
         root.addProperty("max_rank", SummoningConfig.maxShadowRank);
@@ -291,6 +300,7 @@ public final class SummoningManager {
             s.addProperty("mob", record.mobId());
             s.addProperty("appearance", ShadowAppearance.byId(record.appearance()).id());
             s.addProperty("tier", ShadowTier.byId(record.tier()).id());
+            s.addProperty("mob_level", record.mobLevel());
             s.addProperty("power", record.power());
             s.addProperty("health", record.maxHealth());
             s.addProperty("attack", record.attack());
@@ -302,7 +312,7 @@ public final class SummoningManager {
             s.addProperty("available", type.isPresent());
             double baseSpeed = type.map(ShadowSummonManager::originalSpeed).orElse(0.25);
             SummoningBalance.SummonStats stats = SummoningBalance.summonStats(level, record, baseSpeed);
-            s.addProperty("level", SummoningBalance.shadowLevel(record.power(), record.rank()));
+            s.addProperty("level", SummoningBalance.shadowLevel(record.mobLevel(), record.rank()));
             s.addProperty("spd", baseSpeed > 0 ? stats.movementSpeed() / baseSpeed : 1.0);
             s.addProperty("hp", stats.maxHealth());
             s.addProperty("dmg", stats.attackDamage());

@@ -91,8 +91,8 @@ public final class ShadowGrimoireScreen extends Screen {
     private String selectedMob = "";
 
     private record Shadow(String mob, ShadowAppearance appearance, ShadowTier tier, double power, double health,
-                          double attack, int kills, int rank, int capturedLevel, boolean available, double hp,
-                          double dmg, double spd, int level, boolean bolt, String movement) {}
+                          double attack, int kills, int rank, int mobLevel, int capturedLevel, boolean available,
+                          double hp, double dmg, double spd, int level, boolean bolt, String movement) {}
 
     private record Milestone(int level, String key) {}
 
@@ -147,7 +147,8 @@ public final class ShadowGrimoireScreen extends Screen {
                         ShadowAppearance.byId(ShadowUi.str(s, "appearance", "void")),
                         ShadowTier.byId(ShadowUi.str(s, "tier", "common")),
                         ShadowUi.d(s, "power", 0), ShadowUi.d(s, "health", 0), ShadowUi.d(s, "attack", 0),
-                        ShadowUi.i(s, "kills", 0), ShadowUi.i(s, "rank", 1), ShadowUi.i(s, "captured_level", 1),
+                        ShadowUi.i(s, "kills", 0), ShadowUi.i(s, "rank", 1), ShadowUi.i(s, "mob_level", 1),
+                        ShadowUi.i(s, "captured_level", 1),
                         ShadowUi.b(s, "available"), ShadowUi.d(s, "hp", 0), ShadowUi.d(s, "dmg", 0),
                         ShadowUi.d(s, "spd", 1.0), ShadowUi.i(s, "level", 1), ShadowUi.b(s, "bolt"),
                         ShadowUi.str(s, "movement", "walk")));
@@ -454,6 +455,7 @@ public final class ShadowGrimoireScreen extends Screen {
                 x, y, ShadowUi.HEADER, true);
         y += 13;
         y = statRow(g, x, y, w, "summoning.simpleskills.stat.rank", s.rank() + " / " + maxRank);
+        y = statRow(g, x, y, w, "summoning.simpleskills.grimoire.stats.mob_level", Integer.toString(s.mobLevel()));
         y = statRow(g, x, y, w, "summoning.simpleskills.stat.kills", ShadowUi.grouped(s.kills()));
         y = statRow(g, x, y, w, "summoning.simpleskills.stat.captured", Integer.toString(s.capturedLevel()));
         y = statRow(g, x, y, w, "summoning.simpleskills.stat.power", ShadowUi.fmt(Math.round(s.power())));

@@ -104,7 +104,12 @@ public final class ShadowAuraRenderer extends EntityRenderer<ShadowAuraEntity, S
                             .withColor(net.minecraft.util.ARGB.srgbLerp(0.35F, state.tierColor, 0xFFFFFFFF) & 0xFFFFFF),
                     Component.translatable("summoning.simpleskills.shadow_name", type.getDescription()),
                     entity.shadowLevel());
-            state.labelLines = java.util.List.of(title, subtitle);
+            MobProfile profile = MobPowerEvaluator.evaluate(type, entity.maxHealth(), entity.attack(),
+                    entity.tier(), entity.mobLevel());
+            Component stats = Component.translatable("summoning.simpleskills.aura.stats",
+                    ShadowUi.fmt(entity.maxHealth()), ShadowUi.grouped(Math.round(profile.power())))
+                    .withColor(0xE7D8FF);
+            state.labelLines = java.util.List.of(title, subtitle, stats);
             state.nameTagAttachment = new Vec3(0.0D, state.silhouetteHeight + 0.35D + anim.lift, 0.0D);
             float fadeIn = state.phase == ShadowAuraEntity.PHASE_RISING
                     ? Mth.clamp(state.phaseAge / ShadowAuraEntity.RISING_TICKS, 0.0F, 1.0F) : 1.0F;

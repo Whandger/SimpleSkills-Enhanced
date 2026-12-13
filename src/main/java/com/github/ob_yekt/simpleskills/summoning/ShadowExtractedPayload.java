@@ -8,7 +8,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
 /** Shown as the "Shadow Extracted!" banner once the absorption cinematic ends. Display only. */
-public record ShadowExtractedPayload(String mobId, int xp, boolean isNew, int rank, int tier) implements CustomPacketPayload {
+public record ShadowExtractedPayload(String mobId, int xp, boolean isNew, int rank, int tier, boolean upgraded,
+                                     int shadowLevel) implements CustomPacketPayload {
     public static final Type<ShadowExtractedPayload> TYPE = new Type<>(
             Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "shadow_extracted"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ShadowExtractedPayload> CODEC = StreamCodec.composite(
@@ -17,6 +18,8 @@ public record ShadowExtractedPayload(String mobId, int xp, boolean isNew, int ra
             ByteBufCodecs.BOOL, ShadowExtractedPayload::isNew,
             ByteBufCodecs.VAR_INT, ShadowExtractedPayload::rank,
             ByteBufCodecs.VAR_INT, ShadowExtractedPayload::tier,
+            ByteBufCodecs.BOOL, ShadowExtractedPayload::upgraded,
+            ByteBufCodecs.VAR_INT, ShadowExtractedPayload::shadowLevel,
             ShadowExtractedPayload::new);
 
     @Override

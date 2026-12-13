@@ -54,6 +54,7 @@ public final class ShadowExtractionScreen extends Screen {
     private String mobId = "";
     private ShadowTier tier = ShadowTier.COMMON;
     private int level;
+    private int mobLevel = 1;
     private double chance;
     private int attemptsUsed;
     private int maxAttempts = 3;
@@ -66,6 +67,8 @@ public final class ShadowExtractionScreen extends Screen {
     private boolean elite;
     private int xp;
     private boolean owned;
+    private boolean replacesOwned;
+    private int ownedMobLevel;
     private double failureBonus;
     private int lifeTicks;
     private final List<Modifier> modifiers = new ArrayList<>();
@@ -127,6 +130,7 @@ public final class ShadowExtractionScreen extends Screen {
         mobId = ShadowUi.str(data, "mob", mobId);
         tier = ShadowTier.byId(ShadowUi.str(data, "tier", tier.id()));
         level = ShadowUi.i(data, "level", level);
+        mobLevel = ShadowUi.i(data, "mob_level", mobLevel);
         chance = ShadowUi.d(data, "chance", chance);
         attemptsUsed = ShadowUi.i(data, "attempts_used", attemptsUsed);
         maxAttempts = ShadowUi.i(data, "max_attempts", maxAttempts);
@@ -139,7 +143,9 @@ public final class ShadowExtractionScreen extends Screen {
         elite = ShadowUi.b(data, "elite");
         xp = ShadowUi.i(data, "xp", xp);
         owned = ShadowUi.b(data, "owned");
-        failureBonus = ShadowUi.d(data, "failure_bonus", failureBonus);
+        replacesOwned = ShadowUi.b(data, "replaces_owned");
+        ownedMobLevel = (int) ShadowUi.d(data, "owned_mob_level", 1.0D);
+        failureBonus = ShadowUi.d(data, "failure_penalty", failureBonus);
         lifeTicks = ShadowUi.i(data, "life", lifeTicks);
         modifiers.clear();
         if (data.get("modifiers") instanceof JsonArray array) {
@@ -255,17 +261,18 @@ public final class ShadowExtractionScreen extends Screen {
 
         int y = 143;
         if (failureBonus > 0) {
-            Component bonus = Component.translatable("summoning.simpleskills.extraction.failure_bonus", ShadowUi.signedPercent(failureBonus));
+            Component bonus = Component.translatable("summoning.simpleskills.extraction.failure_penalty", ShadowUi.percent(failureBonus));
             int lines = ShadowUi.wrapped(g, font, bonus, LEFT_X0 + 2, y, LEFT_X1 - LEFT_X0 - 4, 0.8F, ShadowUi.LABEL, true, 3);
             y += lines * 8 + 6;
         }
         g.fill(LEFT_X0 + 6, y, LEFT_X1 - 6, y + 1, 0x60705A9A);
         y += 7;
         y = leftRow(g, y, "summoning.simpleskills.extraction.reward", "+" + ShadowUi.grouped(xp) + " XP", ShadowUi.GOLD);
-        Component status = Component.translatable(owned ? "summoning.simpleskills.extraction.owned"
-                : "summoning.simpleskills.extraction.new");
+        Component status = !owned ? Component.translatable("summoning.simpleskills.extraction.new")
+                : Component.translatable(replacesOwned ? "summoning.simpleskills.extraction.owned_replace"
+                        : "summoning.simpleskills.extraction.owned", ownedMobLevel);
         int lines = ShadowUi.wrapped(g, font, status, LEFT_X0 + 2, y, LEFT_X1 - LEFT_X0 - 4, 0.8F,
-                owned ? ShadowUi.MUTED : ShadowUi.GOOD, true, 3);
+                owned && !replacesOwned ? ShadowUi.MUTED : ShadowUi.GOOD, true, 3);
         y += lines * 8 + 6;
         if (boss || elite) {
             Component note = Component.translatable(boss ? "summoning.simpleskills.extraction.boss_note"
@@ -326,10 +333,9 @@ public final class ShadowExtractionScreen extends Screen {
         int y = 60;
         y = targetRow(g, y, Component.translatable("summoning.simpleskills.stat.health"), Component.literal(ShadowUi.fmt(health)), ShadowUi.VALUE);
         y = targetRow(g, y, Component.translatable("summoning.simpleskills.stat.attack"), Component.literal(ShadowUi.fmt(attack)), ShadowUi.VALUE);
+        y = targetRow(g, y, Component.translatable("summoning.simpleskills.extraction.mob_level"), Component.literal(Integer.toString(mobLevel)), ShadowUi.VALUE);
         y = targetRow(g, y, Component.translatable("summoning.simpleskills.extraction.rarity"),
                 Component.translatable(tier.translationKey()), tier.color());
-        y = targetRow(g, y, Component.translatable("summoning.simpleskills.extraction.shadow_level"),
-                Component.literal(Integer.toString(shadowLevel)), ShadowUi.VALUE);
         Component difficultyLabel = Component.translatable("summoning.simpleskills.extraction.difficulty");
         g.text(font, difficultyLabel, RIGHT_X0, y, ShadowUi.LABEL, true);
         y += 10;

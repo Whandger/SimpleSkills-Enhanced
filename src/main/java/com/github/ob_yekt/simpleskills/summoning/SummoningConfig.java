@@ -45,6 +45,13 @@ public final class SummoningConfig {
     public static double auraBossMinChance = 0.15;
     /** Global multiplier applied to every aura drop chance (difficulty modifier). */
     public static double auraChanceMultiplier = 1.0;
+    /** Each natural mob level above 1 lowers the aura drop chance by this fraction (level 99 = x0.61). */
+    public static double auraMobLevelReductionPerLevel = 0.004;
+    /** Aura drop chance multipliers by the creature's rarity. */
+    public static double auraUncommonMultiplier = 0.85;
+    public static double auraRareMultiplier = 0.70;
+    public static double auraEliteMultiplier = 0.55;
+    public static double auraBossMultiplier = 0.40;
     /** Multiplier on difficulty penalties (aura and extraction). Above 1 = harder, below 1 = easier. */
     public static double difficultyMultiplier = 1.0;
     /** Kills made by the player's summoned shadow roll auras with this multiplier. */
@@ -56,11 +63,26 @@ public final class SummoningConfig {
     public static boolean auraOwnerOnly = true;
     public static double auraInteractRange = 6.0;
 
+    // ----- Natural mob variants -----
+    /** Extra max health per natural mob level; level 1 stays at the mob's normal base health. */
+    public static double wildMobHealthPerLevel = 0.02;
+    /** Extra damage per natural mob level; level 1 stays at the mob's normal damage (level 99 = x3.45). */
+    public static double wildMobDamagePerLevel = 0.025;
+    /** Damage multipliers by rarity, on top of the level (melee, projectiles, explosions, sonic boom). */
+    public static double wildMobUncommonDamage = 1.25;
+    public static double wildMobRareDamage = 1.5;
+    public static double wildMobEliteDamage = 1.85;
+    public static double wildMobBossDamage = 2.3;
+
     // ----- Extraction -----
     public static int extractionMaxAttempts = 3;
     public static double extractionBaseChance = 0.50;
     public static double extractionLevelBonusPerLevel = 0.0045;
     public static double extractionDifficultyPenalty = 0.55;
+    /** Chance penalty per natural mob level above level 1. */
+    public static double extractionMobLevelPenaltyPerLevel = 0.001;
+    public static double extractionUncommonPenalty = 0.02;
+    public static double extractionRarePenalty = 0.05;
     public static double extractionElitePenalty = 0.10;
     public static double extractionBossPenalty = 0.15;
     /** Bonus added to the chance for each failed attempt on the same aura. */
@@ -97,14 +119,10 @@ public final class SummoningConfig {
     public static double spawnerCombatXpMultiplier = 0.25;
 
     // ----- Summon stats -----
-    public static double summonHealthFloor = 20.0;
-    public static double summonHealthSpan = 140.0;
-    public static double summonHealthHalfPoint = 60.0;
-    public static double summonDamageFloor = 3.0;
-    public static double summonDamageSpan = 16.0;
-    public static double summonDamageHalfPoint = 12.0;
-    public static double summonLevelScaleBase = 0.70;
-    public static double summonLevelScalePerLevel = 0.008;
+    // A shadow keeps the exact max health and attack damage of the creature it was extracted from
+    // (natural level and rarity included); rank and late milestones multiply on top of that.
+    /** Base attack damage for captured mobs that had no attack attribute. */
+    public static double summonPassiveDamageFloor = 2.0;
     public static double summonRankBonusPerRank = 0.03;
     public static double summonArmorPerLevel = 0.10;
     public static double summonMinSpeed = 0.28;
@@ -165,6 +183,7 @@ public final class SummoningConfig {
                 changed = true;
             }
         }
+        changed |= upgradeChangedDefaults(file, defaults);
         apply(file);
 
         if (changed) {
@@ -176,6 +195,31 @@ public final class SummoningConfig {
             }
         }
         Simpleskills.LOGGER.info("Loaded summoning.json");
+    }
+
+    /**
+     * Keys whose default changed in an update, with the old default. A file still holding that old default was
+     * never customised, so it moves to the new default; any other value is the admin's choice and stays.
+     */
+    private static final Map<String, Double> CHANGED_DEFAULTS = Map.of(
+            "wild_mob_damage_per_level", 0.01);
+
+    private static boolean upgradeChangedDefaults(JsonObject file, JsonObject defaults) {
+        boolean changed = false;
+        for (Map.Entry<String, Double> entry : CHANGED_DEFAULTS.entrySet()) {
+            String key = entry.getKey();
+            try {
+                if (file.has(key) && defaults.has(key) && file.get(key).getAsDouble() == entry.getValue()) {
+                    file.add(key, defaults.get(key));
+                    changed = true;
+                    Simpleskills.LOGGER.info("summoning.json: {} moved from the old default {} to the new default {}",
+                            key, entry.getValue(), defaults.get(key));
+                }
+            } catch (RuntimeException ignored) {
+                // not a number: apply() reports it and keeps the default
+            }
+        }
+        return changed;
     }
 
     /** Current values as JSON (field name -> value). */

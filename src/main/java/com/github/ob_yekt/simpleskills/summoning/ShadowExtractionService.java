@@ -24,7 +24,8 @@ import net.minecraft.world.entity.EntityType;
 public final class ShadowExtractionService {
 
     /** What a successful extraction granted (already applied when the cinematic starts). */
-    public record Reward(String mobId, int xp, boolean isNew, int rank, ShadowTier tier) {}
+    public record Reward(String mobId, int xp, boolean isNew, int rank, ShadowTier tier, boolean upgraded,
+                         int shadowLevel) {}
 
     private ShadowExtractionService() {}
 
@@ -56,7 +57,8 @@ public final class ShadowExtractionService {
 
     private static MobProfile profileOf(ShadowAuraEntity aura) {
         EntityType<?> type = aura.mobType().orElse(net.minecraft.world.entity.EntityTypes.PIG);
-        return MobPowerEvaluator.evaluate(type, aura.maxHealth(), aura.attack());
+        return MobPowerEvaluator.evaluate(type, aura.maxHealth(), aura.attack(), aura.tier(),
+                aura.mobLevel(), aura.wildVariant());
     }
 
     private static String stateJson(ServerPlayer player, ShadowAuraEntity aura, String event) {
@@ -81,10 +83,18 @@ public final class ShadowExtractionService {
         json.addProperty("boss", profile.boss());
         json.addProperty("elite", profile.elite());
         json.addProperty("difficulty", profile.difficulty());
-        json.addProperty("shadow_level", SummoningBalance.shadowLevel(profile.power(), 0));
-        json.addProperty("xp", SummoningBalance.absorptionXp(profile));
-        json.addProperty("owned", DatabaseManager.getInstance().getShadow(player.getStringUUID(), aura.mobId()) != null);
-        json.addProperty("failure_bonus", level >= SummoningConfig.milestoneResonantRitual
+        json.addProperty("mob_level", profile.mobLevel());
+        json.addProperty("wild_variant", profile.wildVariant());
+        json.addProperty("shadow_level", SummoningBalance.shadowLevel(profile.mobLevel(), 0));
+        ShadowRecord owned = DatabaseManager.getInstance().getShadow(player.getStringUUID(), aura.mobId());
+        json.addProperty("xp", owned == null ? SummoningBalance.absorptionXp(profile) : SummoningBalance.duplicateXp(profile));
+        json.addProperty("owned", owned != null);
+        if (owned != null) {
+            // Whether this copy would replace the stored specimen (same rule as the database upsert).
+            json.addProperty("owned_mob_level", owned.mobLevel());
+            json.addProperty("replaces_owned", candidate(aura, profile, level).outranks(owned));
+        }
+        json.addProperty("failure_penalty", level >= SummoningConfig.milestoneResonantRitual
                 ? SummoningConfig.extractionFailureBonusResonant : SummoningConfig.extractionFailureBonus);
         json.addProperty("life", aura.remainingLifeTicks());
         JsonArray modifiers = new JsonArray();
@@ -162,29 +172,43 @@ public final class ShadowExtractionService {
     private static Reward grant(ServerPlayer player, ShadowAuraEntity aura, MobProfile profile, int summoningLevel) {
         String uuid = player.getStringUUID();
         DatabaseManager db = DatabaseManager.getInstance();
-        ShadowRecord record = new ShadowRecord(aura.mobId(), ShadowAppearance.VOID.id(), profile.power(),
-                profile.maxHealth(), profile.attack(), profile.tier().id(), summoningLevel,
-                System.currentTimeMillis(), 0, 0);
+        ShadowRecord record = candidate(aura, profile, summoningLevel);
+        ShadowRecord before = db.getShadow(uuid, aura.mobId());
+        boolean upgraded = before != null && record.outranks(before);
         boolean isNew = db.addOrAbsorbShadow(uuid, record, SummoningConfig.maxShadowRank);
         int xp = isNew ? SummoningBalance.absorptionXp(profile) : SummoningBalance.duplicateXp(profile);
         XPManager.addXPWithoutGainNotification(player, Skills.SUMMONING, xp);
         ShadowRecord stored = db.getShadow(uuid, aura.mobId());
         int rank = stored == null ? 0 : stored.rank();
+        int shadowLevel = stored == null ? SummoningBalance.shadowLevel(profile.mobLevel(), 0)
+                : SummoningBalance.shadowLevel(stored.mobLevel(), stored.rank());
         // First shadow ever: equip it automatically so the player can summon right away.
         if (isNew && db.getEquippedShadow(uuid) == null) {
             db.setEquippedShadow(uuid, aura.mobId());
         }
-        return new Reward(aura.mobId(), xp, isNew, rank, profile.tier());
+        return new Reward(aura.mobId(), xp, isNew, rank, profile.tier(), upgraded, shadowLevel);
+    }
+
+    /** The shadow this aura would become, before it is merged with an existing one. */
+    private static ShadowRecord candidate(ShadowAuraEntity aura, MobProfile profile, int summoningLevel) {
+        return new ShadowRecord(aura.mobId(), ShadowAppearance.VOID.id(), profile.power(),
+                profile.maxHealth(), profile.attack(), profile.tier().id(), profile.mobLevel(), profile.wildVariant(),
+                summoningLevel, System.currentTimeMillis(), 0, 0);
     }
 
     static void announce(ServerPlayer player, Reward reward) {
         if (ServerPlayNetworking.canSend(player, ShadowExtractedPayload.TYPE)) {
             ServerPlayNetworking.send(player, new ShadowExtractedPayload(reward.mobId(), reward.xp(), reward.isNew(),
-                    reward.rank(), reward.tier().ordinal()));
+                    reward.rank(), reward.tier().ordinal(), reward.upgraded(), reward.shadowLevel()));
         }
         Optional<EntityType<?>> type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
                 .getOptional(net.minecraft.resources.Identifier.tryParse(reward.mobId()));
         Component name = type.map(EntityType::getDescription).orElse(Component.literal(reward.mobId()));
+        if (reward.upgraded()) {
+            player.sendSystemMessage(Component.translatable("summoning.simpleskills.extraction.upgraded_chat",
+                    name, reward.shadowLevel(), reward.xp(), reward.rank()), false);
+            return;
+        }
         player.sendSystemMessage(Component.translatable(reward.isNew()
                 ? "summoning.simpleskills.extraction.new_chat" : "summoning.simpleskills.extraction.duplicate_chat",
                 name, reward.xp(), reward.rank()), false);

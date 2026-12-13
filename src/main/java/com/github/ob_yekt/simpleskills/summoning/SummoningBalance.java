@@ -23,8 +23,8 @@ public final class SummoningBalance {
     public record Chance(double value, List<Modifier> modifiers) {}
 
     /**
-     * Aura Drop Chance = Base + Level Bonus - Difficulty Penalty, times source multipliers, clamped.
-     * Bosses never fall below the boss floor.
+     * Aura Drop Chance = (Base + Level Bonus - Difficulty Penalty) x mob-level factor x rarity factor,
+     * times source multipliers, clamped. Bosses never fall below the boss floor.
      */
     public static Chance auraDropChance(int summoningLevel, MobProfile profile, boolean killedByShadow,
                                         boolean fromSpawner) {
@@ -36,7 +36,17 @@ public final class SummoningBalance {
         mods.add(new Modifier("summoning.simpleskills.modifier.level", levelBonus));
         mods.add(new Modifier("summoning.simpleskills.modifier.difficulty", -penalty));
 
-        double chance = (base + levelBonus - penalty) * SummoningConfig.auraChanceMultiplier;
+        double mobLevelFactor = Math.max(0.05, 1.0 - Math.max(0, profile.mobLevel() - 1)
+                * SummoningConfig.auraMobLevelReductionPerLevel * SummoningConfig.difficultyMultiplier);
+        double rarityFactor = switch (profile.tier()) {
+            case COMMON -> 1.0;
+            case UNCOMMON -> SummoningConfig.auraUncommonMultiplier;
+            case RARE -> SummoningConfig.auraRareMultiplier;
+            case ELITE -> SummoningConfig.auraEliteMultiplier;
+            case BOSS -> SummoningConfig.auraBossMultiplier;
+        };
+        double chance = (base + levelBonus - penalty) * mobLevelFactor * rarityFactor
+                * SummoningConfig.auraChanceMultiplier;
         if (killedByShadow) chance *= SummoningConfig.shadowKillAuraMultiplier;
         if (fromSpawner) chance *= SummoningConfig.spawnerAuraMultiplier;
 
@@ -47,7 +57,7 @@ public final class SummoningBalance {
     }
 
     /**
-     * Extraction Chance = Base + Level Bonus - Difficulty Penalty - Elite/Boss Penalty + Failure Bonus, clamped.
+     * Extraction Chance = Base + Summoning Bonus - Creature Power, mob-level, rarity and failure penalties.
      *
      * @param failedAttempts attempts already failed on this aura (0 for the first attempt)
      */
@@ -57,23 +67,29 @@ public final class SummoningBalance {
         double base = SummoningConfig.extractionBaseChance;
         double levelBonus = level * SummoningConfig.extractionLevelBonusPerLevel;
         double difficulty = profile.difficulty() * SummoningConfig.extractionDifficultyPenalty * SummoningConfig.difficultyMultiplier;
-        double classPenalty = profile.boss() ? SummoningConfig.extractionBossPenalty
-                : profile.elite() ? SummoningConfig.extractionElitePenalty : 0.0;
-        classPenalty *= SummoningConfig.difficultyMultiplier;
+        double mobLevelPenalty = Math.max(0, profile.mobLevel() - 1)
+                * SummoningConfig.extractionMobLevelPenaltyPerLevel * SummoningConfig.difficultyMultiplier;
+        double rarityPenalty = switch (profile.tier()) {
+            case COMMON -> 0.0;
+            case UNCOMMON -> SummoningConfig.extractionUncommonPenalty;
+            case RARE -> SummoningConfig.extractionRarePenalty;
+            case ELITE -> SummoningConfig.extractionElitePenalty;
+            case BOSS -> SummoningConfig.extractionBossPenalty;
+        } * SummoningConfig.difficultyMultiplier;
         double perFailure = level >= SummoningConfig.milestoneResonantRitual
                 ? SummoningConfig.extractionFailureBonusResonant : SummoningConfig.extractionFailureBonus;
-        double failureBonus = Math.max(0, failedAttempts) * perFailure;
+        double failurePenalty = Math.max(0, failedAttempts) * perFailure;
 
         mods.add(new Modifier("summoning.simpleskills.modifier.base", base));
         mods.add(new Modifier("summoning.simpleskills.modifier.level", levelBonus));
         mods.add(new Modifier("summoning.simpleskills.modifier.difficulty", -difficulty));
-        if (classPenalty > 0) {
-            mods.add(new Modifier(profile.boss() ? "summoning.simpleskills.modifier.boss"
-                    : "summoning.simpleskills.modifier.elite", -classPenalty));
+        if (mobLevelPenalty > 0.0) {
+            mods.add(new Modifier("summoning.simpleskills.modifier.mob_level", -mobLevelPenalty));
         }
-        if (failureBonus > 0) mods.add(new Modifier("summoning.simpleskills.modifier.failures", failureBonus));
+        if (rarityPenalty > 0.0) mods.add(new Modifier("summoning.simpleskills.modifier." + profile.tier().id(), -rarityPenalty));
+        if (failurePenalty > 0) mods.add(new Modifier("summoning.simpleskills.modifier.failures", -failurePenalty));
 
-        double chance = clamp(base + levelBonus - difficulty - classPenalty + failureBonus,
+        double chance = clamp(base + levelBonus - difficulty - mobLevelPenalty - rarityPenalty - failurePenalty,
                 SummoningConfig.extractionMinChance, SummoningConfig.extractionMaxChance);
         return new Chance(chance, mods);
     }
@@ -108,26 +124,26 @@ public final class SummoningBalance {
     public record SummonStats(double maxHealth, double attackDamage, double movementSpeed, double armor,
                               boolean shadowBolt, boolean regeneration, boolean lifesteal) {}
 
-    /** Overall stat multiplier from profession level, duplicate rank and late milestones. */
+    /** Bonus multiplier on top of the captured creature's stats: duplicate rank and the Monarch milestone. */
     public static double statScale(int summoningLevel, int rank) {
         int level = clampLevel(summoningLevel);
-        double scale = SummoningConfig.summonLevelScaleBase + level * SummoningConfig.summonLevelScalePerLevel;
-        scale *= 1.0 + Math.max(0, rank) * SummoningConfig.summonRankBonusPerRank;
+        double scale = 1.0 + Math.max(0, rank) * SummoningConfig.summonRankBonusPerRank;
         if (level >= SummoningConfig.milestoneMonarch) scale *= 1.0 + SummoningConfig.monarchStatBonus;
         return scale;
     }
 
     /**
-     * Health and damage use soft caps (floor + span * x / (x + halfPoint)), so a captured boss is stronger
-     * than a chicken but never anywhere near its original boss strength.
+     * Health and damage are the exact values of the creature that was killed, so its natural level and rarity
+     * carry over; duplicate rank and late milestones multiply on top.
      */
     public static SummonStats summonStats(int summoningLevel, ShadowRecord record, double originalSpeed) {
         int level = clampLevel(summoningLevel);
         double scale = statScale(level, record.rank());
-        double health = SummoningConfig.summonHealthFloor + SummoningConfig.summonHealthSpan
-                * (record.maxHealth() / (record.maxHealth() + SummoningConfig.summonHealthHalfPoint));
-        double damage = SummoningConfig.summonDamageFloor + SummoningConfig.summonDamageSpan
-                * (record.attack() / (record.attack() + SummoningConfig.summonDamageHalfPoint));
+        ShadowTier tier = ShadowTier.byId(record.tier());
+        double health = Math.max(1.0, record.maxHealth());
+        double damage = record.attack() > 0.0 ? record.attack()
+                : SummoningConfig.summonPassiveDamageFloor * (record.wildVariant()
+                        ? WorldMobScaling.damageStatMultiplier(record.mobLevel(), tier) : 1.0);
         double damageScale = scale;
         if (level >= SummoningConfig.milestoneSovereign) damageScale *= 1.0 + SummoningConfig.sovereignDamageBonus;
         double speed = Math.max(SummoningConfig.summonMinSpeed, originalSpeed * SummoningConfig.summonSpeedMultiplier);
@@ -184,6 +200,11 @@ public final class SummoningBalance {
     public static int shadowLevel(double power, int rank) {
         int base = (int) Math.round(1.5 * Math.sqrt(Math.max(0.0, power)));
         return Math.max(1, Math.min(MAX_LEVEL, base + Math.max(0, rank)));
+    }
+
+    /** A captured shadow keeps its source mob level; absorbed duplicates add one level each. */
+    public static int shadowLevel(int mobLevel, int rank) {
+        return Math.max(1, Math.min(MAX_LEVEL, Math.max(1, mobLevel) + Math.max(0, rank)));
     }
 
     /** Lowest Summoning level whose first extraction attempt reaches {@code recommendedExtractionChance}. */

@@ -1,6 +1,8 @@
 package com.github.ob_yekt.simpleskills.summoning;
 
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
+import java.util.List;
+import net.minecraft.network.chat.Component;
 
 /**
  * Extra render-state data that turns any living-entity render state into a shadow. Stored on the state
@@ -16,6 +18,8 @@ public final class ShadowRenderData {
 
     /** Optional visuals overriding the appearance's own (the aura's ghost look). */
     public static final RenderStateDataKey<ShadowAppearanceVisuals> VISUALS = RenderStateDataKey.create(() -> "simpleskills:shadow_visuals");
+    /** Target details or the level plate for a native mob shadow. */
+    public static final RenderStateDataKey<List<Component>> WORLD_LABEL = RenderStateDataKey.create(() -> "simpleskills:mob_label");
 
     private ShadowRenderData() {}
 }

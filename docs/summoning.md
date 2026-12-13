@@ -11,7 +11,9 @@ max level 99, same XP curve). Every number below lives in `config/simpleskills/s
    (600 s from level 75). Only the killer can use it (`aura_owner_only`).
 3. Right-click → **Extraction screen**: 3 attempts, each rolled on the server against the chance shown.
 4. Success → absorption cinematic → "SHADOW EXTRACTED!" banner → the shadow is added to the
-   **Shadow Grimoire**. A duplicate raises the shadow's rank (max 10) and gives 35 % of the XP instead.
+   **Shadow Grimoire**. A duplicate always raises the shadow's rank (max 10) and gives 35 % of the XP instead;
+   when the copy is stronger (higher natural level, or the same level and higher Power) its health, attack, rarity
+   and level replace the stored ones together. The extraction screen says beforehand which of the two happens.
 5. Equip a shadow in the Grimoire and summon it with Z. Z again dismisses it, or, when the shadow is
    more than 8 blocks away (`recall_distance`), recalls it to you instead.
 
@@ -36,7 +38,9 @@ max level 99, same XP curve). Every number below lives in `config/simpleskills/s
 ## Shadow level and recommended level
 
 ```
-shadow level      = clamp(round(1.5 * sqrt(power)) + rank, 1, 99)      // rank = duplicates absorbed
+shadow level      = clamp(mobLevel + rank, 1, 99)     // mobLevel = natural level of the creature (1 if none)
+                                                      // rank = duplicates absorbed
+creature level    = round(1.5 * sqrt(power)), shown for creatures without a natural level
 recommended level = lowest Summoning level whose first-attempt chance >= 40 %
                     (`recommended_extraction_chance`; 99 if never reached)
 ```
@@ -52,10 +56,24 @@ boss       = #simpleskills:summoning/bosses (includes #c:bosses)
 tier       = boss → BOSS, elite → ELITE, power >= 200 → ELITE, >= 80 → RARE, >= 30 → UNCOMMON, else COMMON
 ```
 
+Natural variants (World Danger scaling) keep their rolled rarity and level instead: maxHealth and attack are
+the scaled values the creature really has, and creatures without an attack attribute use the 4-point
+fallback scaled the same way. The boss attack minimum only feeds the score.
+
+Natural variant stats (applied once at spawn; projectile, explosion and sonic boom damage scale live):
+
+```
+health = base * (1 + (level - 1) * 0.02) * rarity size (Common 1, Uncommon 1.2, Rare 1.4, Elite 1.6, Boss 1.8)
+damage = base * (1 + (level - 1) * 0.025) * rarity damage (Common 1, Uncommon 1.25, Rare 1.5, Elite 1.85, Boss 2.3)
+         // level 99 Common x3.45, level 99 Boss x7.9; mobs saved with the old curve are migrated on load
+```
+
 ## Aura Drop Chance
 
 ```
 chance = (0.06 + level * 0.001 - difficulty * 0.08 * difficultyMultiplier) * auraChanceMultiplier
+chance *= max(0.05, 1 - (mobLevel - 1) * 0.004 * difficultyMultiplier)      // natural mob level
+chance *= rarity: Common 1, Uncommon 0.85, Rare 0.70, Elite 0.55, Boss 0.40
 chance *= 0.5   if the killer was a shadow
 chance *= 0.25  if the victim came from a spawner / trial spawner
 clamp to [0.005, 0.35]; bosses never below 0.15
@@ -66,8 +84,9 @@ clamp to [0.005, 0.35]; bosses never below 0.15
 ```
 chance = 0.50 + level * 0.0045
        - difficulty * 0.55 * difficultyMultiplier
-       - (boss ? 0.15 : elite ? 0.10 : 0) * difficultyMultiplier
-       + failedAttempts * (level >= 45 ? 0.08 : 0.05)
+       - (mobLevel - 1) * 0.001 * difficultyMultiplier
+       - rarity (Uncommon 0.02, Rare 0.05, Elite 0.10, Boss 0.15) * difficultyMultiplier
+       - failedAttempts * (level >= 45 ? 0.08 : 0.05)
 clamp to [0.03, 0.95]  (hard cap 0.99), rounded to 0.1 % — the rounded value is both shown and rolled
 ```
 
@@ -89,9 +108,10 @@ and +192 for the kill (Mob Power 32 x 6).
 ## Summon stats
 
 ```
-scale  = (0.70 + 0.008 * level) * (1 + 0.03 * rank) * (level >= 99 ? 1.20 : 1)
-health = (20 + 140 * h / (h + 60)) * scale            // h = original max health (soft cap)
-damage = (3 + 16 * a / (a + 12)) * scale * (level >= 85 ? 1.15 : 1)
+scale  = (1 + 0.03 * rank) * (level >= 99 ? 1.20 : 1)
+health = h * scale     // h = max health of the creature that was killed (natural level and rarity included)
+damage = a * scale * (level >= 85 ? 1.15 : 1)
+         // a = its attack damage; creatures without one use 2, scaled by their natural level and rarity
 speed  = max(0.28, originalSpeed * 1.15); armor = 0.1 * level
 cooldown after death = max(15, 60 - 0.4 * level) s, halved from level 70; 2 s after a dismiss
 follow: teleports to the owner beyond 20 blocks or when stuck for 3 s; Z recalls it beyond 8 blocks

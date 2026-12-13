@@ -4,6 +4,11 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "AgilityXPMixin",
+    "MobGoalSelectorAccessor",
+    "ShadowSummonMobMixin",
+    "ShadowSummonEntityPolicyMixin",
+    "ShadowSummonLivingEntityMixin",
+    "WorldMobDamageScalingMixin",
     "SummoningSpawnerOriginMixin",
     "AgilityDashIFrameMixin",
     "SlayingMixin",
@@ -106,6 +111,7 @@
   },
   "priority": 900,
   "client": [
+    "ShadowSummonMobRendererMixin",
     "RuneMiningClientMixin",
     "RuneOreDestroyProgressMixin",
     "RuneItemModelResolverMixin",

@@ -76,11 +76,20 @@ public final class ShadowAuraEntity extends Entity {
     /** Displayed creature level (label "Elite Shadow Wolf (Level 24)"). */
     private static final EntityDataAccessor<Integer> DATA_LEVEL =
             SynchedEntityData.defineId(ShadowAuraEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_MOB_LEVEL =
+            SynchedEntityData.defineId(ShadowAuraEntity.class, EntityDataSerializers.INT);
+    /** Creature max health and attack, synced for the label; the server keeps the exact values below. */
+    private static final EntityDataAccessor<Float> DATA_MAX_HEALTH =
+            SynchedEntityData.defineId(ShadowAuraEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_ATTACK =
+            SynchedEntityData.defineId(ShadowAuraEntity.class, EntityDataSerializers.FLOAT);
 
     // ----- server state -----
     private UUID ownerUuid;
     private double maxHealth = 1.0;
     private double attack = 0.0;
+    private int mobLevel = 1;
+    private boolean wildVariant;
     private int lifeTicks;
     private int maxLifeTicks = 6000;
     private boolean resolved;
@@ -101,9 +110,11 @@ public final class ShadowAuraEntity extends Entity {
         aura.setPos(pos.x, pos.y + 0.05, pos.z);
         aura.entityData.set(DATA_MOB, EntityType.getKey(mobType).toString());
         aura.entityData.set(DATA_TIER, profile.tier().ordinal());
-        aura.entityData.set(DATA_LEVEL, SummoningBalance.shadowLevel(profile.power(), 0));
-        aura.maxHealth = profile.maxHealth();
-        aura.attack = profile.attack();
+        aura.entityData.set(DATA_LEVEL, SummoningBalance.shadowLevel(profile.mobLevel(), 0));
+        aura.entityData.set(DATA_MOB_LEVEL, profile.mobLevel());
+        aura.setCreatureStats(profile.maxHealth(), profile.attack());
+        aura.mobLevel = profile.mobLevel();
+        aura.wildVariant = profile.wildVariant();
         aura.ownerUuid = owner;
         aura.maxLifeTicks = lifetimeTicks;
         aura.setPhase(PHASE_RISING);
@@ -118,7 +129,10 @@ public final class ShadowAuraEntity extends Entity {
                 .define(DATA_TIER, 0)
                 .define(DATA_ATTEMPTS, 0)
                 .define(DATA_ABSORBER, -1)
-                .define(DATA_LEVEL, 1);
+                .define(DATA_LEVEL, 1)
+                .define(DATA_MOB_LEVEL, 1)
+                .define(DATA_MAX_HEALTH, 1.0F)
+                .define(DATA_ATTACK, 0.0F);
     }
 
     // =====================================================================================
@@ -143,6 +157,14 @@ public final class ShadowAuraEntity extends Entity {
         return entityData.get(DATA_LEVEL);
     }
 
+    public int mobLevel() {
+        return entityData.get(DATA_MOB_LEVEL);
+    }
+
+    public boolean wildVariant() {
+        return wildVariant;
+    }
+
     public int phase() {
         return entityData.get(DATA_PHASE);
     }
@@ -165,11 +187,18 @@ public final class ShadowAuraEntity extends Entity {
     }
 
     public double maxHealth() {
-        return maxHealth;
+        return level().isClientSide() ? entityData.get(DATA_MAX_HEALTH) : maxHealth;
     }
 
     public double attack() {
-        return attack;
+        return level().isClientSide() ? entityData.get(DATA_ATTACK) : attack;
+    }
+
+    private void setCreatureStats(double health, double damage) {
+        maxHealth = health;
+        attack = damage;
+        entityData.set(DATA_MAX_HEALTH, (float) health);
+        entityData.set(DATA_ATTACK, (float) damage);
     }
 
     public boolean isResolved() {
@@ -329,6 +358,8 @@ public final class ShadowAuraEntity extends Entity {
         output.putInt("Tier", entityData.get(DATA_TIER));
         output.putInt("Attempts", attemptsUsed());
         output.putInt("Level", shadowLevel());
+        output.putInt("MobLevel", mobLevel());
+        output.putBoolean("WildVariant", wildVariant);
         output.putDouble("MaxHealth", maxHealth);
         output.putDouble("Attack", attack);
         output.putInt("Life", lifeTicks);
@@ -341,11 +372,13 @@ public final class ShadowAuraEntity extends Entity {
         entityData.set(DATA_MOB, input.getStringOr("Mob", "minecraft:pig"));
         entityData.set(DATA_TIER, input.getIntOr("Tier", 0));
         entityData.set(DATA_ATTEMPTS, input.getIntOr("Attempts", 0));
-        maxHealth = input.getDoubleOr("MaxHealth", 1.0);
-        attack = input.getDoubleOr("Attack", 0.0);
+        setCreatureStats(input.getDoubleOr("MaxHealth", 1.0), input.getDoubleOr("Attack", 0.0));
+        mobLevel = Math.max(1, Math.min(99, input.getIntOr("MobLevel", 1)));
+        wildVariant = input.getBooleanOr("WildVariant", false);
+        entityData.set(DATA_MOB_LEVEL, mobLevel);
         int savedLevel = input.getIntOr("Level", 0);
         if (savedLevel <= 0) {
-            savedLevel = mobType().map(t -> SummoningBalance.shadowLevel(MobPowerEvaluator.evaluate(t, maxHealth, attack).power(), 0)).orElse(1);
+            savedLevel = mobLevel;
         }
         entityData.set(DATA_LEVEL, savedLevel);
         lifeTicks = input.getIntOr("Life", 0);

@@ -1,6 +1,7 @@
 package com.github.ob_yekt.simpleskills.mixin;
 
 import com.github.ob_yekt.simpleskills.summoning.SummoningManager;
+import com.github.ob_yekt.simpleskills.summoning.WorldMobScaling;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Mob;
@@ -23,6 +24,16 @@ public abstract class SummoningSpawnerOriginMixin {
                                                CallbackInfoReturnable<SpawnGroupData> cir) {
         if (reason == EntitySpawnReason.SPAWNER || reason == EntitySpawnReason.TRIAL_SPAWNER) {
             ((Mob) (Object) this).addTag(SummoningManager.SPAWNER_TAG);
+        }
+    }
+
+    @Inject(method = "finalizeSpawn", at = @At("TAIL"))
+    private void simpleskills$applyNaturalMobVariant(ServerLevelAccessor level, DifficultyInstance difficulty,
+                                                      EntitySpawnReason reason, SpawnGroupData groupData,
+                                                      CallbackInfoReturnable<SpawnGroupData> cir) {
+        if ((reason == EntitySpawnReason.NATURAL || reason == EntitySpawnReason.CHUNK_GENERATION)
+                && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            WorldMobScaling.queueNaturalVariant((Mob) (Object) this, serverLevel);
         }
     }
 }

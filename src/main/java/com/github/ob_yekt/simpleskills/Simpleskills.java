@@ -138,6 +138,7 @@ public class Simpleskills implements ModInitializer {
 		PrayerManager.registerPayloads();
 		SeraphicElytraBoostPayload.registerPayloads();
 		com.github.ob_yekt.simpleskills.summoning.SummoningManager.registerPayloads();
+		com.github.ob_yekt.simpleskills.summoning.WorldMobScaling.register();
 		PrayerVfxEntity.register();
 		SimpleskillsCommands.registerCommands();
 		IronmanManager.init();

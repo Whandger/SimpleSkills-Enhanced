@@ -63,7 +63,7 @@ import org.jspecify.annotations.Nullable;
  * appearance is the captured creature's model, rendered client-side with the selected shadow style.
  * Original special states (boss phases, invulnerability, explosions, projectiles) are never copied.
  */
-public final class ShadowSummonEntity extends PathfinderMob implements OwnableEntity {
+public final class ShadowSummonEntity extends PathfinderMob implements OwnableEntity, ShadowSummonAccess {
     public static final EntityType<ShadowSummonEntity> TYPE = registerType();
 
     private static final EntityDataAccessor<String> DATA_MOB =
@@ -152,13 +152,13 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
         this.entityData.set(DATA_MOB, EntityType.getKey(mob).toString());
         this.entityData.set(DATA_APPEARANCE, ShadowAppearance.byId(record.appearance()).ordinal());
         this.entityData.set(DATA_SUMMON_TIME, level().getGameTime());
-        this.entityData.set(DATA_LEVEL, SummoningBalance.shadowLevel(record.power(), record.rank()));
+        this.entityData.set(DATA_LEVEL, SummoningBalance.shadowLevel(record.mobLevel(), record.rank()));
         this.entityData.set(DATA_OWNER_NAME, owner.getName().getString());
         this.mimicType = mob;
         this.ranged = SummoningTags.ranged(mob);
         SummoningTags.Movement kind = SummoningTags.movement(mob);
         this.entityData.set(DATA_MOVEMENT, kind.ordinal());
-        this.entityData.set(DATA_SCALE, computeScale(mob));
+        this.entityData.set(DATA_SCALE, computeScale(mob, ShadowTier.byId(record.tier())));
         applyMovement(kind);
         this.moisture = maxMoisture();
         refreshDimensions();
@@ -183,11 +183,12 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
     }
 
     /** Huge creatures (bosses) are shrunk so their shadow fits beside the player. */
-    private static float computeScale(EntityType<?> mob) {
+    private static float computeScale(EntityType<?> mob, ShadowTier tier) {
         EntityDimensions dims = mob.getDimensions();
-        double scale = Math.min(1.0, Math.min(SummoningConfig.summonMaxWidth / Math.max(0.1, dims.width()),
-                SummoningConfig.summonMaxHeight / Math.max(0.1, dims.height())));
-        return (float) Math.max(0.15, scale);
+        double maxScale = Math.min(
+                SummoningConfig.summonMaxWidth / Math.max(0.1, dims.width()),
+                SummoningConfig.summonMaxHeight / Math.max(0.1, dims.height()));
+        return (float) Math.max(0.15, Math.min(WorldMobScaling.sizeMultiplier(tier), maxScale));
     }
 
     private void applyMovement(SummoningTags.Movement kind) {
@@ -325,6 +326,28 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
 
     public UUID ownerUuid() {
         return ownerUuid;
+    }
+
+    @Override public boolean simpleskills$isShadowSummon() { return true; }
+    @Override public String simpleskills$mobId() { return mobId(); }
+    @Override public ShadowAppearance simpleskills$appearance() { return appearance(); }
+    @Override public void simpleskills$setAppearance(ShadowAppearance appearance) { setAppearance(appearance); }
+    @Override public int simpleskills$shadowLevel() { return shadowLevel(); }
+    @Override public UUID simpleskills$ownerUuid() { return ownerUuid(); }
+    @Override public String simpleskills$ownerName() { return ownerName(); }
+    @Override public ServerPlayer simpleskills$ownerPlayer() { return ownerPlayer(); }
+    @Override public SummoningTags.Movement simpleskills$movement() { return movement(); }
+    @Override public float simpleskills$moisture() { return moisture(); }
+    @Override public void simpleskills$setMoisture(float value) {
+        moisture = Mth.clamp(Math.round(value * maxMoisture()), 0, maxMoisture());
+        entityData.set(DATA_MOISTURE, value);
+    }
+    @Override public boolean simpleskills$regeneration() { return regeneration; }
+    @Override public boolean simpleskills$lifesteal() { return lifesteal; }
+    @Override public boolean simpleskills$shadowBolt() { return shadowBolt; }
+    @Override public void simpleskills$configure(ServerPlayer owner, EntityType<?> mob, ShadowRecord record,
+                                                int summoningLevel, double originalSpeed) {
+        setup(owner, mob, record, summoningLevel, originalSpeed);
     }
 
     public @Nullable ServerPlayer ownerPlayer() {
