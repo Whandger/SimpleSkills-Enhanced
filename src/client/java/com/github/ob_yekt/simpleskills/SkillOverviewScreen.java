@@ -64,7 +64,7 @@ public final class SkillOverviewScreen extends Screen {
 
     private record Config(boolean fishingFight, boolean fishingSpeedBonus, int dashUnlockedAt,
                           int doubleJumpUnlockedAt, double[] smithing, double[] cooking,
-                          double[] craftingDurability, double[] craftingRecovery, double[] alchemy) {}
+                          double[] craftingDurability, double[] craftingRecovery, JsonObject summoning) {}
 
     private record Entry(String id, String name, int level, boolean max, double progress,
                          String xpText, String rank, List<String> buffs, ItemStack icon) {}
@@ -182,7 +182,8 @@ public final class SkillOverviewScreen extends Screen {
                 table(c, "cooking", 1.0),
                 table(c, "crafting_durability", 1.0),
                 table(c, "crafting_recovery", 0.0),
-                table(c, "alchemy", 1.0));
+                c != null && c.has("summoning") && c.get("summoning").isJsonObject()
+                        ? c.getAsJsonObject("summoning") : new JsonObject());
     }
 
     private static double[] table(JsonObject c, String key, double fallback) {
@@ -532,19 +533,35 @@ public final class SkillOverviewScreen extends Screen {
                             SkillOverviewText.get("gui.simpleskills.tab.food_nutrition_saturation"), food));
                 }
             }
-            case "alchemy" -> {
-                double current = cfg.alchemy()[safe];
-                int next = nextStep(cfg.alchemy(), safe);
-                String label = SkillOverviewText.get("gui.simpleskills.tab.alchemy_potion_duration");
-                if (current > 1.0) {
-                    out.append(String.format(Locale.US, "   §8↳ §7%s: §a+%.0f%%\n", label, (current - 1.0) * 100.0));
-                } else {
-                    out.append(String.format("   §8↳ §7%s: %s\n", label, lockedAt(next < 0 ? 25 : next)));
+            case "summoning" -> {
+                JsonObject sum = cfg.summoning();
+                double aura = sum.has("aura_bonus") ? sum.get("aura_bonus").getAsDouble() : 0.0;
+                double extraction = sum.has("extraction_bonus") ? sum.get("extraction_bonus").getAsDouble() : 0.0;
+                double statScale = sum.has("stat_scale") ? sum.get("stat_scale").getAsDouble() : 1.0;
+                double cooldown = sum.has("cooldown_seconds") ? sum.get("cooldown_seconds").getAsDouble() : 0.0;
+                out.append(String.format(Locale.US, "   §8↳ §7%s: §a+%.2f%%\n",
+                        SkillOverviewText.get("gui.simpleskills.tab.summoning_aura_bonus"), aura * 100.0));
+                out.append(String.format(Locale.US, "   §8↳ §7%s: §a+%.1f%%\n",
+                        SkillOverviewText.get("gui.simpleskills.tab.summoning_extraction_bonus"), extraction * 100.0));
+                out.append(String.format(Locale.US, "   §8↳ §7%s: §ax%.2f\n",
+                        SkillOverviewText.get("gui.simpleskills.tab.summoning_stat_scale"), statScale));
+                out.append(String.format(Locale.US, "   §8↳ §7%s: §a%.0fs\n",
+                        SkillOverviewText.get("gui.simpleskills.tab.summoning_cooldown"), cooldown));
+                if (sum.has("milestones") && sum.get("milestones").isJsonArray()) {
+                    for (JsonElement element : sum.getAsJsonArray("milestones")) {
+                        JsonObject milestone = element.getAsJsonObject();
+                        int at = milestone.get("level").getAsInt();
+                        if (at > safe) {
+                            out.append("   §8↳ §7").append(SkillOverviewText.get("gui.simpleskills.tab.next_unlock"))
+                               .append(": ").append(rankColor(at))
+                               .append(SkillOverviewText.get(milestone.get("key").getAsString()))
+                               .append(" ").append(lockedAt(at)).append("\n");
+                            break;
+                        }
+                    }
                 }
-                if (next >= 0) {
-                    out.append("   §8↳ §7").append(SkillOverviewText.format("gui.simpleskills.tab.next_bonus",
-                            next, (cfg.alchemy()[next] - 1.0) * 100.0)).append("\n");
-                }
+                out.append("   §8↳ §7").append(SkillOverviewText.format("gui.simpleskills.tab.summoning_grimoire_hint",
+                        Keybinds.OPEN_SHADOW_GRIMOIRE_KEY.getTranslatedKeyMessage().getString())).append("\n");
             }
             case "prayer" -> {
                 out.append(String.format(Locale.US, "   §8↳ §7%s: §a+%.1f%%\n",
@@ -834,7 +851,7 @@ public final class SkillOverviewScreen extends Screen {
             case "slaying" -> Items.DIAMOND_SWORD;
             case "ranged" -> Items.BOW;
             case "enchanting" -> Items.ENCHANTING_TABLE;
-            case "alchemy" -> Items.BREWING_STAND;
+            case "summoning" -> Items.ECHO_SHARD;
             case "smithing" -> Items.ANVIL;
             case "cooking" -> Items.SMOKER;
             case "crafting" -> Items.CRAFTING_TABLE;

@@ -25,7 +25,7 @@ public final class RankTitleManager {
 
     private static final List<Skills> TEN_RANK_SKILLS = List.of(
             Skills.MINING, Skills.WOODCUTTING, Skills.FARMING, Skills.SLAYING, Skills.RANGED,
-            Skills.DEFENSE, Skills.ALCHEMY, Skills.SMITHING, Skills.COOKING, Skills.CRAFTING, Skills.PRAYER);
+            Skills.DEFENSE, Skills.SUMMONING, Skills.SMITHING, Skills.COOKING, Skills.CRAFTING, Skills.PRAYER);
     private static final int[] FISHING_RANK_LEVELS = {1, 25, 50, 75, 99};
     private static final String[] FISHING_RANK_KEYS = {"novice", "journeyman", "artisan", "expert", "grandmaster"};
 

@@ -1,0 +1,33 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:skeleton",
+    "minecraft:stray",
+    "minecraft:bogged",
+    {
+      "id": "minecraft:parched",
+      "required": false
+    },
+    "minecraft:blaze",
+    "minecraft:ghast",
+    "minecraft:pillager",
+    "minecraft:piglin",
+    "minecraft:witch",
+    "minecraft:evoker",
+    "minecraft:illusioner",
+    "minecraft:shulker",
+    "minecraft:breeze",
+    "minecraft:snow_golem",
+    "minecraft:wither",
+    "minecraft:ender_dragon",
+    "minecraft:llama",
+    "minecraft:trader_llama",
+    "minecraft:guardian",
+    "minecraft:elder_guardian",
+    "minecraft:drowned",
+    "simpleskills:aetherial_harpy",
+    "simpleskills:aetherial_wisp",
+    "simpleskills:celestial_seraphim",
+    "simpleskills:abyssal_fallen_king"
+  ]
+}

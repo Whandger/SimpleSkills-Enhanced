@@ -101,6 +101,7 @@ public class SimpleskillsClient implements ClientModInitializer {
         AbyssThemeMusic.register();
         AbyssAmbience.register();
         CrimsonBlightClient.register();
+        com.github.ob_yekt.simpleskills.summoning.SummoningClient.register();
         MenuScreens.register(CelestialAltarContent.MENU_TYPE, CelestialAltarScreen::new);
         MenuScreens.register(OreGrinderContent.MENU_TYPE, OreGrinderScreen::new);
         MenuScreens.register(AbyssContent.ABYSSAL_CHEST_MENU_TYPE, AbyssalChestScreen::new);

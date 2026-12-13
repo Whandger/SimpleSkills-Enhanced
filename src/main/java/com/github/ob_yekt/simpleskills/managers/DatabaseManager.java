@@ -25,6 +25,11 @@ public class DatabaseManager {
     private static final List<String> SKILLS = Arrays.stream(Skills.values())
             .map(Skills::getId)
             .toList();
+    private static final Set<String> ACTIVE_SKILLS = Set.copyOf(SKILLS);
+    /** SQL list of the active skill ids, e.g. 'MINING','WOODCUTTING' (enum names only, safe to inline). */
+    private static final String ACTIVE_SKILLS_SQL = SKILLS.stream()
+            .map(id -> "'" + id + "'")
+            .collect(java.util.stream.Collectors.joining(","));
     private static final List<String> PRAYER_SPECIALIZATIONS = List.of("divine", "unholy", "elementalist");
     private static DatabaseManager instance;
     private Connection connection;
@@ -184,6 +189,31 @@ public class DatabaseManager {
             // Uma roda só para todas as escolas. As colunas por escola (prayer_loadout_<escola> e
             // prayer_active_slot_<escola>) são de versões anteriores: se a coluna atual estiver vazia,
             // ela recebe a roda da escola atual do jogador (ou a primeira preenchida).
+            // Summoning replaced Alchemy. Every known player gets a SUMMONING row at level 1; the old ALCHEMY
+            // rows are intentionally left untouched (never converted, never deleted, never loaded).
+            stmt.execute("INSERT OR IGNORE INTO player_skills (player_uuid, skill_id, xp, level) "
+                    + "SELECT player_uuid, 'SUMMONING', 0, 1 FROM players");
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS player_shadows (
+                    player_uuid TEXT NOT NULL,
+                    mob_id TEXT NOT NULL,
+                    appearance TEXT NOT NULL DEFAULT 'void',
+                    power REAL NOT NULL DEFAULT 0,
+                    max_health REAL NOT NULL DEFAULT 1,
+                    attack REAL NOT NULL DEFAULT 0,
+                    tier TEXT NOT NULL DEFAULT 'common',
+                    captured_level INTEGER NOT NULL DEFAULT 1,
+                    captured_at INTEGER NOT NULL DEFAULT 0,
+                    kills INTEGER NOT NULL DEFAULT 0,
+                    shadow_rank INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (player_uuid, mob_id)
+                )
+            """);
+            try {
+                stmt.execute("ALTER TABLE players ADD COLUMN equipped_shadow TEXT DEFAULT NULL");
+            } catch (SQLException ignored) {
+                // Column likely exists; ignore
+            }
             for (String id : PRAYER_SPECIALIZATIONS) {
                 try {
                     stmt.execute("ALTER TABLE players ADD COLUMN prayer_loadout_" + id + " TEXT DEFAULT NULL");
@@ -315,9 +345,18 @@ public class DatabaseManager {
             try (ResultSet result = statement.executeQuery()) {
                 while (result.next()) {
                     String skillId = result.getString("skill_id");
+                    // Rows of retired skills (e.g. the old ALCHEMY profession) stay in the database untouched,
+                    // but are never loaded into gameplay: they must not count toward totals or prestige.
+                    if (!ACTIVE_SKILLS.contains(skillId)) continue;
                     int xp = result.getInt("xp");
                     int level = result.getInt("level");
                     skills.put(skillId, new SkillData(xp, level));
+                }
+            }
+            // Players created before a profession existed (e.g. Summoning) start it at level 1.
+            if (!skills.isEmpty()) {
+                for (String skill : SKILLS) {
+                    skills.putIfAbsent(skill, new SkillData(0, 1));
                 }
             }
             skillCache.put(playerUuid, skills);
@@ -794,7 +833,7 @@ public class DatabaseManager {
         if (totalLevelCache.containsKey(playerUuid)) {
             return totalLevelCache.get(playerUuid);
         }
-        String sql = "SELECT SUM(level) as total_level FROM player_skills WHERE player_uuid = ?";
+        String sql = "SELECT SUM(level) as total_level FROM player_skills WHERE player_uuid = ? AND skill_id IN (" + ACTIVE_SKILLS_SQL + ")";
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, playerUuid);
@@ -890,10 +929,11 @@ public class DatabaseManager {
                 GROUP BY uuid
             )
         ) n ON p.player_uuid = n.uuid
+        WHERE ps.skill_id IN (%s)
         GROUP BY p.player_uuid
         ORDER BY p.prestige DESC, total_level DESC
         LIMIT ?
-    """;
+    """.formatted(ACTIVE_SKILLS_SQL);
 
         List<LeaderboardEntry> leaderboard = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -970,11 +1010,11 @@ public class DatabaseManager {
                 GROUP BY uuid
             )
         ) n ON p.player_uuid = n.uuid
-        WHERE p.is_ironman = 1
+        WHERE p.is_ironman = 1 AND ps.skill_id IN (%s)
         GROUP BY p.player_uuid
         ORDER BY p.prestige DESC, total_level DESC
         LIMIT ?
-    """;
+    """.formatted(ACTIVE_SKILLS_SQL);
 
         List<LeaderboardEntry> leaderboard = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -1020,6 +1060,133 @@ public class DatabaseManager {
         if (connection == null) {
             Simpleskills.LOGGER.error("No database connection available.");
             throw new DatabaseException("No database connection available", null);
+        }
+    }
+
+    // =====================================================================================
+    // Summoning: shadow collection
+    // =====================================================================================
+
+    public List<com.github.ob_yekt.simpleskills.summoning.ShadowRecord> getShadows(String playerUuid) {
+        checkConnection();
+        String sql = "SELECT mob_id, appearance, power, max_health, attack, tier, captured_level, captured_at, kills, shadow_rank "
+                + "FROM player_shadows WHERE player_uuid = ? ORDER BY captured_at ASC";
+        List<com.github.ob_yekt.simpleskills.summoning.ShadowRecord> out = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, playerUuid);
+            try (ResultSet r = statement.executeQuery()) {
+                while (r.next()) {
+                    out.add(readShadow(r));
+                }
+            }
+        } catch (SQLException e) {
+            Simpleskills.LOGGER.error("Failed to load shadows for UUID {}: {}", playerUuid, e.getMessage());
+            throw new DatabaseException("Failed to load shadows", e);
+        }
+        return out;
+    }
+
+    public com.github.ob_yekt.simpleskills.summoning.ShadowRecord getShadow(String playerUuid, String mobId) {
+        checkConnection();
+        String sql = "SELECT mob_id, appearance, power, max_health, attack, tier, captured_level, captured_at, kills, shadow_rank "
+                + "FROM player_shadows WHERE player_uuid = ? AND mob_id = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, playerUuid);
+            statement.setString(2, mobId);
+            try (ResultSet r = statement.executeQuery()) {
+                return r.next() ? readShadow(r) : null;
+            }
+        } catch (SQLException e) {
+            Simpleskills.LOGGER.error("Failed to load shadow {} for UUID {}: {}", mobId, playerUuid, e.getMessage());
+            throw new DatabaseException("Failed to load shadow", e);
+        }
+    }
+
+    private static com.github.ob_yekt.simpleskills.summoning.ShadowRecord readShadow(ResultSet r) throws SQLException {
+        return new com.github.ob_yekt.simpleskills.summoning.ShadowRecord(
+                r.getString("mob_id"), r.getString("appearance"), r.getDouble("power"),
+                r.getDouble("max_health"), r.getDouble("attack"), r.getString("tier"),
+                r.getInt("captured_level"), r.getLong("captured_at"), r.getInt("kills"), r.getInt("shadow_rank"));
+    }
+
+    /**
+     * Adds a new shadow, or absorbs a duplicate into the existing one. Runs as one SQL statement, so two
+     * concurrent extractions of the same creature can never create two rows.
+     *
+     * @return true when the shadow was new, false when it was a duplicate
+     */
+    public boolean addOrAbsorbShadow(String playerUuid, com.github.ob_yekt.simpleskills.summoning.ShadowRecord record,
+                                     int maxRank) {
+        checkConnection();
+        boolean existed = getShadow(playerUuid, record.mobId()) != null;
+        String sql = """
+            INSERT INTO player_shadows (player_uuid, mob_id, appearance, power, max_health, attack, tier,
+                                        captured_level, captured_at, kills, shadow_rank)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)
+            ON CONFLICT(player_uuid, mob_id) DO UPDATE SET
+                shadow_rank = MIN(shadow_rank + 1, ?),
+                power = MAX(power, excluded.power),
+                max_health = MAX(max_health, excluded.max_health),
+                attack = MAX(attack, excluded.attack),
+                tier = CASE WHEN excluded.power > power THEN excluded.tier ELSE tier END
+        """;
+        try (PreparedStatement s = connection.prepareStatement(sql)) {
+            s.setString(1, playerUuid);
+            s.setString(2, record.mobId());
+            s.setString(3, record.appearance());
+            s.setDouble(4, record.power());
+            s.setDouble(5, record.maxHealth());
+            s.setDouble(6, record.attack());
+            s.setString(7, record.tier());
+            s.setInt(8, record.capturedLevel());
+            s.setLong(9, record.capturedAt());
+            s.setInt(10, maxRank);
+            s.executeUpdate();
+        } catch (SQLException e) {
+            Simpleskills.LOGGER.error("Failed to store shadow {} for UUID {}: {}", record.mobId(), playerUuid, e.getMessage());
+            throw new DatabaseException("Failed to store shadow", e);
+        }
+        return !existed;
+    }
+
+    public void setShadowAppearance(String playerUuid, String mobId, String appearance) {
+        executeShadowUpdate("UPDATE player_shadows SET appearance = ? WHERE player_uuid = ? AND mob_id = ?",
+                appearance, playerUuid, mobId);
+    }
+
+    public void incrementShadowKills(String playerUuid, String mobId) {
+        executeShadowUpdate("UPDATE player_shadows SET kills = kills + 1 WHERE player_uuid = ? AND mob_id = ?",
+                playerUuid, mobId);
+    }
+
+    public String getEquippedShadow(String playerUuid) {
+        checkConnection();
+        try (PreparedStatement s = connection.prepareStatement("SELECT equipped_shadow FROM players WHERE player_uuid = ?")) {
+            s.setString(1, playerUuid);
+            try (ResultSet r = s.executeQuery()) {
+                return r.next() ? r.getString("equipped_shadow") : null;
+            }
+        } catch (SQLException e) {
+            Simpleskills.LOGGER.error("Failed to read equipped shadow for UUID {}: {}", playerUuid, e.getMessage());
+            throw new DatabaseException("Failed to read equipped shadow", e);
+        }
+    }
+
+    public void setEquippedShadow(String playerUuid, String mobId) {
+        ensurePlayerInitialized(playerUuid);
+        executeShadowUpdate("UPDATE players SET equipped_shadow = ? WHERE player_uuid = ?", mobId, playerUuid);
+    }
+
+    private void executeShadowUpdate(String sql, String... args) {
+        checkConnection();
+        try (PreparedStatement s = connection.prepareStatement(sql)) {
+            for (int i = 0; i < args.length; i++) {
+                s.setString(i + 1, args[i]);
+            }
+            s.executeUpdate();
+        } catch (SQLException e) {
+            Simpleskills.LOGGER.error("Shadow update failed ({}): {}", sql, e.getMessage());
+            throw new DatabaseException("Shadow update failed", e);
         }
     }
 

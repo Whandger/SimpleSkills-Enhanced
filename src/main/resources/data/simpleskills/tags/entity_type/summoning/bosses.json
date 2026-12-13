@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:ender_dragon",
+    "minecraft:wither",
+    "simpleskills:abyssal_fallen_king",
+    "simpleskills:crimson_colossus",
+    "simpleskills:celestial_seraphim",
+    {
+      "id": "#c:bosses",
+      "required": false
+    }
+  ]
+}

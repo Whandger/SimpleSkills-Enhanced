@@ -73,6 +73,12 @@ public class Keybinds {
             CATEGORY
     );
 
+    public static final KeyMapping OPEN_SHADOW_GRIMOIRE_KEY = new KeyMapping(
+            "key.simpleskills.shadow_grimoire", InputConstants.Type.KEYBOARD, InputConstants.KEY_G, CATEGORY);
+
+    public static final KeyMapping SUMMON_TOGGLE_KEY = new KeyMapping(
+            "key.simpleskills.summon_toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_Z, CATEGORY);
+
     private static boolean wasJumpDown;
     private static int doubleJumpsUsed;
     private static boolean wasOnGround;
@@ -89,6 +95,8 @@ public class Keybinds {
         KeyMappingHelper.registerKeyMapping(OPEN_SKILL_OVERVIEW_KEY);
         KeyMappingHelper.registerKeyMapping(OPEN_SETTINGS_KEY);
         KeyMappingHelper.registerKeyMapping(TOGGLE_TRANSCENDENT_AREA_KEY);
+        KeyMappingHelper.registerKeyMapping(OPEN_SHADOW_GRIMOIRE_KEY);
+        KeyMappingHelper.registerKeyMapping(SUMMON_TOGGLE_KEY);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) {
@@ -119,6 +127,16 @@ public class Keybinds {
                         && ClientPlayNetworking.canSend(SkillOverviewRequestPayload.TYPE)) {
                     ClientPlayNetworking.send(new SkillOverviewRequestPayload(SkillOverviewRequestPayload.OPEN));
                 }
+            }
+            if (OPEN_SHADOW_GRIMOIRE_KEY.consumeClick()) {
+                if (client.gui.screen() instanceof com.github.ob_yekt.simpleskills.summoning.ShadowGrimoireScreen) {
+                    client.gui.setScreen(null);
+                } else if (client.gui.screen() == null) {
+                    com.github.ob_yekt.simpleskills.summoning.ShadowGrimoireScreen.requestOpen();
+                }
+            }
+            if (SUMMON_TOGGLE_KEY.consumeClick() && client.gui.screen() == null) {
+                com.github.ob_yekt.simpleskills.summoning.SummoningClient.toggleSummon();
             }
             if (OPEN_SETTINGS_KEY.consumeClick()) {
                 if (client.gui.screen() instanceof ClientSettingsScreen) {
