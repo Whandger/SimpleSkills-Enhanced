@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:block",
+  "pools": [{
+    "rolls": 1,
+    "entries": [{ "type": "minecraft:item", "name": "aetherial_sanctuary:celestial_quartz_pillar" }]
+  }],
+  "random_sequence": "aetherial_sanctuary:blocks/celestial_quartz_pillar"
+}

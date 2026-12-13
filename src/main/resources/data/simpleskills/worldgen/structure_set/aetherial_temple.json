@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "simpleskills:aetherial_temple",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 1,
+    "separation": 0,
+    "salt": 647382915,
+    "spread_type": "linear"
+  }
+}

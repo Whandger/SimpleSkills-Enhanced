@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/inner_stairs",
+  "textures": {
+    "bottom": "aetherial_sanctuary:block/celestial_marble",
+    "top": "aetherial_sanctuary:block/celestial_marble",
+    "side": "aetherial_sanctuary:block/celestial_marble"
+  }
+}

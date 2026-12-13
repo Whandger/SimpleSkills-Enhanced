@@ -1,5 +1,7 @@
 package com.github.ob_yekt.simpleskills.abyss;
 
+import com.github.ob_yekt.simpleskills.abyss.entity.BossGolemExecution;
+
 import com.github.ob_yekt.simpleskills.Simpleskills;
 import com.github.ob_yekt.simpleskills.DefenseCombat;
 import com.github.ob_yekt.simpleskills.agility.AgilityManager;
@@ -462,6 +464,7 @@ public class AbyssalSamuraiEntity extends Monster {
             // Compatibility for command-spawned entities and older saves without stored home data.
             captureHomePosition();
         }
+        BossGolemExecution.tick(this, serverLevel);
         ensureKatanaEquipped();
         advanceKatanaAnimationClocks();
 
@@ -1475,7 +1478,7 @@ public class AbyssalSamuraiEntity extends Monster {
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
-        if (this.isDeadOrDying()) {
+        if (this.isDeadOrDying() || BossGolemExecution.isGolemDamage(source)) {
             return false;
         }
         if (getSamuraiState() == STATE_PETRIFIED) {

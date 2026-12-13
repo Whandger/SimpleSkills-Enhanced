@@ -14,6 +14,10 @@ public final class SimpleSkillsSounds {
     public static final SoundEvent MASTER_DEFENDER_PARRY = register("master_defender_parry");
     public static final SoundEvent ABYSS_THEME = register("abyss_theme");
     public static final SoundEvent ABYSS_THEME_CALM = register("abyss_theme_calm");
+    public static final SoundEvent SERAPHIM_PHASE1 = register("seraphim_phase1");
+    public static final SoundEvent SERAPHIM_PHASE2 = register("seraphim_phase2");
+    public static final SoundEvent SERAPHIM_PHASE3 = register("seraphim_phase3");
+    public static final SoundEvent SERAPHIM_VICTORY = register("seraphim_victory");
     public static final SoundEvent ABYSS_CRYSTAL = register("abyss_crystal");
     public static final SoundEvent ABYSS_CRACK = register("abyss_crack");
     public static final SoundEvent ABYSS_PEBBLES = register("abyss_pebbles");

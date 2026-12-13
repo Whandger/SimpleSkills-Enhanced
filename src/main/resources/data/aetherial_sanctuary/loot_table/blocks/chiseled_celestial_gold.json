@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "aetherial_sanctuary:chiseled_celestial_gold"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "aetherial_sanctuary:blocks/chiseled_celestial_gold"
+}

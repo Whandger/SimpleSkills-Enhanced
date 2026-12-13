@@ -52,6 +52,11 @@ import com.github.ob_yekt.simpleskills.shields.GlowstoneShieldLight;
 import com.github.ob_yekt.simpleskills.shields.GlowstoneShields;
 import com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager;
 import com.github.ob_yekt.simpleskills.celestial.CelestialAltarContent;
+import com.github.ob_yekt.simpleskills.aetherial.AetherialContent;
+import com.github.ob_yekt.simpleskills.aetherial.AetherialMobs;
+import com.github.ob_yekt.simpleskills.aetherial.AetherialWorldgen;
+import com.github.ob_yekt.simpleskills.aetherial.SeraphimArenaManager;
+import com.github.ob_yekt.simpleskills.aetherial.SeraphicElytraBoostPayload;
 import com.github.ob_yekt.simpleskills.grinder.OreGrinderContent;
 import com.github.ob_yekt.simpleskills.cooking.FryingPanContent;
 import com.github.ob_yekt.simpleskills.celestial.CelestialAltarManager;
@@ -82,7 +87,9 @@ public class Simpleskills implements ModInitializer {
 		AbyssalFallenKingEntity.register();
 		AbyssalSamuraiEntity.register();
 		CrimsonColossusEntity.register();
+		com.github.ob_yekt.simpleskills.abyss.entity.CrimsonExecutionSlashEntity.register();
 		AbyssPredatorMobs.register();
+		AetherialMobs.register();
 		FishingItems.register();
 		FishingSpeciesRegistration.register();
 		FryingPanContent.register();
@@ -92,6 +99,7 @@ public class Simpleskills implements ModInitializer {
 		PrayerLightingBlocks.register();
 		RuneContent.register();
 		AbyssContent.register();
+		AetherialContent.register();
 		CrimsonCrystalItems.register();
 		CrimsonBlightEffect.register();
 		AbyssalKingItems.register();
@@ -104,6 +112,7 @@ public class Simpleskills implements ModInitializer {
 		RuneMiningManager.register();
 		RuneWorldgen.register();
 		AbyssWorldgen.register();
+		AetherialWorldgen.register();
 
 		// Escudos de glowstone (itens); precisam existir antes do registro congelar.
 		GlowstoneShields.register();
@@ -126,6 +135,7 @@ public class Simpleskills implements ModInitializer {
 		AbyssEntryTracker.registerPayloads();
 		CrimsonBlightSync.registerPayloads();
 		PrayerManager.registerPayloads();
+		SeraphicElytraBoostPayload.registerPayloads();
 		PrayerVfxEntity.register();
 		SimpleskillsCommands.registerCommands();
 		IronmanManager.init();
@@ -149,6 +159,7 @@ public class Simpleskills implements ModInitializer {
 		AbyssLoreManager.registerReceivers();
 		AbyssEntryTracker.register();
 		PrayerManager.registerReceivers();
+		SeraphicElytraBoostPayload.registerReceivers();
 		PrayerVisualEffects.register();
 		GlowstoneShieldLight.register();
 		BoneMealMastery.register();
@@ -177,6 +188,7 @@ public class Simpleskills implements ModInitializer {
 			PrayerLighting.clearAll();
 			CrimsonColossusLighting.clearAll();
 			GlowstoneShieldLight.clearAll();
+			SeraphimArenaManager.clearAll();
 		});
 
 		// Fecha em SERVER_STOPPED, depois que o stopServer desconectou os jogadores.

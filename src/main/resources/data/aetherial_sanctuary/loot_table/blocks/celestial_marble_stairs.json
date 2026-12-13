@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "aetherial_sanctuary:celestial_marble_stairs"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "aetherial_sanctuary:blocks/celestial_marble_stairs"
+}

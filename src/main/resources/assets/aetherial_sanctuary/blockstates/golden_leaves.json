@@ -1,0 +1,5 @@
+{
+  "multipart": [
+    { "apply": { "model": "aetherial_sanctuary:block/golden_leaves" } }
+  ]
+}

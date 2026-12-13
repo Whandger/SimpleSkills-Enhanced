@@ -266,6 +266,13 @@ public class CrimsonColossusEntity extends Monster {
     }
 
     @Override
+    public boolean hurtServer(ServerLevel level, net.minecraft.world.damagesource.DamageSource source, float amount) {
+        // Golems are executed on sight; whatever they land before that does nothing.
+        if (BossGolemExecution.isGolemDamage(source)) return false;
+        return super.hurtServer(level, source, amount);
+    }
+
+    @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
 
@@ -278,6 +285,7 @@ public class CrimsonColossusEntity extends Monster {
             this.setHomeTo(this.getHomePosition(), ARENA_HOME_RADIUS);
         }
 
+        BossGolemExecution.tick(this, level);
         updateBossBarPlayers(level);
         this.bossEvent.setProgress(Mth.clamp(this.getHealth() / this.getMaxHealth(), 0.0F, 1.0F));
         tickCooldowns();

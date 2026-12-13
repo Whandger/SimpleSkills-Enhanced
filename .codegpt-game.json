@@ -1,0 +1,25 @@
+{
+  "name": "simpleskills-main",
+  "engine": "fabric",
+  "build": {
+    "cmd": ".\\gradlew.bat build"
+  },
+  "launch": {
+    "cmd": ".\\gradlew.bat runClient"
+  },
+  "log": {
+    "paths": [
+      "run/logs/latest.log",
+      "run/crash-reports/crash-*.txt"
+    ]
+  },
+  "ready": "Sound engine started|Done \\(\\d",
+  "window": "Minecraft",
+  "sourceRoots": [
+    "src/main/java",
+    "src/main/kotlin",
+    "src/main/resources",
+    "src/client/java"
+  ],
+  "vars": {}
+}

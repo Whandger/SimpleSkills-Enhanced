@@ -88,6 +88,7 @@
     "FURNACES.FryingPanFurnaceFuelMixin",
     "LORE.CraftingResultInventoryMixin",
     "LORE.ItemEntityMixin",
+    "LootRarityChestMixin",
     "LORE.PlayerInventoryMixin",
     "LORE.SimpleInventoryMixin",
     "SMITHING.AnvilScreenHandlerMixin",
@@ -96,7 +97,8 @@
     "KatanaDisableVanillaAttackMixin",
     "FoodPouchDisableAttackMixin",
     "CrimsonBlightSyncMixin",
-    "CrimsonBlightPairingMixin"
+    "CrimsonBlightPairingMixin",
+    "ChunkSkyLightSourcesMixin"
   ],
   "plugin": "com.github.ob_yekt.simpleskills.mixin.MixinPlugin",
   "injectors": {
@@ -110,6 +112,9 @@
     "ItemStackRenderStateAccessor",
     "ItemStackLayerRenderStateAccessor",
     "RuneEquipmentLayerRendererMixin",
+    "AetherialSanctuaryVisibilityMixin",
+    "SectionCompilerMixin",
+    "RefractorClientLevelMixin",
     "AbyssalSamuraiArmorRendererMixin",
     "RuneItemStackLayerVfxMixin",
     "TranscendentVisionOutlineMixin",

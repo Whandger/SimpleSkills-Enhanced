@@ -463,6 +463,38 @@
       }
     ]
   },
+  "seraphim_phase1": {
+    "sounds": [
+      {
+        "name": "simpleskills:music/seraphim_phase1",
+        "stream": true
+      }
+    ]
+  },
+  "seraphim_phase2": {
+    "sounds": [
+      {
+        "name": "simpleskills:music/seraphim_phase2",
+        "stream": true
+      }
+    ]
+  },
+  "seraphim_phase3": {
+    "sounds": [
+      {
+        "name": "simpleskills:music/seraphim_phase3",
+        "stream": true
+      }
+    ]
+  },
+  "seraphim_victory": {
+    "sounds": [
+      {
+        "name": "simpleskills:music/seraphim_victory",
+        "stream": true
+      }
+    ]
+  },
   "abyss_theme_calm": {
     "sounds": [
       {

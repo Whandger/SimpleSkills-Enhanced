@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "MM",
+    "MM"
+  ],
+  "key": {
+    "M": "aetherial_sanctuary:celestial_marble"
+  },
+  "result": {
+    "id": "aetherial_sanctuary:celestial_marble_bricks",
+    "count": 4
+  }
+}

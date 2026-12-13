@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "aetherial_sanctuary:gilded_celestial_bricks"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "aetherial_sanctuary:blocks/gilded_celestial_bricks"
+}

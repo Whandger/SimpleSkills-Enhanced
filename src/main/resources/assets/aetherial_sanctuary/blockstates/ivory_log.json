@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "axis=y": { "model": "aetherial_sanctuary:block/ivory_log" },
+    "axis=x": { "model": "aetherial_sanctuary:block/ivory_log", "x": 90, "y": 90 },
+    "axis=z": { "model": "aetherial_sanctuary:block/ivory_log", "x": 90 }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FGF",
+    "FEF",
+    "F F"
+  ],
+  "key": {
+    "F": "simpleskills:seraphic_feather",
+    "G": "minecraft:gold_block",
+    "E": "minecraft:elytra"
+  },
+  "result": {
+    "id": "simpleskills:seraphic_elytra",
+    "count": 1
+  }
+}

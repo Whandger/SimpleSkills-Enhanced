@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " F ",
+    "GQG",
+    " S "
+  ],
+  "key": {
+    "F": "simpleskills:seraphic_feather",
+    "Q": "aetherial_sanctuary:celestial_quartz_block",
+    "G": "minecraft:gold_ingot",
+    "S": "minecraft:blaze_rod"
+  },
+  "result": {
+    "id": "simpleskills:seraphic_blade",
+    "count": 1
+  }
+}

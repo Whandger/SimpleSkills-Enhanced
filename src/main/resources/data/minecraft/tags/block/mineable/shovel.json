@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "simpleskills:investigated_sand"
+    "simpleskills:investigated_sand",
+    "aetherial_sanctuary:seraphic_grass_block",
+    "aetherial_sanctuary:seraphic_dirt"
   ]
 }

@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "aetherial_sanctuary:block/celestial_quartz_slab"
+    },
+    "type=double": {
+      "model": "aetherial_sanctuary:block/celestial_quartz_block"
+    },
+    "type=top": {
+      "model": "aetherial_sanctuary:block/celestial_quartz_slab_top"
+    }
+  }
+}

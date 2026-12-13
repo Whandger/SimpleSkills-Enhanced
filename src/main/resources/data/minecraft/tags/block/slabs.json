@@ -2,6 +2,10 @@
   "replace": false,
   "values": [
     "simpleskills:abyssal_brick_slab",
-    "simpleskills:abyssal_tile_slab"
+    "simpleskills:abyssal_tile_slab",
+    "aetherial_sanctuary:celestial_quartz_slab",
+    "aetherial_sanctuary:celestial_marble_slab",
+    "aetherial_sanctuary:celestial_marble_brick_slab",
+    "aetherial_sanctuary:gilded_celestial_brick_slab"
   ]
 }

@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "aetherial_sanctuary:block/ivory_log_top",
+    "side": "aetherial_sanctuary:block/ivory_log"
+  }
+}

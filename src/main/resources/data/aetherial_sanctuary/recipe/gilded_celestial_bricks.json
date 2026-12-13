@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    " B ",
+    "BGB",
+    " B "
+  ],
+  "key": {
+    "B": "aetherial_sanctuary:celestial_marble_bricks",
+    "G": "minecraft:gold_ingot"
+  },
+  "result": {
+    "id": "aetherial_sanctuary:gilded_celestial_bricks",
+    "count": 4
+  }
+}

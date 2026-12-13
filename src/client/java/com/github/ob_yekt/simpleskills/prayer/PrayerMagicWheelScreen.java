@@ -21,15 +21,18 @@ public final class PrayerMagicWheelScreen extends Screen {
     private PrayerMenuDataPayload state;
 
     // Geometria: os espaços são retângulos fixos e a área de seleção é exatamente o retângulo desenhado.
-    private static final int RING_RADIUS = 92;
-    private static final int SLOT_W = 104, SLOT_H = 26;
-    private static final int CENTER_W = 116, CENTER_H = 44;
+    // Cima/baixo e laterais ficam nos eixos; os diagonais são deslocados uma largura inteira de espaço
+    // (+ GAP) para o lado, então nunca encostam no vizinho de cima/baixo.
+    private static final int SLOT_W = 112, SLOT_H = 28;
+    private static final int GAP = 14;
+    private static final int MAX_RX = SLOT_W + GAP + 44, MAX_RY = 100;
+    private static final int MARGIN = 6, HINT_SPACE = 22;
 
     // Cores
     private static final int GOLD = 0xFFFFD978, GOLD_DIM = 0xFF80612A, TEXT = 0xFFF3E8D2, MUTED = 0xFFB7A88D;
-    private static final int BG_INNER = 0xF217120E, SLOT_BG = 0xFF1B150F, SLOT_ACTIVE = 0xFF3A2C18;
+    private static final int SLOT_BG = 0xFF1B150F, SLOT_ACTIVE = 0xFF3A2C18;
 
-    private int cx, cy;
+    private int cx, cy, rx, ry, diagX, diagY;
     // A seleção só vale depois que o cursor sai de um espaço. Assim a roda não fecha sozinha
     // se abrir com o mouse já em cima de um espaço.
     private boolean armed;
@@ -66,6 +69,11 @@ public final class PrayerMagicWheelScreen extends Screen {
     private void layout() {
         cx = width / 2;
         cy = height / 2;
+        // Encolhe a elipse em telas pequenas, mantendo os espaços e a dica dentro da tela.
+        rx = Math.max(SLOT_W / 2 + 8, Math.min(MAX_RX, width / 2 - SLOT_W / 2 - MARGIN));
+        ry = Math.max(SLOT_H * 2, Math.min(MAX_RY, height / 2 - SLOT_H / 2 - HINT_SPACE));
+        diagX = Math.min(SLOT_W + GAP, rx - 30);
+        diagY = Math.max(SLOT_H + GAP, (int) Math.round(ry * 0.64));
     }
 
     private List<String> loadout() {
@@ -79,17 +87,22 @@ public final class PrayerMagicWheelScreen extends Screen {
         return values;
     }
 
+    /** Espaço 0 em cima, seguindo no sentido horário. */
     private int[] slotCenter(int slot) {
-        double angle = -Math.PI / 2 + slot * Math.PI / 4;
-        return new int[]{
-                cx + (int) Math.round(Math.cos(angle) * RING_RADIUS),
-                cy + (int) Math.round(Math.sin(angle) * RING_RADIUS)
+        return switch (slot) {
+            case 0 -> new int[]{cx, cy - ry};
+            case 1 -> new int[]{cx + diagX, cy - diagY};
+            case 2 -> new int[]{cx + rx, cy};
+            case 3 -> new int[]{cx + diagX, cy + diagY};
+            case 4 -> new int[]{cx, cy + ry};
+            case 5 -> new int[]{cx - diagX, cy + diagY};
+            case 6 -> new int[]{cx - rx, cy};
+            default -> new int[]{cx - diagX, cy - diagY};
         };
     }
 
     /** Espaço sob o mouse (o retângulo desenhado), ou -1. O centro da roda não seleciona nada. */
     private int slotAt(double mx, double my) {
-        if (Math.abs(mx - cx) <= CENTER_W / 2.0 && Math.abs(my - cy) <= CENTER_H / 2.0) return -1;
         for (int slot = 0; slot < PrayerLoadout.SLOTS; slot++) {
             int[] c = slotCenter(slot);
             int x0 = c[0] - SLOT_W / 2, y0 = c[1] - SLOT_H / 2;
@@ -110,9 +123,8 @@ public final class PrayerMagicWheelScreen extends Screen {
             pending = hovered;
         }
 
-        drawRing(g);
+        drawRing(g, hovered);
         drawSlots(g, hovered);
-        drawCenter(g);
         drawHint(g);
     }
 
@@ -122,14 +134,30 @@ public final class PrayerMagicWheelScreen extends Screen {
         if (pending >= 0) choose(pending);
     }
 
-    private void drawRing(GuiGraphicsExtractor g) {
-        // Anel decorativo: segmentos de 45° atrás dos slots
-        int r = RING_RADIUS + 26;
-        for (int i = 0; i < 64; i++) {
-            double a = i * (Math.PI * 2 / 64);
-            int x = cx + (int) Math.round(Math.cos(a) * r);
-            int y = cy + (int) Math.round(Math.sin(a) * r);
-            g.fill(x - 1, y - 1, x + 1, y + 1, i % 8 == 0 ? GOLD_DIM : 0x6680612A);
+    private void drawRing(GuiGraphicsExtractor g, int hovered) {
+        // Contorno pontilhado ligando os espaços, mais um pequeno marcador no centro.
+        for (int slot = 0; slot < PrayerLoadout.SLOTS; slot++) {
+            int[] a = slotCenter(slot), b = slotCenter((slot + 1) % PrayerLoadout.SLOTS);
+            double dx = b[0] - a[0], dy = b[1] - a[1];
+            double len = Math.sqrt(dx * dx + dy * dy);
+            for (double t = 0; t < len; t += 6) {
+                int x = a[0] + (int) Math.round(dx / len * t);
+                int y = a[1] + (int) Math.round(dy / len * t);
+                g.fill(x - 1, y - 1, x + 1, y + 1, 0x5580612A);
+            }
+        }
+        g.fill(cx - 2, cy - 2, cx + 2, cy + 2, GOLD_DIM);
+
+        // Raio pontilhado do centro até o espaço sob o mouse: mostra para onde a seleção vai.
+        if (hovered >= 0) {
+            int[] c = slotCenter(hovered);
+            double dx = c[0] - cx, dy = c[1] - cy;
+            double len = Math.sqrt(dx * dx + dy * dy);
+            for (double t = 6; t < len; t += 5) {
+                int x = cx + (int) Math.round(dx / len * t);
+                int y = cy + (int) Math.round(dy / len * t);
+                g.fill(x - 1, y - 1, x + 1, y + 1, 0xCCB08A3E);
+            }
         }
     }
 
@@ -144,18 +172,36 @@ public final class PrayerMagicWheelScreen extends Screen {
             boolean hover = slot == hovered;
             PrayerAbility ability = findAbility(spells.get(slot));
 
-            int border = selected ? GOLD : hover ? 0xFFB08A3E : 0xFF05070A;
+            int school = ability != null ? schoolColor(ability) : 0;
+            int border, fill, plate, number;
+            if (ability == null) {
+                // Espaço vazio: mantém o visual neutro de antes.
+                border = selected ? GOLD : hover ? 0xFFB08A3E : 0xFF05070A;
+                fill = selected ? SLOT_ACTIVE : hover ? 0xFF4A3A20 : SLOT_BG;
+                plate = selected ? GOLD_DIM : 0xFF0A0806;
+                number = selected ? GOLD : MUTED;
+            } else {
+                // A caixa toma a cor da escola da magia; passar o mouse e estar ativa só a deixam mais viva.
+                border = selected ? school : mix(0xFF05070A, school, hover ? 0.85F : 0.55F);
+                fill = mix(SLOT_BG, school, selected ? 0.42F : hover ? 0.32F : 0.2F);
+                plate = mix(0xFF0A0806, school, selected ? 0.55F : 0.28F);
+                number = selected ? 0xFFFFFFFF : mix(MUTED, school, 0.5F);
+            }
+            if (selected) {
+                // Ativa: contorno extra dourado por fora, para continuar claro qual é a magia em uso.
+                g.fill(x0 - 2, y0 - 2, x0 + SLOT_W + 2, y0 + SLOT_H + 2, GOLD);
+            }
             g.fill(x0 - 1, y0 - 1, x0 + SLOT_W + 1, y0 + SLOT_H + 1, border);
-            g.fill(x0, y0, x0 + SLOT_W, y0 + SLOT_H, selected ? SLOT_ACTIVE : hover ? 0xFF4A3A20 : SLOT_BG);
+            g.fill(x0, y0, x0 + SLOT_W, y0 + SLOT_H, fill);
 
             // Número do espaço numa "placa" à esquerda
-            g.fill(x0 + 2, y0 + 2, x0 + 16, y0 + SLOT_H - 2, selected ? GOLD_DIM : 0xFF0A0806);
-            g.centeredText(font, Component.literal(String.valueOf(slot + 1)), x0 + 9, y0 + 9,
-                    selected ? GOLD : MUTED);
+            g.fill(x0 + 2, y0 + 2, x0 + 16, y0 + SLOT_H - 2, plate);
+            g.centeredText(font, Component.literal(String.valueOf(slot + 1)), x0 + 9, y0 + (SLOT_H - 8) / 2,
+                    number);
 
             int labelX = x0 + 20;
             if (ability != null) {
-                g.blit(RenderPipelines.GUI_TEXTURED, ability.icon(), x0 + 20, y0 + 5,
+                g.blit(RenderPipelines.GUI_TEXTURED, ability.icon(), x0 + 20, y0 + (SLOT_H - 16) / 2,
                         0, 0, 16, 16, 128, 128, 128, 128);
                 labelX = x0 + 40;
             }
@@ -163,29 +209,38 @@ public final class PrayerMagicWheelScreen extends Screen {
                     ? PrayerText.text("gui.simpleskills.prayer.empty_slot").getString()
                     : PrayerText.text(ability.translationKey()).getString();
             label = font.plainSubstrByWidth(label, x0 + SLOT_W - labelX - 4);
-            g.text(font, Component.literal(label), labelX, y0 + 9,
-                    selected ? GOLD : ability == null ? MUTED : TEXT, false);
+            g.text(font, Component.literal(label), labelX, y0 + (SLOT_H - 8) / 2,
+                    ability == null ? (selected ? GOLD : MUTED) : (selected ? 0xFFFFFFFF : TEXT), false);
         }
     }
 
-    private void drawCenter(GuiGraphicsExtractor g) {
-        int w = CENTER_W, h = CENTER_H;
-        g.fill(cx - w / 2 - 1, cy - h / 2 - 1, cx + w / 2 + 1, cy + h / 2 + 1, GOLD_DIM);
-        g.fill(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, BG_INNER);
+    /** Cor da escola: gelo azul-claro, eletricidade azul, fogo laranja, sagrado amarelo, profano roxo. */
+    private static int schoolColor(PrayerAbility ability) {
+        if (ability.element() != null) {
+            return switch (ability.element()) {
+                case ICE -> 0xFF9CE6FF;
+                case ELECTRICITY -> 0xFF3D7BFF;
+                case FIRE -> 0xFFFF7432;
+            };
+        }
+        return switch (ability.specialization()) {
+            case DIVINE -> 0xFFFFD447;
+            case UNHOLY -> 0xFFA85CE6;
+            case ELEMENTALIST -> 0xFF68D9F2;
+        };
+    }
 
-        PrayerAbility equipped = findAbility(state.equipped());
-        String name = equipped == null
-                ? PrayerText.text("gui.simpleskills.prayer.empty_slot").getString()
-                : PrayerText.text(equipped.translationKey()).getString();
-        name = font.plainSubstrByWidth(name, w - 10);
-        g.centeredText(font, Component.literal(name), cx, cy - 12, equipped == null ? MUTED : GOLD);
-        g.centeredText(font, PrayerText.text("gui.simpleskills.prayer.assigned_slot", state.activeSlot() + 1),
-                cx, cy + 2, TEXT);
+    /** Mistura duas cores ARGB opacas: t = 0 é a primeira, t = 1 é a segunda. */
+    private static int mix(int a, int b, float t) {
+        int r = Math.round(((a >> 16) & 0xFF) + (((b >> 16) & 0xFF) - ((a >> 16) & 0xFF)) * t);
+        int gr = Math.round(((a >> 8) & 0xFF) + (((b >> 8) & 0xFF) - ((a >> 8) & 0xFF)) * t);
+        int bl = Math.round((a & 0xFF) + ((b & 0xFF) - (a & 0xFF)) * t);
+        return 0xFF000000 | (r << 16) | (gr << 8) | bl;
     }
 
     private void drawHint(GuiGraphicsExtractor g) {
         g.centeredText(font, PrayerText.text("gui.simpleskills.prayer.wheel_hint",
-                PrayerText.text("key.simpleskills.prayer_cast")), cx, cy + RING_RADIUS + 46, MUTED);
+                PrayerText.text("key.simpleskills.prayer_cast")), cx, cy + ry + SLOT_H / 2 + 8, MUTED);
     }
 
     @Override

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "aetherial_sanctuary:celestial_marble_bricks",
+  "result": {
+    "id": "aetherial_sanctuary:celestial_marble_brick_slab",
+    "count": 2
+  }
+}

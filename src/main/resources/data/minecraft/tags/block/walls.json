@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "simpleskills:abyssal_brick_wall"
+    "simpleskills:abyssal_brick_wall",
+    "aetherial_sanctuary:celestial_marble_brick_wall"
   ]
 }

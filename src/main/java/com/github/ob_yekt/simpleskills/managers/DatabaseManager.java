@@ -103,7 +103,9 @@ public class DatabaseManager {
             crafted_weapon_ranks TEXT DEFAULT '',
             prayer_specialization TEXT DEFAULT 'divine',
             prayer_loadout TEXT DEFAULT '[]',
-            prayer_active_slot INTEGER DEFAULT 0
+            prayer_active_slot INTEGER DEFAULT 0,
+            angelic_rune_unlocked INTEGER DEFAULT 0,
+            seraphim_defeated INTEGER DEFAULT 0
         )
     """;
         String createSkillsTable = """
@@ -166,6 +168,16 @@ public class DatabaseManager {
             }
             try {
                 stmt.execute("ALTER TABLE players ADD COLUMN prayer_active_slot INTEGER DEFAULT 0");
+            } catch (SQLException ignored) {
+                // Column likely exists; ignore
+            }
+            try {
+                stmt.execute("ALTER TABLE players ADD COLUMN angelic_rune_unlocked INTEGER DEFAULT 0");
+            } catch (SQLException ignored) {
+                // Column likely exists; ignore
+            }
+            try {
+                stmt.execute("ALTER TABLE players ADD COLUMN seraphim_defeated INTEGER DEFAULT 0");
             } catch (SQLException ignored) {
                 // Column likely exists; ignore
             }
@@ -537,6 +549,70 @@ public class DatabaseManager {
         } catch (SQLException e) {
             Simpleskills.LOGGER.error("Failed to unlock crafted weapon rank {} for UUID {}: {}", normalized, playerUuid, e.getMessage());
             throw new DatabaseException("Failed to unlock crafted weapon rank", e);
+        }
+    }
+
+    /** Returns true if the player has unlocked the Angelic Runestone spells and Divine Power title. */
+    public boolean hasAngelicRuneUnlocked(String playerUuid) {
+        checkConnection();
+        if (playerUuid == null || playerUuid.isBlank()) return false;
+        String sql = "SELECT angelic_rune_unlocked FROM players WHERE player_uuid = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, playerUuid);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() && result.getInt("angelic_rune_unlocked") != 0;
+            }
+        } catch (SQLException e) {
+            Simpleskills.LOGGER.error("Failed to read angelic_rune_unlocked for UUID {}: {}", playerUuid, e.getMessage());
+            return false;
+        }
+    }
+
+    /** Permanently marks the Angelic Runestone as unlocked. Returns true only on the first unlock. */
+    public boolean unlockAngelicRune(String playerUuid) {
+        checkConnection();
+        if (playerUuid == null || playerUuid.isBlank()) return false;
+        ensurePlayerInitialized(playerUuid);
+        if (hasAngelicRuneUnlocked(playerUuid)) return false;
+        String sql = "UPDATE players SET angelic_rune_unlocked = 1 WHERE player_uuid = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, playerUuid);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException e) {
+            Simpleskills.LOGGER.error("Failed to unlock angelic rune for UUID {}: {}", playerUuid, e.getMessage());
+            throw new DatabaseException("Failed to unlock angelic rune", e);
+        }
+    }
+
+    /** Returns true if the player has defeated the Celestial Seraphim boss. */
+    public boolean hasDefeatedSeraphim(String playerUuid) {
+        checkConnection();
+        if (playerUuid == null || playerUuid.isBlank()) return false;
+        String sql = "SELECT seraphim_defeated FROM players WHERE player_uuid = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, playerUuid);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() && result.getInt("seraphim_defeated") != 0;
+            }
+        } catch (SQLException e) {
+            Simpleskills.LOGGER.error("Failed to read seraphim_defeated for UUID {}: {}", playerUuid, e.getMessage());
+            return false;
+        }
+    }
+
+    /** Permanently marks Celestial Seraphim victory (unlocks Astral Alignment spell + title). */
+    public boolean unlockSeraphimDefeated(String playerUuid) {
+        checkConnection();
+        if (playerUuid == null || playerUuid.isBlank()) return false;
+        ensurePlayerInitialized(playerUuid);
+        if (hasDefeatedSeraphim(playerUuid)) return false;
+        String sql = "UPDATE players SET seraphim_defeated = 1 WHERE player_uuid = ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, playerUuid);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException e) {
+            Simpleskills.LOGGER.error("Failed to unlock seraphim_defeated for UUID {}: {}", playerUuid, e.getMessage());
+            throw new DatabaseException("Failed to unlock seraphim_defeated", e);
         }
     }
 

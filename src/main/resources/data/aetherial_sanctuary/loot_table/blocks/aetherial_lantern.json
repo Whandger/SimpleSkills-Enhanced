@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "aetherial_sanctuary:aetherial_lantern"
+        }
+      ]
+    }
+  ],
+  "random_sequence": "aetherial_sanctuary:blocks/aetherial_lantern"
+}

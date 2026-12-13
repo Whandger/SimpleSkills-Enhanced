@@ -1,5 +1,7 @@
 package com.github.ob_yekt.simpleskills.abyss;
 
+import com.github.ob_yekt.simpleskills.abyss.entity.BossGolemExecution;
+
 import com.github.ob_yekt.simpleskills.Simpleskills;
 import com.github.ob_yekt.simpleskills.prayer.PrayerAbility;
 import com.github.ob_yekt.simpleskills.prayer.PrayerScaling;
@@ -983,6 +985,7 @@ public class AbyssalFallenKingEntity extends Monster {
             return;
         }
 
+        BossGolemExecution.tick(this, serverLevel);
         int state = getKingState();
 
         if (!this.throneAnchorCaptured) {
@@ -1905,7 +1908,7 @@ public class AbyssalFallenKingEntity extends Monster {
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
-        if (this.isDeadOrDying()) {
+        if (this.isDeadOrDying() || BossGolemExecution.isGolemDamage(source)) {
             return false;
         }
         int kingState = getKingState();
