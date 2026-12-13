@@ -449,13 +449,14 @@ public final class CraftingEquipmentManager {
         });
     }
 
-    /** Builds the Transcendent general-affix pool, including its rare high-tier mobility perk. */
+    /**
+     * Builds the Transcendent general-affix pool. On boots, the only gear that may grant extra jumps,
+     * Celestial Movement replaces Double Leap as the high-tier mobility perk.
+     */
     private static List<Perk> transcendentGeneralPool(EquipmentKind kind) {
         List<Perk> pool = commonPool(kind);
-        if (kind == EquipmentKind.HELMET || kind == EquipmentKind.CHESTPLATE
-                || kind == EquipmentKind.LEGGINGS || kind == EquipmentKind.BOOTS
-                || kind == EquipmentKind.ARMOR || kind == EquipmentKind.SHIELD) {
-            pool.removeIf(perk -> perk.id().equals("double_leap") || perk.id().equals("windwalker"));
+        if (kind == EquipmentKind.BOOTS) {
+            pool.removeIf(perk -> isJumpPerk(perk.id()));
             pool.add(CELESTIAL_MOVEMENT);
         }
         return pool;
@@ -1822,13 +1823,18 @@ public final class CraftingEquipmentManager {
         return switch (kind) {
             case WEAPON, SWORD, BOW, CROSSBOW, TRIDENT, MACE ->
                     new ArrayList<>(List.of(STRENGTH, SPEED, REGENERATION, VAMPIRIC,
-                            CRITICAL_MASTERY, THUNDEROUS, FROSTBITE, PHOENIX, DOUBLE_LEAP));
-            case ARMOR, HELMET, CHESTPLATE, LEGGINGS, BOOTS ->
+                            CRITICAL_MASTERY, THUNDEROUS, FROSTBITE, PHOENIX));
+            case ARMOR, HELMET, CHESTPLATE, LEGGINGS ->
+                    new ArrayList<>(List.of(PROTECTION, RESILIENT, SPEED, REGENERATION,
+                            FEATHERWEIGHT, VITALITY, FIRE_RESISTANCE, JUMP_BOOST,
+                            ETERNAL_GUARDIAN, AEGIS_OF_AGES));
+            // Extra jumps come from the feet: Double Leap only rolls on boots.
+            case BOOTS ->
                     new ArrayList<>(List.of(PROTECTION, RESILIENT, SPEED, REGENERATION,
                             FEATHERWEIGHT, VITALITY, FIRE_RESISTANCE, JUMP_BOOST, DOUBLE_LEAP,
                             ETERNAL_GUARDIAN, AEGIS_OF_AGES));
             case SHIELD -> new ArrayList<>(List.of(PROTECTION, RESILIENT, REGENERATION, VITALITY,
-                    FIRE_RESISTANCE, DOUBLE_LEAP, ETERNAL_GUARDIAN, AEGIS_OF_AGES));
+                    FIRE_RESISTANCE, ETERNAL_GUARDIAN, AEGIS_OF_AGES));
             case SHOVEL -> new ArrayList<>(List.of(HASTE, EFFICIENT, SPEED,
                     INDESTRUCTIBLE, TREASURE_HUNTER, EXCAVATION_INERTIA, EXTENDED_REACH));
             case PICKAXE -> new ArrayList<>(List.of(HASTE, EFFICIENT, SPEED,
@@ -2695,8 +2701,13 @@ public final class CraftingEquipmentManager {
         if (attribute == null) return;
         int amplifier = getActivePerkAmplifier(player, "vitality");
         double wanted = amplifier < 0 ? 0.0 : (amplifier + 1) * 4.0;
+        // Compare with the modifier the player really has, not only the cache: a respawned player is a
+        // new entity whose attributes lost every permanent modifier, while the UUID cache survived.
+        AttributeModifier present = attribute.getModifier(VITALITY_MODIFIER_ID);
+        double applied = present == null ? 0.0 : present.amount();
         Double previous = APPLIED_VITALITY.get(player.getUUID());
-        if (previous != null && Math.abs(previous - wanted) < 0.001) return;
+        if (previous != null && Math.abs(previous - wanted) < 0.001
+                && Math.abs(applied - wanted) < 0.001) return;
         attribute.removeModifier(VITALITY_MODIFIER_ID);
         if (wanted > 0.0) attribute.addPermanentModifier(new AttributeModifier(
                 VITALITY_MODIFIER_ID, wanted, AttributeModifier.Operation.ADD_VALUE));
@@ -2709,8 +2720,13 @@ public final class CraftingEquipmentManager {
         if (attribute == null) return;
         int amplifier = getActivePerkAmplifier(player, "resilient");
         double wanted = amplifier < 0 ? 0.0 : (amplifier + 1) * 2.0;
+        // Compare with the modifier the player really has, not only the cache: a respawned player is a
+        // new entity whose attributes lost every permanent modifier, while the UUID cache survived.
+        AttributeModifier present = attribute.getModifier(RESILIENCE_MODIFIER_ID);
+        double applied = present == null ? 0.0 : present.amount();
         Double previous = APPLIED_RESILIENCE.get(player.getUUID());
-        if (previous != null && Math.abs(previous - wanted) < 0.001) return;
+        if (previous != null && Math.abs(previous - wanted) < 0.001
+                && Math.abs(applied - wanted) < 0.001) return;
         attribute.removeModifier(RESILIENCE_MODIFIER_ID);
         if (wanted > 0.0) attribute.addPermanentModifier(new AttributeModifier(
                 RESILIENCE_MODIFIER_ID, wanted, AttributeModifier.Operation.ADD_VALUE));
@@ -2864,19 +2880,30 @@ public final class CraftingEquipmentManager {
         return progress.lastMultiplier;
     }
 
+    /**
+     * Extra jumps only come from the boots worn in the FEET slot. Older gear rolled before jump
+     * perks became boots-only keeps the affix line, but it no longer grants jumps.
+     */
     public static int getAdditionalDoubleJumps(Player player) {
         if (player == null) return 0;
         int additional = 0;
-        for (ItemStack stack : getActiveEquipment(player)) {
-            for (String encoded : getEncodedPerks(stack)) {
-                String[] parts = encoded.split(":", 2);
-                if (parts.length != 2) continue;
-                String id = parts[0];
-                int effectLevel = Math.max(1, parseInt(parts[1], 0) + 1);
-                additional += getAdditionalJumpsForPerk(id, effectLevel);
-            }
+        ItemStack boots = player.getItemBySlot(EquipmentSlot.FEET);
+        if (!isBootsItem(boots)) return 0;
+        for (String encoded : getEncodedPerks(boots)) {
+            String[] parts = encoded.split(":", 2);
+            if (parts.length != 2) continue;
+            String id = parts[0];
+            int effectLevel = Math.max(1, parseInt(parts[1], 0) + 1);
+            additional += getAdditionalJumpsForPerk(id, effectLevel);
         }
         return Math.min(8, additional);
+    }
+
+    /** True for gear whose equippable slot is the feet (boots, modded footwear). */
+    private static boolean isBootsItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+        return equippable != null && equippable.slot() == EquipmentSlot.FEET;
     }
 
     /** Returns the exact extra-jump count represented by a jump affix and its rolled rank. */

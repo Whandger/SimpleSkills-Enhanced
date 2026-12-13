@@ -94,6 +94,7 @@ public class Simpleskills implements ModInitializer {
 		FishingItems.register();
 		FishingSpeciesRegistration.register();
 		FryingPanContent.register();
+		com.github.ob_yekt.simpleskills.utils.FurnaceCommon.registerFurnaceBreakCredit();
 
 		// Blocks must be registered during initialization, before the registries freeze.
 		ModBlocks.register();

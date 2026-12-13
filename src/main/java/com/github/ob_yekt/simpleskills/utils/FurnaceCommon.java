@@ -5,9 +5,13 @@ import com.github.ob_yekt.simpleskills.Simpleskills;
 import com.github.ob_yekt.simpleskills.Skills;
 import com.github.ob_yekt.simpleskills.managers.ConfigManager;
 import com.github.ob_yekt.simpleskills.managers.XPManager;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.CampfireBlockEntity;
 import net.minecraft.world.item.ItemStack;
 
@@ -22,6 +26,36 @@ public final class FurnaceCommon {
             Collections.synchronizedMap(new WeakHashMap<>());
 
     private FurnaceCommon() {} // Utility class
+
+    /** Runs after every other "may this block break?" listener, so a vetoed break changes nothing. */
+    private static final Identifier FURNACE_BREAK_PHASE =
+            Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "furnace_break_credit");
+
+    /**
+     * Breaking a furnace drops its output without a player, so the food would lose the "Cooked by" line,
+     * the Cooking scaling and the XP that taking it from the output slot gives. Credit the breaker instead.
+     */
+    public static void registerFurnaceBreakCredit() {
+        PlayerBlockBreakEvents.BEFORE.addPhaseOrdering(Event.DEFAULT_PHASE, FURNACE_BREAK_PHASE);
+        PlayerBlockBreakEvents.BEFORE.register(FURNACE_BREAK_PHASE, (level, player, pos, state, blockEntity) -> {
+            if (player instanceof ServerPlayer serverPlayer
+                    && blockEntity instanceof AbstractFurnaceBlockEntity furnace) {
+                creditFurnaceOutput(serverPlayer, furnace.getItem(2));
+            }
+            return true;
+        });
+    }
+
+    /** Same treatment as FurnaceResultSlot.onTake, on the stack still inside the furnace before it drops. */
+    private static void creditFurnaceOutput(ServerPlayer player, ItemStack output) {
+        if (!isValidStack(output)) return;
+        if (isCookableFoodItem(output)) {
+            grantCookingXP(player, output);
+            CraftingCommon.applyCookingLore(output, player);
+            CraftingCommon.applyCookingScaling(output, player);
+        }
+        grantSmeltingCraftingXP(player, output);
+    }
 
     public static boolean isValidStack(ItemStack stack) {
         return !stack.isEmpty() && !AIR_ID.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());

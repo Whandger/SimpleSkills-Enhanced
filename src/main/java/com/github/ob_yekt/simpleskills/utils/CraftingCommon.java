@@ -108,14 +108,30 @@ public final class CraftingCommon {
         applyPlayerLore(stack, player, tierInfo, "Cook");
     }
 
+    /**
+     * Same "Cooked by" line as {@link #applyCookingLore(ItemStack, ServerPlayer)}, for food finished
+     * while its cook may be offline (the frying pan keeps cooking on its own).
+     */
+    public static void applyCookingLore(ItemStack stack, String cookName, int cookingLevel) {
+        if (!isValidStack(stack) || cookName == null || cookName.isBlank()) return;
+        if (!isCraftingLoreInTooltipsEnabled()) return;
+
+        applyPlayerLore(stack, cookName, LoreManager.getTierName(cookingLevel), "Cook");
+    }
+
     private static void applyPlayerLore(ItemStack stack, ServerPlayer player,
+                                        LoreManager.TierInfo tierInfo, String profession) {
+        applyPlayerLore(stack, player.getName().getString(), tierInfo, profession);
+    }
+
+    private static void applyPlayerLore(ItemStack stack, String playerName,
                                         LoreManager.TierInfo tierInfo, String profession) {
         ItemLore currentLore = stack.getOrDefault(DataComponents.LORE, new ItemLore(List.of()));
         List<Component> loreLines = new ArrayList<>(currentLore.lines());
 
         Component newLore = Component.literal(String.format("%sed by %s (%s %s)",
                         profession.equals("Cook") ? "Cook" : "Craft",
-                        player.getName().getString(),
+                        playerName,
                         tierInfo.name(),
                         profession))
                 .setStyle(Style.EMPTY.withItalic(false).withColor(tierInfo.color()));

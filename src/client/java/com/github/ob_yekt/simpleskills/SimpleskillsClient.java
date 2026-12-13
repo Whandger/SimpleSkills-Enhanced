@@ -57,6 +57,7 @@ import com.github.ob_yekt.simpleskills.prayer.PrayerVfxEntity;
 import com.github.ob_yekt.simpleskills.prayer.PrayerVfxRenderer;
 import com.github.ob_yekt.simpleskills.shields.GlowstoneShieldLayers;
 import com.github.ob_yekt.simpleskills.shields.GlowstoneShieldSpecialRenderer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.special.SpecialModelRenderers;
@@ -110,6 +111,9 @@ public class SimpleskillsClient implements ClientModInitializer {
         BlockEntityRenderers.register(OreGrinderContent.BLOCK_ENTITY_TYPE, OreGrinderRenderer::new);
         BlockEntityRenderers.register(FryingPanContent.BLOCK_ENTITY_TYPE, FryingPanRenderer::new);
         FryingPanContent.setClientSpatulaActionListener(SpatulaClientAnimation::trigger);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (!client.options.keyAttack.isDown()) FryingPanContent.releaseClientFlipLatch();
+        });
         EntityRendererRegistry.register(PrayerVfxEntity.TYPE, PrayerVfxRenderer::new);
         EntityRendererRegistry.register(com.github.ob_yekt.simpleskills.abyss.AbyssalKingVfxEntity.TYPE,
                 com.github.ob_yekt.simpleskills.abyss.client.AbyssalKingVfxRenderer::new);

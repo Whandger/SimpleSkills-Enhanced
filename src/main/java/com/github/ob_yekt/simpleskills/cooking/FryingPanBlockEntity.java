@@ -1,6 +1,7 @@
 package com.github.ob_yekt.simpleskills.cooking;
 
 import com.github.ob_yekt.simpleskills.Skills;
+import com.github.ob_yekt.simpleskills.utils.CraftingCommon;
 import com.github.ob_yekt.simpleskills.managers.ConfigManager;
 import com.github.ob_yekt.simpleskills.managers.DatabaseManager;
 import com.github.ob_yekt.simpleskills.managers.XPManager;
@@ -49,6 +50,8 @@ public final class FryingPanBlockEntity extends BlockEntity {
     public static final int BURN_TICKS = 151;
     public static final int READY_BURN_TICKS = 100;
     public static final int FLIP_ANIMATION_TICKS = 14;
+    /** Minimum ticks between two flips of the same pan (server side, every player). */
+    public static final int FLIP_COOLDOWN_TICKS = 10;
     public static final int INSERT_ANIMATION_TICKS = 10;
     public static final int COLLECT_ANIMATION_TICKS = 10;
     public static final int FLIP_FEEDBACK_TICKS = 22;
@@ -87,6 +90,10 @@ public final class FryingPanBlockEntity extends BlockEntity {
     private FryingPanQuality sideOneQuality = FryingPanQuality.RAW;
     private FryingPanQuality sideTwoQuality = FryingPanQuality.RAW;
     @Nullable private UUID cookOwner;
+    /** Name for the "Cooked by" line: the cook may be offline when the food finishes. */
+    private String cookOwnerName = "";
+    /** Game time of the last accepted flip; one spatula click must not flip twice. */
+    private long lastFlipGameTime = Long.MIN_VALUE / 2;
 
     // Client-only smooth visual state (stage transition pulse & client-side interpolation)
     private FryingPanQuality clientLastStage = FryingPanQuality.RAW;
@@ -141,6 +148,7 @@ public final class FryingPanBlockEntity extends BlockEntity {
         } catch (IllegalArgumentException ignored) {
             cookOwner = null;
         }
+        cookOwnerName = input.getStringOr("CookOwnerName", "");
     }
 
     @Override
@@ -175,6 +183,7 @@ public final class FryingPanBlockEntity extends BlockEntity {
         output.putString("SideOneQuality", sideOneQuality.id());
         output.putString("SideTwoQuality", sideTwoQuality.id());
         if (cookOwner != null) output.putString("CookOwner", cookOwner.toString());
+        if (!cookOwnerName.isBlank()) output.putString("CookOwnerName", cookOwnerName);
     }
 
     @Override
@@ -322,6 +331,7 @@ public final class FryingPanBlockEntity extends BlockEntity {
 
         rawIngredientId = BuiltInRegistries.ITEM.getKey(rawItem).toString();
         cookOwner = player.getUUID();
+        cookOwnerName = player.getName().getString();
         cookingLevel = Math.max(0, XPManager.getSkillLevel(cookOwner.toString(), Skills.COOKING));
         cookTicks = 0;
         flipAnimationTicks = 0;
@@ -365,6 +375,9 @@ public final class FryingPanBlockEntity extends BlockEntity {
                 || !isHeatSourceActive(level, worldPosition)) {
             return false;
         }
+        long now = level.getGameTime();
+        if (now - lastFlipGameTime < FLIP_COOLDOWN_TICKS) return false;
+        lastFlipGameTime = now;
 
         int levelSkill = getCookingLevel();
         int scale = getCookTimeMultiplier();
@@ -587,6 +600,7 @@ public final class FryingPanBlockEntity extends BlockEntity {
         sideOneQuality = FryingPanQuality.RAW;
         sideTwoQuality = FryingPanQuality.RAW;
         cookOwner = null;
+        cookOwnerName = "";
         setChanged();
     }
 
@@ -782,6 +796,10 @@ public final class FryingPanBlockEntity extends BlockEntity {
         CookingMeatVisuals.applyDonenessModel(result, rawItem, quality);
         CookingQualityData.write(result, quality, perfectFlip, getCookingLevel());
         addQualityLore(result);
+        if (quality != FryingPanQuality.BURNT) {
+            // Same "Cooked by <cook> (<tier> Cook)" line furnace food gets; it goes above the quality line.
+            CraftingCommon.applyCookingLore(result, cookOwnerName, getCookingLevel());
+        }
         if (perfectFlip && quality != FryingPanQuality.BURNT) {
             CookingPerfectBuffs.applyRandomPerfectBuff(result, getCookingLevel(), level.getRandom());
         }
