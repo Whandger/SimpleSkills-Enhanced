@@ -54,13 +54,13 @@ public final class ShadowSummonBehavior {
             var ref = ownable.getOwnerReference();
             if (ref != null && ownerId != null && ownerId.equals(ref.getUUID())) return false;
         }
-        // Alvo marcado pelo Cajado das Sombras (gema vermelha): vale mesmo se for um bicho passivo.
-        if (ShadowCommands.isMarkedTarget(shadow, target)) return true;
-        // Passive creature shadows have no native combat target goal, so let them engage mobs as summons.
-        if (!(shadow instanceof Enemy) && shadow.getType().getCategory() == MobCategory.CREATURE) return true;
+        // Hostis: qualquer um por perto (o alvo marcado pelo cajado tem prioridade, ver ShadowCommands.tick).
         if (target instanceof Enemy) return true;
+        // Passivos / neutros: só o mob marcado com a gema vermelha do Cajado das Sombras, ou um que esteja
+        // atacando o dono ou a própria sombra (lobo, golem, abelha irritados).
+        if (ShadowCommands.isMarkedTarget(shadow, target)) return true;
         ServerPlayer owner = self.simpleskills$ownerPlayer();
-        return mob.getTarget() == shadow || owner != null && (mob.getTarget() == owner || owner.getLastHurtMob() == target);
+        return mob.getTarget() == shadow || owner != null && mob.getTarget() == owner;
     }
 
     public static boolean isFriendlyFire(Mob shadow, Entity attacker) {

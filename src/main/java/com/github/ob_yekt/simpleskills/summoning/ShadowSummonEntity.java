@@ -366,11 +366,10 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
             if (ref != null && ownerUuid != null && ownerUuid.equals(ref.getUUID())) return false;
         }
         if (target instanceof Enemy || ShadowCommands.isMarkedTarget(this, target)) return true;
-        // Neutral creatures only when they are fighting the owner or the shadow, or the owner attacked them.
+        // Passivos / neutros: só o marcado pelo cajado, ou um que esteja atacando o dono ou a sombra.
         Mob mob = (Mob) target;
         ServerPlayer owner = ownerPlayer();
-        if (mob.getTarget() == this || (owner != null && mob.getTarget() == owner)) return true;
-        return owner != null && owner.getLastHurtMob() == target;
+        return mob.getTarget() == this || (owner != null && mob.getTarget() == owner);
     }
 
     @Override
