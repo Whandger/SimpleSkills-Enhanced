@@ -155,10 +155,10 @@ public final class ShadowGrimoireScreen extends Screen {
                         ShadowUi.str(s, "movement", "walk")));
             }
         }
-        // Equipped first, then strongest.
+        // Strongest first (Mob Power Score); ties by creature id so the order stays stable.
         shadows.sort((a, b) -> {
-            if (a.mob().equals(equipped) != b.mob().equals(equipped)) return a.mob().equals(equipped) ? -1 : 1;
-            return Double.compare(b.power(), a.power());
+            int byPower = Double.compare(b.power(), a.power());
+            return byPower != 0 ? byPower : a.mob().compareTo(b.mob());
         });
         locked.clear();
         if (data.get("locked") instanceof JsonArray array) {
@@ -179,7 +179,10 @@ public final class ShadowGrimoireScreen extends Screen {
                 milestones.add(new Milestone(ShadowUi.i(m, "level", 1), ShadowUi.str(m, "key", "")));
             }
         }
-        if (selected() == null && !shadows.isEmpty()) selectedMob = shadows.getFirst().mob();
+        if (selected() == null && !shadows.isEmpty()) {
+            // abre na sombra equipada, se houver; senão na mais forte
+            selectedMob = shadows.stream().anyMatch(s -> s.mob().equals(equipped)) ? equipped : shadows.getFirst().mob();
+        }
         scroll = Mth.clamp(scroll, 0, maxScroll());
         milestoneScroll = Mth.clamp(milestoneScroll, 0, maxMilestoneScroll());
     }
