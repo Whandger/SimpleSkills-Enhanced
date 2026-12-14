@@ -222,6 +222,16 @@ public class DatabaseManager {
                 // Column already exists.
             }
             try {
+                stmt.execute("ALTER TABLE player_shadows ADD COLUMN wild_powers INTEGER NOT NULL DEFAULT 0");
+            } catch (SQLException ignored) {
+                // Column already exists.
+            }
+            try {
+                stmt.execute("ALTER TABLE player_shadows ADD COLUMN wild_spell INTEGER NOT NULL DEFAULT -1");
+            } catch (SQLException ignored) {
+                // Column already exists.
+            }
+            try {
                 stmt.execute("ALTER TABLE players ADD COLUMN equipped_shadow TEXT DEFAULT NULL");
             } catch (SQLException ignored) {
                 // Column likely exists; ignore
@@ -1082,8 +1092,7 @@ public class DatabaseManager {
 
     public List<com.github.ob_yekt.simpleskills.summoning.ShadowRecord> getShadows(String playerUuid) {
         checkConnection();
-        String sql = "SELECT mob_id, appearance, power, max_health, attack, tier, mob_level, wild_variant, captured_level, captured_at, kills, shadow_rank "
-                + "FROM player_shadows WHERE player_uuid = ? ORDER BY captured_at ASC";
+        String sql = "SELECT " + SHADOW_COLUMNS + " FROM player_shadows WHERE player_uuid = ? ORDER BY captured_at ASC";
         List<com.github.ob_yekt.simpleskills.summoning.ShadowRecord> out = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, playerUuid);
@@ -1101,8 +1110,7 @@ public class DatabaseManager {
 
     public com.github.ob_yekt.simpleskills.summoning.ShadowRecord getShadow(String playerUuid, String mobId) {
         checkConnection();
-        String sql = "SELECT mob_id, appearance, power, max_health, attack, tier, mob_level, wild_variant, captured_level, captured_at, kills, shadow_rank "
-                + "FROM player_shadows WHERE player_uuid = ? AND mob_id = ?";
+        String sql = "SELECT " + SHADOW_COLUMNS + " FROM player_shadows WHERE player_uuid = ? AND mob_id = ?";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, playerUuid);
             statement.setString(2, mobId);
@@ -1115,20 +1123,22 @@ public class DatabaseManager {
         }
     }
 
+    private static final String SHADOW_COLUMNS = "mob_id, appearance, power, max_health, attack, tier, mob_level, "
+            + "wild_variant, captured_level, captured_at, kills, shadow_rank, wild_powers, wild_spell";
+
     private static com.github.ob_yekt.simpleskills.summoning.ShadowRecord readShadow(ResultSet r) throws SQLException {
         return new com.github.ob_yekt.simpleskills.summoning.ShadowRecord(
                 r.getString("mob_id"), r.getString("appearance"), r.getDouble("power"),
                 r.getDouble("max_health"), r.getDouble("attack"), r.getString("tier"),
                 r.getInt("mob_level"), r.getInt("wild_variant") != 0,
-                r.getInt("captured_level"), r.getLong("captured_at"), r.getInt("kills"), r.getInt("shadow_rank"));
+                r.getInt("captured_level"), r.getLong("captured_at"), r.getInt("kills"), r.getInt("shadow_rank"),
+                r.getInt("wild_powers"), r.getInt("wild_spell"));
     }
 
     /**
      * Adds a new shadow, or absorbs a duplicate into the existing one. Runs as one SQL statement, so two
-     * concurrent extractions of the same creature can never create two rows. A duplicate always adds a rank;
-     * when it outranks the stored specimen (higher natural level, or the same level and higher Power, see
-     * ShadowRecord#outranks) its whole stat set replaces the stored one, so the shadow always matches one
-     * creature that was really killed.
+     * concurrent extractions of the same creature can never create two rows. A duplicate only adds a rank:
+     * whether its creature replaces the stored one is the player's choice (see #replaceShadowSpecimen).
      *
      * @return true when the shadow was new, false when it was a duplicate
      */
@@ -1136,20 +1146,14 @@ public class DatabaseManager {
                                      int maxRank) {
         checkConnection();
         boolean existed = getShadow(playerUuid, record.mobId()) != null;
-        String stronger = "(excluded.mob_level > mob_level OR (excluded.mob_level = mob_level AND excluded.power > power))";
         String sql = """
             INSERT INTO player_shadows (player_uuid, mob_id, appearance, power, max_health, attack, tier,
-                                        mob_level, wild_variant, captured_level, captured_at, kills, shadow_rank)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)
+                                        mob_level, wild_variant, captured_level, captured_at, kills, shadow_rank,
+                                        wild_powers, wild_spell)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)
             ON CONFLICT(player_uuid, mob_id) DO UPDATE SET
-                shadow_rank = MIN(shadow_rank + 1, ?),
-                power = CASE WHEN %1$s THEN excluded.power ELSE power END,
-                max_health = CASE WHEN %1$s THEN excluded.max_health ELSE max_health END,
-                attack = CASE WHEN %1$s THEN excluded.attack ELSE attack END,
-                tier = CASE WHEN %1$s THEN excluded.tier ELSE tier END,
-                mob_level = CASE WHEN %1$s THEN excluded.mob_level ELSE mob_level END,
-                wild_variant = CASE WHEN %1$s THEN excluded.wild_variant ELSE wild_variant END
-        """.formatted(stronger);
+                shadow_rank = MIN(shadow_rank + 1, ?)
+        """;
         try (PreparedStatement s = connection.prepareStatement(sql)) {
             s.setString(1, playerUuid);
             s.setString(2, record.mobId());
@@ -1162,13 +1166,38 @@ public class DatabaseManager {
             s.setInt(9, record.wildVariant() ? 1 : 0);
             s.setInt(10, record.capturedLevel());
             s.setLong(11, record.capturedAt());
-            s.setInt(12, maxRank);
+            s.setInt(12, record.powers());
+            s.setInt(13, record.spell());
+            s.setInt(14, maxRank);
             s.executeUpdate();
         } catch (SQLException e) {
             Simpleskills.LOGGER.error("Failed to store shadow {} for UUID {}: {}", record.mobId(), playerUuid, e.getMessage());
             throw new DatabaseException("Failed to store shadow", e);
         }
         return !existed;
+    }
+
+    /** Puts the creature of {@code specimen} into the stored shadow, keeping its rank, kills and appearance. */
+    public void replaceShadowSpecimen(String playerUuid, com.github.ob_yekt.simpleskills.summoning.ShadowRecord specimen) {
+        checkConnection();
+        String sql = "UPDATE player_shadows SET power = ?, max_health = ?, attack = ?, tier = ?, mob_level = ?, "
+                + "wild_variant = ?, wild_powers = ?, wild_spell = ? WHERE player_uuid = ? AND mob_id = ?";
+        try (PreparedStatement s = connection.prepareStatement(sql)) {
+            s.setDouble(1, specimen.power());
+            s.setDouble(2, specimen.maxHealth());
+            s.setDouble(3, specimen.attack());
+            s.setString(4, specimen.tier());
+            s.setInt(5, specimen.mobLevel());
+            s.setInt(6, specimen.wildVariant() ? 1 : 0);
+            s.setInt(7, specimen.powers());
+            s.setInt(8, specimen.spell());
+            s.setString(9, playerUuid);
+            s.setString(10, specimen.mobId());
+            s.executeUpdate();
+        } catch (SQLException e) {
+            Simpleskills.LOGGER.error("Failed to replace shadow {} for UUID {}: {}", specimen.mobId(), playerUuid, e.getMessage());
+            throw new DatabaseException("Failed to replace shadow", e);
+        }
     }
 
     public void setShadowAppearance(String playerUuid, String mobId, String appearance) {

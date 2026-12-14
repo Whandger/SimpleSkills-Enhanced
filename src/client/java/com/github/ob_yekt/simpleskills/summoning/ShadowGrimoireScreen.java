@@ -93,7 +93,7 @@ public final class ShadowGrimoireScreen extends Screen {
 
     private record Shadow(String mob, ShadowAppearance appearance, ShadowTier tier, double power, double health,
                           double attack, int kills, int rank, int mobLevel, int capturedLevel, boolean available,
-                          double hp, double dmg, double spd, int level, boolean bolt, String movement) {}
+                          double hp, double dmg, double spd, int level, int powers, int spell, String movement) {}
 
     private record Milestone(int level, String key) {}
 
@@ -151,7 +151,7 @@ public final class ShadowGrimoireScreen extends Screen {
                         ShadowUi.i(s, "kills", 0), ShadowUi.i(s, "rank", 1), ShadowUi.i(s, "mob_level", 1),
                         ShadowUi.i(s, "captured_level", 1),
                         ShadowUi.b(s, "available"), ShadowUi.d(s, "hp", 0), ShadowUi.d(s, "dmg", 0),
-                        ShadowUi.d(s, "spd", 1.0), ShadowUi.i(s, "level", 1), ShadowUi.b(s, "bolt"),
+                        ShadowUi.d(s, "spd", 1.0), ShadowUi.i(s, "level", 1), ShadowUi.i(s, "powers", 0), ShadowUi.i(s, "spell", -1),
                         ShadowUi.str(s, "movement", "walk")));
             }
         }
@@ -268,7 +268,7 @@ public final class ShadowGrimoireScreen extends Screen {
         drawTabs(g, mx, my);
         switch (tab) {
             case TAB_UPGRADES -> drawUpgrades(g, mx, my);
-            case TAB_STATS -> drawStats(g);
+            case TAB_STATS -> drawStats(g, mx, my);
             default -> drawCollection(g, mx, my, t);
         }
         drawFooter(g);
@@ -454,7 +454,7 @@ public final class ShadowGrimoireScreen extends Screen {
 
     // ----- summon stats
 
-    private void drawStats(GuiGraphicsExtractor g) {
+    private void drawStats(GuiGraphicsExtractor g, double mx, double my) {
         int x = LIST_X0 + 6;
         int w = LIST_X1 - LIST_X0 - 12;
         int y = LIST_Y0 + 4;
@@ -483,13 +483,39 @@ public final class ShadowGrimoireScreen extends Screen {
                 ShadowUi.fmt(s.health()) + " HP  /  " + ShadowUi.fmt(s.attack()) + " ATK");
         y = statRow(g, x, y, w, "summoning.simpleskills.grimoire.stats.shadow",
                 Math.round(s.hp()) + " HP  /  " + ShadowUi.fmt(Math.round(s.dmg() * 10.0D) / 10.0D) + " DMG");
-        List<Component> traits = new ArrayList<>();
-        if (s.bolt()) traits.add(Component.translatable("summoning.simpleskills.grimoire.trait.bolt"));
-        if (!"walk".equals(s.movement())) traits.add(Component.translatable("summoning.simpleskills.grimoire.trait." + s.movement()));
-        for (Component trait : traits) {
+        y = drawPowers(g, mx, my, x, y, w, s);
+        if (!"walk".equals(s.movement())) {
+            Component trait = Component.translatable("summoning.simpleskills.grimoire.trait." + s.movement());
             g.text(font, Component.literal("• ").append(trait), x, y, ShadowUi.VIOLET_BRIGHT, true);
-            y += 11;
         }
+    }
+
+    /** The creature's wild powers, carried by its shadow: icons flowing right of the label, with tooltips. */
+    private int drawPowers(GuiGraphicsExtractor g, double mx, double my, int x, int y, int w, Shadow s) {
+        Component label = Component.translatable("summoning.simpleskills.replace.powers");
+        g.text(font, label, x, y, ShadowUi.LABEL, true);
+        List<WildMobPower> powers = WildMobPower.fromMask(s.powers());
+        if (powers.isEmpty()) {
+            ShadowUi.right(g, font, Component.translatable("summoning.simpleskills.replace.no_powers"), x + w, y, 1.0F,
+                    ShadowUi.MUTED, true);
+            g.fill(x, y + 10, x + w, y + 11, 0x30705A9A);
+            return y + 13;
+        }
+        int icon = 10;
+        int step = icon + 2;
+        int startX = x + font.width(label) + 6;
+        int perRow = Math.max(1, (x + w - startX + 2) / step);
+        for (int i = 0; i < powers.size(); i++) {
+            WildMobPower power = powers.get(i);
+            int ix = startX + (i % perRow) * step;
+            int iy = y - 1 + (i / perRow) * step;
+            PowerIcons.draw(g, power, ix, iy, icon);
+            if (ShadowUi.inside(mx, my, ix, iy, icon, icon)) PowerIcons.tooltip(tooltip, font, power, s.spell());
+        }
+        int rows = (powers.size() + perRow - 1) / perRow;
+        int bottom = y - 1 + rows * step;
+        g.fill(x, bottom, x + w, bottom + 1, 0x30705A9A);
+        return bottom + 3;
     }
 
     private int statRow(GuiGraphicsExtractor g, int x, int y, int w, String key, String value) {

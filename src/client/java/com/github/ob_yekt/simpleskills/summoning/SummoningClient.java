@@ -28,6 +28,8 @@ public final class SummoningClient {
                 context.client().execute(() -> {
                     if (payload.kind() == SummoningScreenPayload.GRIMOIRE) {
                         ShadowGrimoireScreen.handle(payload.json());
+                    } else if (payload.kind() == SummoningScreenPayload.REPLACE) {
+                        ShadowReplaceScreen.open(payload.json());
                     } else {
                         ShadowExtractionScreen.handle(payload.kind(), payload.json());
                     }

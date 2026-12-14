@@ -740,11 +740,26 @@ public final class SkillOverviewScreen extends Screen {
                 inside(mouseX, mouseY, x, skillsY, 28, 32), true);
         drawNavigationButton(g, x, loreY, new ItemStack(Items.BOOK),
                 inside(mouseX, mouseY, x, loreY, 28, 32), false);
+        int settingsY = top + 144;
+        drawSettingsButton(g, x, settingsY, inside(mouseX, mouseY, x, settingsY, 28, 32), GOLD_DARK, FRAME_BG, CARD_HOVER);
         if (inside(mouseX, mouseY, x, skillsY, 28, 32)) {
             drawNavigationTooltip(g, SkillOverviewText.get("gui.simpleskills.lore.nav_skills"), x - 116, skillsY + 6);
         } else if (inside(mouseX, mouseY, x, loreY, 28, 32)) {
             drawNavigationTooltip(g, SkillOverviewText.get("gui.simpleskills.lore.nav_book"), x - 116, loreY + 6);
+        } else if (inside(mouseX, mouseY, x, settingsY, 28, 32)) {
+            String label = SkillOverviewText.get("gui.simpleskills.lore.nav_settings");
+            drawNavigationTooltip(g, label, x - 12 - font.width(label), settingsY + 6);
         }
+    }
+
+    static final net.minecraft.resources.Identifier SETTINGS_GEAR =
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("simpleskills", "textures/gui/settings_gear.png");
+
+    /** Gear button under the Chronicle tab: opens the Rune Legacy settings, returning here on close. */
+    static void drawSettingsButton(GuiGraphicsExtractor g, int x, int y, boolean hovered, int border, int fill, int hover) {
+        g.fill(x - 1, y - 1, x + 29, y + 33, border);
+        g.fill(x, y, x + 28, y + 32, hovered ? hover : fill);
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, SETTINGS_GEAR, x + 6, y + 8, 0, 0, 16, 16, 16, 16);
     }
 
     private void drawNavigationButton(GuiGraphicsExtractor g, int x, int y, ItemStack icon,
@@ -871,6 +886,10 @@ public final class SkillOverviewScreen extends Screen {
         int skillsY = top + 64;
         int loreY = top + 104;
         if (inside(event.x(), event.y(), navX, skillsY, 28, 32)) return true;
+        if (inside(event.x(), event.y(), navX, top + 144, 28, 32)) {
+            minecraft.gui.setScreen(new ClientSettingsScreen(this));
+            return true;
+        }
         if (inside(event.x(), event.y(), navX, loreY, 28, 32)) {
             if (ClientPlayNetworking.canSend(AbyssLoreProgressRequestPayload.TYPE)) {
                 ClientPlayNetworking.send(new AbyssLoreProgressRequestPayload(AbyssLoreProgressRequestPayload.REFRESH));

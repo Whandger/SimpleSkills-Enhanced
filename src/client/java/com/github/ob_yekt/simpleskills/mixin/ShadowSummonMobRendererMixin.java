@@ -1,5 +1,6 @@
 package com.github.ob_yekt.simpleskills.mixin;
 
+import com.github.ob_yekt.simpleskills.summoning.MobHealthBarRenderer;
 import com.github.ob_yekt.simpleskills.summoning.MobPowerEvaluator;
 import com.github.ob_yekt.simpleskills.summoning.MobProfile;
 import com.github.ob_yekt.simpleskills.summoning.ShadowLabels;
@@ -7,6 +8,7 @@ import com.github.ob_yekt.simpleskills.summoning.ShadowMimics;
 import com.github.ob_yekt.simpleskills.summoning.ShadowRenderData;
 import com.github.ob_yekt.simpleskills.summoning.ShadowSummonAccess;
 import com.github.ob_yekt.simpleskills.summoning.SummoningBalance;
+import com.github.ob_yekt.simpleskills.summoning.WildMobPowers;
 import com.github.ob_yekt.simpleskills.summoning.WorldMobVariantAccess;
 import com.github.ob_yekt.simpleskills.summoning.WorldMobScaling;
 import com.github.ob_yekt.simpleskills.summoning.ShadowTier;
@@ -31,8 +33,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Styles native mob summons in their own renderer and gives every other eligible mob one label (rarity and name,
- * level and Power, health) within {@link #LABEL_RANGE} blocks, only while the camera can see it.
+ * Styles native mob summons in their own renderer and gives every other eligible mob the stylized plate of
+ * {@link MobHealthBarRenderer} (rarity, name, level, health, powers) within {@link #LABEL_RANGE} blocks, only while
+ * the camera can see it.
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class ShadowSummonMobRendererMixin {
@@ -43,9 +46,12 @@ public abstract class ShadowSummonMobRendererMixin {
     private void simpleskills$prepareShadowAndTargetInfo(LivingEntity entity, LivingEntityRenderState state,
                                                           float partialTick, CallbackInfo ci) {
         state.setData(ShadowRenderData.WORLD_LABEL, List.of());
+        state.setData(MobHealthBarRenderer.BAR, null);
         if (entity instanceof ShadowSummonAccess shadow && shadow.simpleskills$isShadowSummon()) {
             ShadowMimics.applyShadow(state, shadow.simpleskills$appearance(), 1.0F,
                     entity.hurtTime > 0 ? 0.25F : 0.0F);
+            // A shadow inherits its creature's powers, Berserk's red rage included.
+            if (entity instanceof Mob shadowMob && WildMobPowers.isBerserk(shadowMob)) state.hasRedOverlay = true;
             state.nameTag = null;
             if (state.distanceToCameraSq < 20.0D * 20.0D) {
                 state.setData(ShadowRenderData.WORLD_LABEL, List.of(
@@ -59,6 +65,10 @@ public abstract class ShadowSummonMobRendererMixin {
             return;
         }
         if (!(entity instanceof Mob mob) || !MobPowerEvaluator.isEligible(entity)) return;
+        // World Danger off: creatures keep their vanilla look and name tag, without the rarity/level bar.
+        if (com.github.ob_yekt.simpleskills.WorldThreatHud.isWorldDangerOff()) return;
+        // Berserk: the whole creature turns red while the power is active.
+        if (WildMobPowers.isBerserk(mob)) state.hasRedOverlay = true;
         boolean wildVariant = entity instanceof WorldMobVariantAccess variant
                 && (variant.simpleskills$wildLevel() > 0 || variant.simpleskills$wildTierOrdinal() >= 0);
         // The variant name is part of the label below, so the vanilla tag (seen from afar and through walls) goes.
@@ -74,21 +84,14 @@ public abstract class ShadowSummonMobRendererMixin {
                 ? variant.simpleskills$wildLevel() : calculatedLevel;
         ShadowTier displayedTier = WorldMobScaling.variantTier(mob);
         if (displayedTier == null) displayedTier = profile.tier();
-        int tierColor = displayedTier.color() & 0xFFFFFF;
-        // A name given by a player stays the title; otherwise "<Rarity> <Creature>".
+        // A name given by a player stays the title; otherwise the creature's name (the badge shows the rarity).
         Component title = !wildVariant && entity.hasCustomName() && entity.getCustomName() != null
                 ? entity.getCustomName().copy()
-                : Component.translatable("summoning.simpleskills.wild_mob.name",
-                        Component.translatable("summoning.simpleskills.tier." + displayedTier.id()),
-                        entity.getType().getDescription());
+                : entity.getType().getDescription();
+        int powers = entity instanceof WorldMobVariantAccess variant ? variant.simpleskills$wildPowers() : 0;
         state.nameTag = null;
-        state.setData(ShadowRenderData.WORLD_LABEL, List.of(
-                title.copy().withColor(tierColor),
-                Component.translatable("summoning.simpleskills.mob_overlay.level_power",
-                        displayedLevel,
-                        String.format(Locale.ROOT, "%,d", Math.round(profile.power())))
-                        .withColor(tierColor),
-                healthBar(entity.getHealth(), entity.getMaxHealth())));
+        state.setData(MobHealthBarRenderer.BAR, new MobHealthBarRenderer.Bar(title, displayedTier, displayedLevel,
+                entity.getHealth(), entity.getMaxHealth(), powers));
     }
 
     /**
@@ -129,6 +132,11 @@ public abstract class ShadowSummonMobRendererMixin {
             at = @At("TAIL"))
     private void simpleskills$drawMobStats(LivingEntityRenderState state, PoseStack pose, SubmitNodeCollector collector,
                                             CameraRenderState camera, CallbackInfo ci) {
+        MobHealthBarRenderer.Bar bar = state.getData(MobHealthBarRenderer.BAR);
+        if (bar != null) {
+            MobHealthBarRenderer.submit(pose, collector, camera, state.boundingBoxHeight, state.boundingBoxWidth, bar);
+            return;
+        }
         List<Component> lines = state.getData(ShadowRenderData.WORLD_LABEL);
         if (lines == null || lines.isEmpty()) return;
         ShadowLabels.submit(pose, collector, camera, new Vec3(0.0D, state.boundingBoxHeight + 0.18D, 0.0D),

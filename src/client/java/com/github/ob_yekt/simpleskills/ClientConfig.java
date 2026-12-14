@@ -23,6 +23,8 @@ public class ClientConfig {
         public HudPosition hudPosition = HudPosition.TOP_LEFT; // Default position
         /** Painel de habilidades na tela. Desligado = HUD escondida. Padrão: ligada. */
         public boolean hudEnabled = true;
+        /** Indicador de World Danger no canto da tela. Desligado = indicador escondido. Padrão: ligado. */
+        public boolean worldDangerHudEnabled = true;
         /** Tela cheia de "equipamento forjado" ao craftar itens Unique ou superiores. Padrão: ligada. */
         public boolean craftingRevealEnabled = true;
         /** Minigame de luta da pesca. Desligado = pesca direta, como no vanilla. Padrão: ligado. */
@@ -90,6 +92,15 @@ public class ClientConfig {
 
     public static void setHudEnabled(boolean enabled) {
         config.hudEnabled = enabled;
+        save();
+    }
+
+    public static boolean isWorldDangerHudEnabled() {
+        return config.worldDangerHudEnabled;
+    }
+
+    public static void setWorldDangerHudEnabled(boolean enabled) {
+        config.worldDangerHudEnabled = enabled;
         save();
     }
 

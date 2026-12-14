@@ -221,6 +221,16 @@ public class ConfigManager {
         woodcutting.addProperty("count_all_tree_blocks", true);
         json.add("woodcutting", woodcutting);
 
+        // Summoning (shadow extraction, summons and Summoner spells), toggled in the O menu Summons tab.
+        JsonObject summons = new JsonObject();
+        summons.addProperty("enabled", true);
+        json.add("summons", summons);
+
+        // World Danger: rarity/level variants, mob powers and the danger HUD, toggled in the O menu Game tab.
+        JsonObject worldDanger = new JsonObject();
+        worldDanger.addProperty("enabled", true);
+        json.add("world_danger", worldDanger);
+
         // Global equipment level requirements. These values replace scattered per-item
         // defaults for vanilla and SimpleSkills equipment tiers, while legacy JSON files
         // remain available as fallbacks for third-party/custom items.
@@ -2229,6 +2239,25 @@ private static JsonObject getDefaultArmorRequirements() {
         }
     }
 
+    /** Whether shadow extraction, summons and Summoner spells are available (O menu > Summons). */
+    public static boolean isSummonsEnabled() {
+        return sectionFlag("summons", "enabled");
+    }
+
+    /** Whether natural mobs roll rarity, level and powers near players (O menu > Game). */
+    public static boolean isWorldDangerEnabled() {
+        return sectionFlag("world_danger", "enabled");
+    }
+
+    private static boolean sectionFlag(String section, String key) {
+        try {
+            JsonObject object = featureConfig == null ? null : featureConfig.getAsJsonObject(section);
+            return object == null || !object.has(key) || object.get(key).getAsBoolean();
+        } catch (RuntimeException ignored) {
+            return true;
+        }
+    }
+
     /** Global passive Defense XP earned for each armor piece per 100 blocks walked. */
     public static double getDefenseWalkingXpPer100BlocksPerArmorPiece() {
         try {
@@ -2281,7 +2310,7 @@ private static JsonObject getDefaultArmorRequirements() {
             if (featureConfig == null || featureConfig.size() == 0) {
                 featureConfig = getDefaultFeatureConfig();
             }
-            for (String section : List.of("woodcutting", "level", "game", "defense")) {
+            for (String section : List.of("woodcutting", "level", "game", "defense", "summons", "world_danger")) {
                 if (incoming.has(section) && incoming.get(section).isJsonObject()) {
                     featureConfig.add(section, incoming.getAsJsonObject(section).deepCopy());
                 }
@@ -2294,7 +2323,7 @@ private static JsonObject getDefaultArmorRequirements() {
     /** Returns the server-wide Woodcutting, Level, Game and Defense settings for the O menu. */
     public static JsonObject getEquipmentSettingsSnapshot() {
         JsonObject snapshot = new JsonObject();
-        for (String section : List.of("woodcutting", "level", "game", "defense")) {
+        for (String section : List.of("woodcutting", "level", "game", "defense", "summons", "world_danger")) {
             JsonObject value = featureConfig != null && featureConfig.has(section)
                     && featureConfig.get(section).isJsonObject()
                     ? featureConfig.getAsJsonObject(section) : new JsonObject();
@@ -2321,6 +2350,17 @@ private static JsonObject getDefaultArmorRequirements() {
                     && incomingWoodcutting.getAsJsonPrimitive("count_all_tree_blocks").isBoolean()) {
                 targetWoodcutting.addProperty("count_all_tree_blocks",
                         incomingWoodcutting.get("count_all_tree_blocks").getAsBoolean());
+            }
+
+            for (String section : List.of("summons", "world_danger")) {
+                JsonObject target = featureConfig.has(section) && featureConfig.get(section).isJsonObject()
+                        ? featureConfig.getAsJsonObject(section) : null;
+                JsonObject source = incoming.has(section) && incoming.get(section).isJsonObject()
+                        ? incoming.getAsJsonObject(section) : null;
+                if (target != null && source != null && source.has("enabled") && source.get("enabled").isJsonPrimitive()
+                        && source.getAsJsonPrimitive("enabled").isBoolean()) {
+                    target.addProperty("enabled", source.get("enabled").getAsBoolean());
+                }
             }
 
             JsonObject targetDefense = featureConfig.getAsJsonObject("defense");

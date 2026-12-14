@@ -90,9 +90,9 @@ public final class ShadowExtractionService {
         json.addProperty("xp", owned == null ? SummoningBalance.absorptionXp(profile) : SummoningBalance.duplicateXp(profile));
         json.addProperty("owned", owned != null);
         if (owned != null) {
-            // Whether this copy would replace the stored specimen (same rule as the database upsert).
+            // A different creature lets the player choose, after the ritual, which of the two the shadow keeps.
             json.addProperty("owned_mob_level", owned.mobLevel());
-            json.addProperty("replaces_owned", candidate(aura, profile, level).outranks(owned));
+            json.addProperty("replaces_owned", !candidate(aura, profile, level).sameSpecimen(owned));
         }
         json.addProperty("failure_penalty", level >= SummoningConfig.milestoneResonantRitual
                 ? SummoningConfig.extractionFailureBonusResonant : SummoningConfig.extractionFailureBonus);
@@ -174,8 +174,10 @@ public final class ShadowExtractionService {
         DatabaseManager db = DatabaseManager.getInstance();
         ShadowRecord record = candidate(aura, profile, summoningLevel);
         ShadowRecord before = db.getShadow(uuid, aura.mobId());
-        boolean upgraded = before != null && record.outranks(before);
+        // A duplicate only adds a rank; the swap screen (after the cinematic) asks which creature to keep.
+        boolean upgraded = false;
         boolean isNew = db.addOrAbsorbShadow(uuid, record, SummoningConfig.maxShadowRank);
+        if (before != null && !record.sameSpecimen(before)) ShadowReplaceService.offer(player, record);
         int xp = isNew ? SummoningBalance.absorptionXp(profile) : SummoningBalance.duplicateXp(profile);
         XPManager.addXPWithoutGainNotification(player, Skills.SUMMONING, xp);
         ShadowRecord stored = db.getShadow(uuid, aura.mobId());
@@ -193,7 +195,7 @@ public final class ShadowExtractionService {
     private static ShadowRecord candidate(ShadowAuraEntity aura, MobProfile profile, int summoningLevel) {
         return new ShadowRecord(aura.mobId(), ShadowAppearance.VOID.id(), profile.power(),
                 profile.maxHealth(), profile.attack(), profile.tier().id(), profile.mobLevel(), profile.wildVariant(),
-                summoningLevel, System.currentTimeMillis(), 0, 0);
+                summoningLevel, System.currentTimeMillis(), 0, 0, aura.wildPowers(), aura.wildSpell());
     }
 
     static void announce(ServerPlayer player, Reward reward) {
@@ -212,6 +214,7 @@ public final class ShadowExtractionService {
         player.sendSystemMessage(Component.translatable(reward.isNew()
                 ? "summoning.simpleskills.extraction.new_chat" : "summoning.simpleskills.extraction.duplicate_chat",
                 name, reward.xp(), reward.rank()), false);
+        ShadowReplaceService.open(player);
     }
 
     static void send(ServerPlayer player, int kind, String json) {

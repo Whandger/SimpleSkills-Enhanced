@@ -127,16 +127,13 @@ public final class SummoningConfig {
     public static double summonArmorPerLevel = 0.10;
     public static double summonMinSpeed = 0.28;
     public static double summonSpeedMultiplier = 1.15;
-    public static double summonMaxWidth = 1.6;
-    public static double summonMaxHeight = 2.6;
     public static int summonCooldownSeconds = 60;
     public static double summonCooldownReductionPerLevel = 0.4;
     public static int summonMinCooldownSeconds = 15;
     public static double summonTeleportDistance = 20.0;
     public static double summonGuardRadius = 16.0;
-    public static double shadowBoltRange = 14.0;
-    public static int shadowBoltCooldownTicks = 40;
-    public static double shadowBoltDamageFraction = 0.75;
+    /** Flat attack damage every shadow gains at the Shadow Might milestone. */
+    public static double shadowMightDamageBonus = 1.0;
     public static double lifestealFraction = 0.10;
     public static double regenPerSecondFraction = 0.02;
     /** Seconds a swimming shadow (fish, squid...) survives out of water before it starts drying out. */
@@ -150,7 +147,7 @@ public final class SummoningConfig {
     public static int milestoneSpectral = 10;
     public static int milestoneRegeneration = 20;
     public static int milestoneCrimson = 25;
-    public static int milestoneShadowBolt = 30;
+    public static int milestoneShadowMight = 30;
     public static int milestoneGalactic = 40;
     public static int milestoneResonantRitual = 45;
     public static int milestoneLifesteal = 50;
@@ -180,6 +177,13 @@ public final class SummoningConfig {
         for (Map.Entry<String, JsonElement> entry : defaults.entrySet()) {
             if (!file.has(entry.getKey())) {
                 file.add(entry.getKey(), entry.getValue());
+                changed = true;
+            }
+        }
+        // Settings that no longer exist (e.g. the removed Shadow Bolt and summon size cap) are dropped.
+        for (String key : new java.util.ArrayList<>(file.keySet())) {
+            if (!defaults.has(key)) {
+                file.remove(key);
                 changed = true;
             }
         }

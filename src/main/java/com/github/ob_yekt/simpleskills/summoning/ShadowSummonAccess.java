@@ -20,7 +20,6 @@ public interface ShadowSummonAccess {
     void simpleskills$setMoisture(float moisture);
     boolean simpleskills$regeneration();
     boolean simpleskills$lifesteal();
-    boolean simpleskills$shadowBolt();
     void simpleskills$configure(ServerPlayer owner, EntityType<?> mob, ShadowRecord record,
                                 int summoningLevel, double originalSpeed);
 }

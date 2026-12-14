@@ -120,10 +120,8 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
     private UUID ownerUuid;
     private EntityType<?> mimicType;
     private boolean ranged;
-    private boolean shadowBolt;
     private boolean regeneration;
     private boolean lifesteal;
-    private int boltCooldown;
     private int stuckTicks;
     private Vec3 lastProgressPos = Vec3.ZERO;
     private SummoningTags.Movement movement = SummoningTags.Movement.WALK;
@@ -158,7 +156,7 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
         this.ranged = SummoningTags.ranged(mob);
         SummoningTags.Movement kind = SummoningTags.movement(mob);
         this.entityData.set(DATA_MOVEMENT, kind.ordinal());
-        this.entityData.set(DATA_SCALE, computeScale(mob, ShadowTier.byId(record.tier())));
+        this.entityData.set(DATA_SCALE, (float) WorldMobScaling.creatureScale(ShadowTier.byId(record.tier()), record.powers()));
         applyMovement(kind);
         this.moisture = maxMoisture();
         refreshDimensions();
@@ -170,7 +168,6 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
         setBase(Attributes.FLYING_SPEED, stats.movementSpeed() * 1.4);
         setBase(Attributes.ARMOR, stats.armor());
         setHealth(getMaxHealth());
-        this.shadowBolt = stats.shadowBolt() && ranged;
         this.regeneration = stats.regeneration();
         this.lifesteal = stats.lifesteal();
         setCustomName(net.minecraft.network.chat.Component.translatable("summoning.simpleskills.shadow_name",
@@ -180,15 +177,6 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
     private void setBase(net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute, double value) {
         AttributeInstance instance = getAttribute(attribute);
         if (instance != null) instance.setBaseValue(value);
-    }
-
-    /** Huge creatures (bosses) are shrunk so their shadow fits beside the player. */
-    private static float computeScale(EntityType<?> mob, ShadowTier tier) {
-        EntityDimensions dims = mob.getDimensions();
-        double maxScale = Math.min(
-                SummoningConfig.summonMaxWidth / Math.max(0.1, dims.width()),
-                SummoningConfig.summonMaxHeight / Math.max(0.1, dims.height()));
-        return (float) Math.max(0.15, Math.min(WorldMobScaling.sizeMultiplier(tier), maxScale));
     }
 
     private void applyMovement(SummoningTags.Movement kind) {
@@ -344,7 +332,6 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
     }
     @Override public boolean simpleskills$regeneration() { return regeneration; }
     @Override public boolean simpleskills$lifesteal() { return lifesteal; }
-    @Override public boolean simpleskills$shadowBolt() { return shadowBolt; }
     @Override public void simpleskills$configure(ServerPlayer owner, EntityType<?> mob, ShadowRecord record,
                                                 int summoningLevel, double originalSpeed) {
         setup(owner, mob, record, summoningLevel, originalSpeed);
@@ -442,34 +429,6 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
         SummoningManager.onShadowHit(this, victim, dealt);
     }
 
-    private void tickShadowBolt(ServerLevel level) {
-        if (!shadowBolt) return;
-        if (boltCooldown > 0) {
-            boltCooldown--;
-            return;
-        }
-        LivingEntity target = getTarget();
-        if (target == null || !isValidTarget(target)) return;
-        double range = SummoningConfig.shadowBoltRange;
-        if (distanceToSqr(target) > range * range || distanceToSqr(target) < 9.0 || !hasLineOfSight(target)) return;
-
-        Vec3 from = position().add(0, getBbHeight() * 0.7, 0);
-        Vec3 to = target.position().add(0, target.getBbHeight() * 0.5, 0);
-        Vec3 step = to.subtract(from);
-        int points = Math.max(4, (int) (step.length() * 3));
-        for (int i = 0; i <= points; i++) {
-            Vec3 p = from.add(step.scale(i / (double) points));
-            level.sendParticles(ShadowAuraEntity.dust(appearance().primaryColor(), 1.1F), p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0.0);
-        }
-        level.sendParticles(ParticleTypes.REVERSE_PORTAL, to.x, to.y, to.z, 12, 0.2, 0.2, 0.2, 0.05);
-        level.playSound(null, getX(), getY(), getZ(), SoundEvents.ILLUSIONER_CAST_SPELL, SoundSource.NEUTRAL, 0.7F, 1.4F);
-        swingForAttack(net.minecraft.world.InteractionHand.MAIN_HAND);
-        float damage = (float) (getAttributeValue(Attributes.ATTACK_DAMAGE) * SummoningConfig.shadowBoltDamageFraction);
-        float before = target.getHealth();
-        if (target.hurtServer(level, damageSources().mobAttack(this), damage)) afterHit(target, before);
-        boltCooldown = SummoningConfig.shadowBoltCooldownTicks;
-    }
-
     @Override
     public void aiStep() {
         super.aiStep();
@@ -489,7 +448,6 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
             return;
         }
         this.fallDistance = 0.0F;
-        tickShadowBolt(server);
 
         if (regeneration && tickCount % 20 == 0 && getTarget() == null && hurtTime == 0 && getHealth() < getMaxHealth()) {
             heal((float) (getMaxHealth() * SummoningConfig.regenPerSecondFraction));

@@ -283,6 +283,11 @@ public final class PrayerManager {
         PrayerAbility ability = find(abilityId);
         if (ability == null)
             return;
+        if (ability.usesSummoningLevel()
+                && !com.github.ob_yekt.simpleskills.managers.ConfigManager.isSummonsEnabled()) {
+            player.sendSystemMessage(Component.translatable("summoning.simpleskills.disabled"), true);
+            return;
+        }
         // Nível da escola da magia: Summoning para o Invocador, Prayer para as outras.
         int level = abilityLevel(uuid, ability);
         if (!ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid), db.hasDefeatedSeraphim(uuid)))

@@ -15,6 +15,8 @@ public record SummoningScreenPayload(int kind, String json) implements CustomPac
     public static final int GRIMOIRE = 2;
     /** The extraction screen must close (success cinematic started, aura gone, out of range). */
     public static final int EXTRACTION_CLOSE = 3;
+    /** Swap screen: the stored shadow's creature next to the one just extracted. */
+    public static final int REPLACE = 4;
 
     public static final Type<SummoningScreenPayload> TYPE = new Type<>(
             Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "summoning_screen"));

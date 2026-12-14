@@ -36,6 +36,10 @@ public final class ClientSettingsScreen extends Screen {
     private static final int HUD_ROW2_Y = 106;
     private static final int PRAYER_ROW2_Y = 132;
     private static final int PRAYER_ROW3_Y = 184;
+    private static final int HUD_ROW3_Y = 152;
+    private static final int WORLD_DANGER_Y = 222;
+    /** Rows of the equipment debuff steppers on the Game tab (kept clear of the World Danger toggle). */
+    private static final int[] GAME_ROWS = {110, 136, 162, 188};
 
     private static final int STEP_W = 20;
     private static final int STEP_H = 16;
@@ -75,6 +79,7 @@ public final class ClientSettingsScreen extends Screen {
         ENCHANTING("skill.simpleskills.name.enchanting"),
         WOODCUTTING("gui.simpleskills.settings.tab.woodcutting"),
         DEFENSE("gui.simpleskills.settings.tab.defense"),
+        SUMMONS("gui.simpleskills.settings.tab.summons"),
         HUD("gui.simpleskills.settings.tab.hud"),
         LEVEL("gui.simpleskills.settings.tab.level"),
         GAME("gui.simpleskills.settings.tab.game");
@@ -117,8 +122,17 @@ public final class ClientSettingsScreen extends Screen {
     private int panelLeft;
     private int panelTop;
 
-    public ClientSettingsScreen() {
+    /** Screen to return to on close (the K menu or the Chronicle it was opened from). */
+    private final net.minecraft.client.gui.screens.Screen parent;
+
+    public ClientSettingsScreen(net.minecraft.client.gui.screens.Screen parent) {
         super(Component.translatable("gui.simpleskills.settings.title"));
+        this.parent = parent;
+    }
+
+    @Override
+    public void onClose() {
+        minecraft.gui.setScreen(parent);
     }
 
     @Override
@@ -190,7 +204,7 @@ public final class ClientSettingsScreen extends Screen {
                 graphics.fill(x + 2, TAB_Y + TAB_H - 2, x + tabWidth - 2,
                         TAB_Y + TAB_H - 1, GOLD_BRIGHT);
             }
-            centeredIn(graphics, Component.translatable(tab.key), x, TAB_Y + 5, tabWidth, text);
+            centeredFitted(graphics, Component.translatable(tab.key), x, TAB_Y + 5, tabWidth, text);
         }
     }
 
@@ -216,6 +230,7 @@ public final class ClientSettingsScreen extends Screen {
                     "gui.simpleskills.settings.enchanting.minigame_off",
                     ClientConfig.isEnchantingMinigameEnabled());
             case HUD -> drawHudTab(graphics, localX, localY);
+            case SUMMONS -> drawSummonsTab(graphics, localX, localY);
             case WOODCUTTING -> drawWoodcuttingTab(graphics, localX, localY);
             case LEVEL -> drawLevelTab(graphics, localX, localY);
             case GAME -> drawGameTab(graphics, localX, localY);
@@ -297,6 +312,47 @@ public final class ClientSettingsScreen extends Screen {
         Component label2 = Component.translatable(
                 on ? "gui.simpleskills.settings.state_on" : "gui.simpleskills.settings.state_off");
         centeredIn(graphics, label2, BUTTON_X, HUD_ROW2_Y + 5, BUTTON_W, border2);
+
+        drawToggleRow(graphics, localX, localY, HUD_ROW3_Y,
+                "gui.simpleskills.settings.hud.world_danger",
+                "gui.simpleskills.settings.hud.world_danger_desc",
+                "gui.simpleskills.settings.hud.world_danger_off",
+                ClientConfig.isWorldDangerHudEnabled());
+    }
+
+    /** Server-wide Summoning switch (operators only), stored in config.json like the Woodcutting option. */
+    private void drawSummonsTab(GuiGraphicsExtractor graphics, double localX, double localY) {
+        JsonObject snapshot = EquipmentSettingsClientState.getSnapshot();
+        if (snapshot == null || !snapshot.has("summons") || !snapshot.get("summons").isJsonObject()) {
+            drawSettingsUnavailable(graphics);
+            return;
+        }
+        boolean enabled = getBoolean(snapshot.getAsJsonObject("summons"), "enabled", true);
+        boolean editable = EquipmentSettingsClientState.canEdit();
+        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.summons.enabled"),
+                SIDE + 2, BUTTON_Y + 5, TEXT, true);
+        drawWrapped(graphics, Component.translatable("gui.simpleskills.settings.summons.enabled_desc"),
+                SIDE + 2, 80, PANEL_WIDTH - (SIDE + 2) * 2, MUTED, 11);
+        drawServerToggle(graphics, localX, localY, BUTTON_Y, enabled, editable);
+        graphics.text(this.font, Component.translatable(enabled
+                        ? "gui.simpleskills.settings.summons.enabled_hint"
+                        : "gui.simpleskills.settings.summons.disabled_hint"),
+                SIDE + 2, 124, enabled ? MUTED : WARN, false);
+        graphics.text(this.font, Component.translatable(editable
+                        ? "gui.simpleskills.settings.server.changes_save"
+                        : "gui.simpleskills.settings.server.read_only"),
+                SIDE + 2, 270, editable ? MUTED : WARN, false);
+    }
+
+    private void drawServerToggle(GuiGraphicsExtractor graphics, double localX, double localY, int rowY,
+                                  boolean enabled, boolean editable) {
+        boolean hover = inside(localX, localY, BUTTON_X, rowY, BUTTON_W, BUTTON_H);
+        int border = !editable ? DISABLED
+                : enabled ? (hover ? GOLD_BRIGHT : ON_GREEN) : (hover ? 0xFFFF9AA4 : OFF_RED);
+        drawButton(graphics, rowY, border, hover && editable);
+        Component label = Component.translatable(enabled
+                ? "gui.simpleskills.settings.state_on" : "gui.simpleskills.settings.state_off");
+        centeredIn(graphics, label, BUTTON_X, rowY + 5, BUTTON_W, editable ? border : MUTED);
     }
 
     private void drawWoodcuttingTab(GuiGraphicsExtractor graphics, double localX, double localY) {
@@ -395,18 +451,30 @@ public final class ClientSettingsScreen extends Screen {
         int slownessGap = getInt(game, "armor_slowness_level_gap", 10);
         int maxSlowness = getInt(game, "armor_slowness_max_amplifier", 2);
 
-        drawGameSetting(graphics, localX, localY, 112,
+        drawGameSetting(graphics, localX, localY, GAME_ROWS[0],
                 "gui.simpleskills.settings.game.per_level",
                 String.format(Locale.ROOT, "%.1f%%", perLevel), debuff && editable);
-        drawGameSetting(graphics, localX, localY, 148,
+        drawGameSetting(graphics, localX, localY, GAME_ROWS[1],
                 "gui.simpleskills.settings.game.max_penalty",
                 String.format(Locale.ROOT, "%.0f%%", maxPenalty), debuff && editable);
-        drawGameSetting(graphics, localX, localY, 184,
+        drawGameSetting(graphics, localX, localY, GAME_ROWS[2],
                 "gui.simpleskills.settings.game.slowness_gap",
                 slownessGap + " " + Component.translatable("gui.simpleskills.settings.game.levels_suffix").getString(), debuff && editable);
-        drawGameSetting(graphics, localX, localY, 220,
+        drawGameSetting(graphics, localX, localY, GAME_ROWS[3],
                 "gui.simpleskills.settings.game.max_slowness",
                 roman(maxSlowness + 1), debuff && editable);
+
+        JsonObject danger = snapshot.has("world_danger") && snapshot.get("world_danger").isJsonObject()
+                ? snapshot.getAsJsonObject("world_danger") : new JsonObject();
+        boolean dangerOn = getBoolean(danger, "enabled", true);
+        graphics.fill(SIDE + 2, WORLD_DANGER_Y - 4, PANEL_WIDTH - SIDE - 2, WORLD_DANGER_Y - 3, IRON_LIGHT);
+        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.game.world_danger"),
+                SIDE + 2, WORLD_DANGER_Y + 1, TEXT, true);
+        graphics.text(this.font, Component.translatable(dangerOn
+                        ? "gui.simpleskills.settings.game.world_danger_desc"
+                        : "gui.simpleskills.settings.game.world_danger_off"),
+                SIDE + 2, WORLD_DANGER_Y + 13, dangerOn ? MUTED : WARN, false);
+        drawServerToggle(graphics, localX, localY, WORLD_DANGER_Y, dangerOn, editable);
 
         if (!editable) {
             graphics.text(this.font, Component.translatable("gui.simpleskills.settings.server.read_only"),
@@ -543,7 +611,7 @@ public final class ClientSettingsScreen extends Screen {
                 if (activeTab != tabs[i]) {
                     activeTab = tabs[i];
                     if (activeTab == Tab.WOODCUTTING || activeTab == Tab.LEVEL
-                            || activeTab == Tab.GAME || activeTab == Tab.DEFENSE) {
+                            || activeTab == Tab.GAME || activeTab == Tab.DEFENSE || activeTab == Tab.SUMMONS) {
                         EquipmentSettingsClientState.request();
                     }
                     playUiClick();
@@ -564,6 +632,7 @@ public final class ClientSettingsScreen extends Screen {
         if (activeTab == Tab.GAME) return clickGameTab(localX, localY);
         if (activeTab == Tab.LEVEL) return clickLevelTab(localX, localY);
         if (activeTab == Tab.DEFENSE) return clickDefenseTab(localX, localY);
+        if (activeTab == Tab.SUMMONS) return clickSummonsTab(localX, localY);
 
         if (activeTab == Tab.PRAYER && inside(localX, localY, BUTTON_X, PRAYER_ROW3_Y, BUTTON_W, BUTTON_H)) {
             ClientConfig.setPrayerFriendlyFireEnabled(!ClientConfig.isPrayerFriendlyFireEnabled());
@@ -572,6 +641,10 @@ public final class ClientSettingsScreen extends Screen {
         }
         if (activeTab == Tab.PRAYER && inside(localX, localY, BUTTON_X, PRAYER_ROW2_Y, BUTTON_W, BUTTON_H)) {
             ClientConfig.setPrayerVfxStyle(PrayerVfxStyles.active().next().name());
+            return true;
+        }
+        if (activeTab == Tab.HUD && inside(localX, localY, BUTTON_X, HUD_ROW3_Y, BUTTON_W, BUTTON_H)) {
+            ClientConfig.setWorldDangerHudEnabled(!ClientConfig.isWorldDangerHudEnabled());
             return true;
         }
         if (activeTab == Tab.HUD && inside(localX, localY, BUTTON_X, HUD_ROW2_Y, BUTTON_W, BUTTON_H)) {
@@ -598,6 +671,17 @@ public final class ClientSettingsScreen extends Screen {
             case HUD -> ClientConfig.cycleHudPosition();
             default -> { return false; }
         }
+        return true;
+    }
+
+    private boolean clickSummonsTab(double mouseX, double mouseY) {
+        JsonObject snapshot = EquipmentSettingsClientState.getSnapshot();
+        if (snapshot == null || !EquipmentSettingsClientState.canEdit()
+                || !inside(mouseX, mouseY, BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H)) return false;
+        if (!snapshot.has("summons") || !snapshot.get("summons").isJsonObject()) snapshot.add("summons", new JsonObject());
+        JsonObject summons = snapshot.getAsJsonObject("summons");
+        summons.addProperty("enabled", !getBoolean(summons, "enabled", true));
+        EquipmentSettingsClientState.submit(snapshot);
         return true;
     }
 
@@ -634,6 +718,16 @@ public final class ClientSettingsScreen extends Screen {
         if (snapshot == null || !EquipmentSettingsClientState.canEdit()) return false;
         JsonObject game = snapshot.getAsJsonObject("game");
 
+        if (inside(mouseX, mouseY, BUTTON_X, WORLD_DANGER_Y, BUTTON_W, BUTTON_H)) {
+            if (!snapshot.has("world_danger") || !snapshot.get("world_danger").isJsonObject()) {
+                snapshot.add("world_danger", new JsonObject());
+            }
+            JsonObject danger = snapshot.getAsJsonObject("world_danger");
+            danger.addProperty("enabled", !getBoolean(danger, "enabled", true));
+            EquipmentSettingsClientState.submit(snapshot);
+            return true;
+        }
+
         if (inside(mouseX, mouseY, GAME_MODE_X, GAME_MODE_Y, GAME_MODE_W, GAME_MODE_H)) {
             String mode = getString(game, "equipment_level_mode", "RESTRICT");
             game.addProperty("equipment_level_mode", "DEBUFF".equalsIgnoreCase(mode) ? "RESTRICT" : "DEBUFF");
@@ -642,7 +736,7 @@ public final class ClientSettingsScreen extends Screen {
         }
 
         if (!"DEBUFF".equalsIgnoreCase(getString(game, "equipment_level_mode", "RESTRICT"))) return false;
-        int[] rows = {112, 148, 184, 220};
+        int[] rows = GAME_ROWS;
         for (int index = 0; index < rows.length; index++) {
             int y = rows[index];
             int delta = inside(mouseX, mouseY, GAME_MINUS_X, y, STEP_W, STEP_H) ? -1
@@ -791,6 +885,21 @@ public final class ClientSettingsScreen extends Screen {
 
     private void centered(GuiGraphicsExtractor graphics, Component text, int y, int color) {
         graphics.text(this.font, text, PANEL_WIDTH / 2 - this.font.width(text) / 2, y, color, true);
+    }
+
+    /** Like centeredIn, but shrinks a label that is wider than its box (ten tabs share the panel width). */
+    private void centeredFitted(GuiGraphicsExtractor graphics, Component text, int x, int y, int width, int color) {
+        int textWidth = this.font.width(text);
+        if (textWidth <= width - 4) {
+            centeredIn(graphics, text, x, y, width, color);
+            return;
+        }
+        float scale = (width - 4) / (float) textWidth;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x + width / 2.0F, y + 4.5F * (1.0F - scale));
+        graphics.pose().scale(scale, scale);
+        graphics.text(this.font, text, -textWidth / 2, 0, color, true);
+        graphics.pose().popMatrix();
     }
 
     private void centeredIn(GuiGraphicsExtractor graphics, Component text, int x, int y, int width, int color) {

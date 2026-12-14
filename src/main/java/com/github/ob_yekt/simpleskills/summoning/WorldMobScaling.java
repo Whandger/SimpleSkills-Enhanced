@@ -63,6 +63,11 @@ public final class WorldMobScaling {
             mob.addTag(PENDING_TAG);
             return;
         }
+        // World Danger off (O menu > Game): mobs stay vanilla; the pending tag lets them roll if it comes back on.
+        if (!com.github.ob_yekt.simpleskills.managers.ConfigManager.isWorldDangerEnabled()) {
+            mob.addTag(PENDING_TAG);
+            return;
+        }
 
         int progress = threatPercentAt(level, mob.position());
         int maxLevel = 1 + (int) Math.floor(progress * 0.98);
@@ -71,8 +76,13 @@ public final class WorldMobScaling {
         boolean passive = !(mob instanceof Enemy) && (attack == null || attack.getBaseValue() <= 0.0);
         ShadowTier tier = passive ? ShadowTier.COMMON : rollTier(mob, progress);
 
+        double healthBefore = mob.getMaxHealth();
+        double attackBefore = attack == null ? 0.0 : attack.getBaseValue();
         multiply(mob, Attributes.MAX_HEALTH, healthStatMultiplier(wildLevel, tier));
         multiply(mob, Attributes.ATTACK_DAMAGE, damageStatMultiplier(wildLevel, tier));
+        WildMobPowers.trace(mob, "scaled to Lv %d %s: health %.1f -> %.1f (x%.3f), attack %.2f -> %.2f (x%.3f)",
+                wildLevel, tier, healthBefore, mob.getMaxHealth(), healthStatMultiplier(wildLevel, tier),
+                attackBefore, attack == null ? 0.0 : attack.getBaseValue(), damageStatMultiplier(wildLevel, tier));
         multiply(mob, Attributes.SCALE, sizeMultiplier(tier));
         mob.refreshDimensions();
         mob.setHealth(mob.getMaxHealth());
@@ -88,6 +98,7 @@ public final class WorldMobScaling {
             variant.simpleskills$setWildLevel(wildLevel);
             variant.simpleskills$setWildTierOrdinal(tier.ordinal());
         }
+        WildMobPowers.roll(mob, tier, wildLevel);
         mob.setCustomName(Component.translatable("summoning.simpleskills.wild_mob.name",
                 Component.translatable("summoning.simpleskills.tier." + tierName), mob.getType().getDescription()));
         mob.setCustomNameVisible(true);
@@ -145,6 +156,8 @@ public final class WorldMobScaling {
             int level = SummoningBalance.shadowLevel(MobPowerEvaluator.evaluate(mob).power(), 0);
             variant.simpleskills$setWildLevel(level);
         }
+        // Variants saved before mob powers existed roll theirs once now.
+        if (mob instanceof WorldMobVariantAccess variant) WildMobPowers.roll(mob, tier, variant.simpleskills$wildLevel());
         String tierName = tier.name().toLowerCase(java.util.Locale.ROOT);
         mob.setCustomName(Component.translatable("summoning.simpleskills.wild_mob.name",
                 Component.translatable("summoning.simpleskills.tier." + tierName), mob.getType().getDescription()));
@@ -205,6 +218,11 @@ public final class WorldMobScaling {
         };
     }
 
+    /** Size of a creature (and of its shadow): rarity size, tripled by the Giant power. */
+    public static double creatureScale(ShadowTier tier, int powers) {
+        return Math.max(0.15, sizeMultiplier(tier) * (WildMobPower.GIANT.in(powers) ? 3.0 : 1.0));
+    }
+
     public static double sizeMultiplier(ShadowTier tier) {
         return rarityStatMultiplier(tier);
     }
@@ -241,6 +259,13 @@ public final class WorldMobScaling {
             online.add(player.getUUID());
             ServerLevel level = (ServerLevel) player.level();
             AABB localArea = player.getBoundingBox().inflate(PLAYER_INFLUENCE_RADIUS);
+            if (!com.github.ob_yekt.simpleskills.managers.ConfigManager.isWorldDangerEnabled()) {
+                Integer previous = LAST_SENT_PERCENT.put(player.getUUID(), -1);
+                if ((previous == null || previous != -1) && ServerPlayNetworking.canSend(player, WorldThreatPayload.TYPE)) {
+                    ServerPlayNetworking.send(player, new WorldThreatPayload(-1));
+                }
+                continue;
+            }
             for (Mob mob : level.getEntitiesOfClass(Mob.class, localArea,
                     candidate -> candidate.entityTags().contains(PENDING_TAG))) {
                 applyNaturalVariant(mob, level);

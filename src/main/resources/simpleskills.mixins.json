@@ -10,6 +10,7 @@
     "ShadowSummonCreeperMixin",
     "ShadowSummonLivingEntityMixin",
     "WorldMobDamageScalingMixin",
+    "WildMobSkeletonVolleyMixin",
     "GrimoireOffhandMixin",
     "SummoningSpawnerOriginMixin",
     "AgilityDashIFrameMixin",

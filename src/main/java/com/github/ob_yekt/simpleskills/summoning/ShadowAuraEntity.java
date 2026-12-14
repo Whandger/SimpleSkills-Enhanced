@@ -90,6 +90,9 @@ public final class ShadowAuraEntity extends Entity {
     private double attack = 0.0;
     private int mobLevel = 1;
     private boolean wildVariant;
+    /** WildMobPower mask and Magic spell of the slain creature; the extracted shadow inherits them. */
+    private int wildPowers;
+    private int wildSpell = -1;
     private int lifeTicks;
     private int maxLifeTicks = 6000;
     private boolean resolved;
@@ -163,6 +166,19 @@ public final class ShadowAuraEntity extends Entity {
 
     public boolean wildVariant() {
         return wildVariant;
+    }
+
+    public int wildPowers() {
+        return wildPowers;
+    }
+
+    public int wildSpell() {
+        return wildSpell;
+    }
+
+    public void setWildPowers(int powers, int spell) {
+        this.wildPowers = powers;
+        this.wildSpell = WildMobPower.MAGIC.in(powers) ? spell : -1;
     }
 
     public int phase() {
@@ -360,6 +376,8 @@ public final class ShadowAuraEntity extends Entity {
         output.putInt("Level", shadowLevel());
         output.putInt("MobLevel", mobLevel());
         output.putBoolean("WildVariant", wildVariant);
+        output.putInt("WildPowers", wildPowers);
+        output.putInt("WildSpell", wildSpell);
         output.putDouble("MaxHealth", maxHealth);
         output.putDouble("Attack", attack);
         output.putInt("Life", lifeTicks);
@@ -375,6 +393,7 @@ public final class ShadowAuraEntity extends Entity {
         setCreatureStats(input.getDoubleOr("MaxHealth", 1.0), input.getDoubleOr("Attack", 0.0));
         mobLevel = Math.max(1, Math.min(99, input.getIntOr("MobLevel", 1)));
         wildVariant = input.getBooleanOr("WildVariant", false);
+        setWildPowers(input.getIntOr("WildPowers", 0), input.getIntOr("WildSpell", -1));
         entityData.set(DATA_MOB_LEVEL, mobLevel);
         int savedLevel = input.getIntOr("Level", 0);
         if (savedLevel <= 0) {

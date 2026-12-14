@@ -101,6 +101,8 @@ public final class SummoningManager {
             }
             return;
         }
+        // Summons off (O menu > Summons): kills drop no Shadow Auras.
+        if (!com.github.ob_yekt.simpleskills.managers.ConfigManager.isSummonsEnabled()) return;
         if (!MobPowerEvaluator.isEligible(victim)) return;
         try {
             Entity killer = source.getEntity();
@@ -132,6 +134,7 @@ public final class SummoningManager {
 
         ShadowAuraEntity aura = ShadowAuraEntity.create(level, victim.position(), victim.getType(), profile,
                 player.getUUID(), SummoningBalance.auraLifetimeTicks(summoningLevel));
+        if (victim instanceof Mob mob) aura.setWildPowers(WildMobPowers.powers(mob), WildMobPowers.spellOrdinal(mob));
         level.addFreshEntity(aura);
         level.playSound(null, victim.getX(), victim.getY(), victim.getZ(), SoundEvents.SCULK_SHRIEKER_SHRIEK,
                 SoundSource.PLAYERS, 0.45F, 1.8F);
@@ -216,6 +219,10 @@ public final class SummoningManager {
 
     private static void handleAction(ServerPlayer player, SummoningActionPayload payload) {
         if (player == null) return;
+        if (!com.github.ob_yekt.simpleskills.managers.ConfigManager.isSummonsEnabled()) {
+            player.sendSystemMessage(Component.translatable("summoning.simpleskills.disabled"), true);
+            return;
+        }
         try {
             switch (payload.action()) {
                 case SummoningActionPayload.EXTRACT_ATTEMPT, SummoningActionPayload.EXTRACT_CANCEL ->
@@ -237,6 +244,8 @@ public final class SummoningManager {
                     setAppearance(player, payload.id(), payload.value());
                     sendGrimoire(player);
                 }
+                case SummoningActionPayload.REPLACE_ACCEPT, SummoningActionPayload.REPLACE_KEEP ->
+                        ShadowReplaceService.handleAction(player, payload);
                 case SummoningActionPayload.SUMMON_TOGGLE -> {
                     if (payload.value() == 2) ShadowSummonManager.toggleOrRecall(player);
                     else ShadowSummonManager.toggle(player);
@@ -318,7 +327,8 @@ public final class SummoningManager {
             s.addProperty("spd", baseSpeed > 0 ? stats.movementSpeed() / baseSpeed : 1.0);
             s.addProperty("hp", stats.maxHealth());
             s.addProperty("dmg", stats.attackDamage());
-            s.addProperty("bolt", stats.shadowBolt() && type.map(SummoningTags::ranged).orElse(false));
+            s.addProperty("powers", record.powers());
+            s.addProperty("spell", record.spell());
             s.addProperty("movement", type.map(t -> SummoningTags.movement(t).name().toLowerCase(java.util.Locale.ROOT)).orElse("walk"));
             shadows.add(s);
         }

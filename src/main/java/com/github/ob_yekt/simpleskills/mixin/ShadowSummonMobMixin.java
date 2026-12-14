@@ -48,11 +48,14 @@ public abstract class ShadowSummonMobMixin implements ShadowSummonAccess, WorldM
             SynchedEntityData.defineId(Mob.class, EntityDataSerializers.INT);
     @Unique private static final EntityDataAccessor<Integer> simpleskills$WILD_TIER =
             SynchedEntityData.defineId(Mob.class, EntityDataSerializers.INT);
+    @Unique private static final EntityDataAccessor<Integer> simpleskills$WILD_POWERS =
+            SynchedEntityData.defineId(Mob.class, EntityDataSerializers.INT);
+    @Unique private static final EntityDataAccessor<Integer> simpleskills$WILD_SPELL =
+            SynchedEntityData.defineId(Mob.class, EntityDataSerializers.INT);
 
     @Unique private @Nullable UUID simpleskills$ownerUuid;
     @Unique private boolean simpleskills$regeneration;
     @Unique private boolean simpleskills$lifesteal;
-    @Unique private boolean simpleskills$shadowBolt;
     @Unique private boolean simpleskills$configured;
     @Unique private double simpleskills$passiveAttackDamage;
 
@@ -64,13 +67,19 @@ public abstract class ShadowSummonMobMixin implements ShadowSummonAccess, WorldM
                 .define(simpleskills$MOISTURE, 1.0F)
                 .define(simpleskills$IS_SHADOW, false)
                 .define(simpleskills$WILD_LEVEL, 0)
-                .define(simpleskills$WILD_TIER, -1);
+                .define(simpleskills$WILD_TIER, -1)
+                .define(simpleskills$WILD_POWERS, 0)
+                .define(simpleskills$WILD_SPELL, -1);
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
     private void simpleskills$saveWildLevel(ValueOutput output, CallbackInfo ci) {
         int wildLevel = ((Mob) (Object) this).getEntityData().get(simpleskills$WILD_LEVEL);
         if (wildLevel > 0) output.putInt("simpleskills_wild_level", wildLevel);
+        int powers = ((Mob) (Object) this).getEntityData().get(simpleskills$WILD_POWERS);
+        if (powers != 0) output.putInt("simpleskills_wild_powers", powers);
+        int spell = ((Mob) (Object) this).getEntityData().get(simpleskills$WILD_SPELL);
+        if (spell >= 0) output.putInt("simpleskills_wild_spell", spell);
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
@@ -78,11 +87,17 @@ public abstract class ShadowSummonMobMixin implements ShadowSummonAccess, WorldM
         int wildLevel = input.getIntOr("simpleskills_wild_level", 0);
         Mob mob = (Mob) (Object) this;
         if (wildLevel > 0) mob.getEntityData().set(simpleskills$WILD_LEVEL, wildLevel);
+        mob.getEntityData().set(simpleskills$WILD_POWERS, input.getIntOr("simpleskills_wild_powers", 0));
+        mob.getEntityData().set(simpleskills$WILD_SPELL, input.getIntOr("simpleskills_wild_spell", -1));
         WorldMobScaling.refreshLoadedVariantName(mob);
     }
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void simpleskills$tickShadow(CallbackInfo ci) {
+        Mob self = (Mob) (Object) this;
+        if (self.level() instanceof ServerLevel serverLevel && self.getEntityData().get(simpleskills$WILD_POWERS) != 0) {
+            com.github.ob_yekt.simpleskills.summoning.WildMobPowers.tick(self, serverLevel);
+        }
         if (this.simpleskills$configured && !((Object) this instanceof com.github.ob_yekt.simpleskills.summoning.ShadowSummonEntity)) {
             ShadowSummonBehavior.tick((Mob) (Object) this);
         }
@@ -134,6 +149,18 @@ public abstract class ShadowSummonMobMixin implements ShadowSummonAccess, WorldM
     @Override public void simpleskills$setWildTierOrdinal(int ordinal) {
         ((Mob) (Object) this).getEntityData().set(simpleskills$WILD_TIER, ordinal >= 0 && ordinal < 5 ? ordinal : -1);
     }
+    @Override public int simpleskills$wildPowers() {
+        return ((Mob) (Object) this).getEntityData().get(simpleskills$WILD_POWERS);
+    }
+    @Override public void simpleskills$setWildPowers(int mask) {
+        ((Mob) (Object) this).getEntityData().set(simpleskills$WILD_POWERS, mask);
+    }
+    @Override public int simpleskills$wildSpell() {
+        return ((Mob) (Object) this).getEntityData().get(simpleskills$WILD_SPELL);
+    }
+    @Override public void simpleskills$setWildSpell(int ordinal) {
+        ((Mob) (Object) this).getEntityData().set(simpleskills$WILD_SPELL, ordinal);
+    }
     @Override public UUID simpleskills$ownerUuid() { return simpleskills$ownerUuid; }
     @Override public String simpleskills$ownerName() {
         return ((Mob) (Object) this).getEntityData().get(simpleskills$OWNER_NAME);
@@ -154,7 +181,6 @@ public abstract class ShadowSummonMobMixin implements ShadowSummonAccess, WorldM
     }
     @Override public boolean simpleskills$regeneration() { return simpleskills$regeneration; }
     @Override public boolean simpleskills$lifesteal() { return simpleskills$lifesteal; }
-    @Override public boolean simpleskills$shadowBolt() { return simpleskills$shadowBolt; }
 
     @Override
     public void simpleskills$configure(ServerPlayer owner, EntityType<?> mobType, ShadowRecord record,
@@ -176,19 +202,25 @@ public abstract class ShadowSummonMobMixin implements ShadowSummonAccess, WorldM
         simpleskills$passiveAttackDamage = stats.attackDamage();
         ShadowSummonBehavior.setBase(mob, Attributes.MAX_HEALTH, stats.maxHealth());
         ShadowSummonBehavior.setBase(mob, Attributes.ATTACK_DAMAGE, stats.attackDamage());
-        ShadowSummonBehavior.setBase(mob, Attributes.MOVEMENT_SPEED, stats.movementSpeed());
-        ShadowSummonBehavior.setBase(mob, Attributes.FLYING_SPEED, stats.movementSpeed() * 1.4);
+        // The creature's powers come with its shadow. Max Health and Giant's health are already in the captured
+        // max health; Giant still makes the shadow bigger and slower.
+        int powers = record.powers();
+        boolean giant = com.github.ob_yekt.simpleskills.summoning.WildMobPower.GIANT.in(powers);
+        mob.getEntityData().set(simpleskills$WILD_POWERS, powers);
+        mob.getEntityData().set(simpleskills$WILD_SPELL,
+                com.github.ob_yekt.simpleskills.summoning.WildMobPower.MAGIC.in(powers) ? record.spell() : -1);
+        double speed = stats.movementSpeed() * (giant ? 0.5 : 1.0);
+        ShadowSummonBehavior.setBase(mob, Attributes.MOVEMENT_SPEED, speed);
+        ShadowSummonBehavior.setBase(mob, Attributes.FLYING_SPEED, speed * 1.4);
         ShadowSummonBehavior.setBase(mob, Attributes.ARMOR, stats.armor());
+        // The shadow is exactly as big as the creature it was extracted from (rarity size and Giant included).
         // Use the mob's scale attribute so its hitbox, model and native attack reach remain aligned.
-        double rarityScale = WorldMobScaling.sizeMultiplier(ShadowTier.byId(record.tier()));
-        double maxScale = Math.min(SummoningConfig.summonMaxWidth / Math.max(0.1, mob.getBbWidth()),
-                SummoningConfig.summonMaxHeight / Math.max(0.1, mob.getBbHeight()));
-        ShadowSummonBehavior.setBase(mob, Attributes.SCALE, Math.max(0.15, Math.min(rarityScale, maxScale)));
+        ShadowSummonBehavior.setBase(mob, Attributes.SCALE,
+                WorldMobScaling.creatureScale(ShadowTier.byId(record.tier()), powers));
         mob.refreshDimensions();
         mob.setHealth(mob.getMaxHealth());
         simpleskills$regeneration = stats.regeneration();
         simpleskills$lifesteal = stats.lifesteal();
-        simpleskills$shadowBolt = stats.shadowBolt() && SummoningTags.ranged(mobType);
         ShadowSummonBehavior.installGoals(mob);
     }
 

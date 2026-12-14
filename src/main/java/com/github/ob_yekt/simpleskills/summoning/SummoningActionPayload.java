@@ -16,6 +16,9 @@ public record SummoningActionPayload(int action, int entityId, String id, int va
     public static final int UNEQUIP = 12;
     public static final int APPEARANCE = 13;
     public static final int SUMMON_TOGGLE = 14;
+    /** Answer of the swap screen: take the newly extracted creature, or keep the stored one. */
+    public static final int REPLACE_ACCEPT = 15;
+    public static final int REPLACE_KEEP = 16;
 
     public static final Type<SummoningActionPayload> TYPE = new Type<>(
             Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "summoning_action"));

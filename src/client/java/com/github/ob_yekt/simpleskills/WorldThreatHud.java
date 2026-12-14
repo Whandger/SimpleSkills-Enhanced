@@ -22,6 +22,7 @@ public final class WorldThreatHud implements HudElement {
             0xFF8DE89A, 0xFFB2EC7A, 0xFFDDF06A, 0xFFFFEE6A, 0xFFFFD25E, 0xFFFFB852,
             0xFFFF9648, 0xFFFF743E, 0xFFFF5548, 0xFFFF3D6E, 0xFFD86BFF};
     private static int percent;
+    private static boolean disabled;
 
     static {
         for (int i = 0; i < ICONS.length; i++) {
@@ -36,15 +37,26 @@ public final class WorldThreatHud implements HudElement {
     }
 
     public static void accept(WorldThreatPayload payload) {
+        // -1: World Danger is off on this server.
+        disabled = payload.percent() < 0;
         percent = Math.max(0, Math.min(100, payload.percent()));
     }
 
-    public static void clear() { percent = 0; }
+    /** True when the server has World Danger switched off: no threat meter and no wild-creature bars. */
+    public static boolean isWorldDangerOff() {
+        return disabled;
+    }
+
+    public static void clear() {
+        percent = 0;
+        disabled = false;
+    }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return;
+        if (disabled || !ClientConfig.isWorldDangerHudEnabled()) return;
         int step = Math.min(10, percent / 10);
         int right = graphics.guiWidth() - 8;
         int bottom = graphics.guiHeight() - 8;

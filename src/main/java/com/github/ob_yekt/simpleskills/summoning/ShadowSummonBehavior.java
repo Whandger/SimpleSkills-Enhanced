@@ -29,7 +29,6 @@ import com.github.ob_yekt.simpleskills.mixin.MobGoalSelectorAccessor;
 
 /** Owner handling for native mobs while leaving their own movement and combat goals intact. */
 public final class ShadowSummonBehavior {
-    private static final Map<Mob, Integer> SHADOW_BOLT_COOLDOWNS = new WeakHashMap<>();
 
     private ShadowSummonBehavior() {}
 
@@ -91,40 +90,9 @@ public final class ShadowSummonBehavior {
                 && mob.getHealth() < mob.getMaxHealth()) {
             mob.heal((float) (mob.getMaxHealth() * SummoningConfig.regenPerSecondFraction));
         }
-        tickShadowBolt(mob, shadow, level);
         if (shadow.simpleskills$movement().aquatic()) tickMoisture(mob, shadow, level);
         double teleport = SummoningConfig.summonTeleportDistance;
         if (mob.distanceToSqr(owner) > teleport * teleport) teleportToOwner(mob, owner);
-    }
-
-    private static void tickShadowBolt(Mob mob, ShadowSummonAccess shadow, ServerLevel level) {
-        if (!shadow.simpleskills$shadowBolt()) return;
-        int cooldown = SHADOW_BOLT_COOLDOWNS.getOrDefault(mob, 0);
-        if (cooldown > 0) {
-            SHADOW_BOLT_COOLDOWNS.put(mob, cooldown - 1);
-            return;
-        }
-        LivingEntity target = mob.getTarget();
-        if (target == null || !isValidTarget(mob, target)) return;
-        double range = SummoningConfig.shadowBoltRange;
-        if (mob.distanceToSqr(target) > range * range || mob.distanceToSqr(target) < 9.0 || !mob.hasLineOfSight(target)) return;
-
-        Vec3 from = mob.position().add(0, mob.getBbHeight() * 0.7, 0);
-        Vec3 to = target.position().add(0, target.getBbHeight() * 0.5, 0);
-        Vec3 step = to.subtract(from);
-        int points = Math.max(4, (int) (step.length() * 3));
-        int tint = shadow.simpleskills$appearance().primaryColor();
-        for (int i = 0; i <= points; i++) {
-            Vec3 p = from.add(step.scale(i / (double) points));
-            level.sendParticles(ShadowAuraEntity.dust(tint, 1.1F), p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0.0);
-        }
-        level.sendParticles(ParticleTypes.REVERSE_PORTAL, to.x, to.y, to.z, 12, 0.2, 0.2, 0.2, 0.05);
-        level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.ILLUSIONER_CAST_SPELL,
-                SoundSource.NEUTRAL, 0.7F, 1.4F);
-        mob.swingForAttack(InteractionHand.MAIN_HAND);
-        float damage = (float) (mob.getAttributeValue(Attributes.ATTACK_DAMAGE) * SummoningConfig.shadowBoltDamageFraction);
-        target.hurtServer(level, mob.damageSources().mobAttack(mob), damage);
-        SHADOW_BOLT_COOLDOWNS.put(mob, SummoningConfig.shadowBoltCooldownTicks);
     }
 
     public static void teleportToOwner(Mob mob, ServerPlayer owner) {

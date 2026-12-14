@@ -101,6 +101,10 @@ public final class ShadowSummonManager {
 
     public static void summon(ServerPlayer player) {
         if (active(player).isPresent()) return;
+        if (!com.github.ob_yekt.simpleskills.managers.ConfigManager.isSummonsEnabled()) {
+            player.sendSystemMessage(Component.translatable("summoning.simpleskills.disabled"), true);
+            return;
+        }
         String uuid = player.getStringUUID();
         long now = player.level().getServer().getTickCount();
         long ready = COOLDOWN_UNTIL.getOrDefault(player.getUUID(), 0L);
@@ -152,6 +156,14 @@ public final class ShadowSummonManager {
         if (created instanceof Mob nativeMob) {
             nativeMob.finalizeSpawn(level, level.getCurrentDifficultyAt(nativeMob.blockPosition()),
                     EntitySpawnReason.MOB_SUMMONED, null);
+            // Vanilla spawning may roll a baby (and a chicken mount for baby zombies); the shadow is the adult
+            // creature the player killed.
+            Entity mount = nativeMob.getVehicle();
+            if (mount != null) {
+                nativeMob.stopRiding();
+                mount.discard();
+            }
+            nativeMob.setBaby(false);
         }
         ((ShadowSummonAccess) shadow).simpleskills$configure(player, type, record, summoningLevel, originalSpeed(type));
         if (!level.noCollision(shadow)) {
@@ -283,6 +295,13 @@ public final class ShadowSummonManager {
     public static void tickLegions(MinecraftServer server) {
         long now = server.getTickCount();
         tickFading(now);
+        // Summons turned off in the O menu: every summon and Legion fades out.
+        if (now % 20 == 0 && !com.github.ob_yekt.simpleskills.managers.ConfigManager.isSummonsEnabled()) {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (active(player).isPresent()) dismiss(player, true);
+                dismissLegion(player, true);
+            }
+        }
         if (LEGION.isEmpty()) return;
         Iterator<Map.Entry<UUID, Map<UUID, Long>>> owners = LEGION.entrySet().iterator();
         while (owners.hasNext()) {

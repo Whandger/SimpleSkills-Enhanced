@@ -122,7 +122,7 @@ public final class SummoningBalance {
     // =====================================================================================
 
     public record SummonStats(double maxHealth, double attackDamage, double movementSpeed, double armor,
-                              boolean shadowBolt, boolean regeneration, boolean lifesteal) {}
+                              boolean regeneration, boolean lifesteal) {}
 
     /** Bonus multiplier on top of the captured creature's stats: duplicate rank and the Monarch milestone. */
     public static double statScale(int summoningLevel, int rank) {
@@ -147,12 +147,12 @@ public final class SummoningBalance {
         double damageScale = scale;
         if (level >= SummoningConfig.milestoneSovereign) damageScale *= 1.0 + SummoningConfig.sovereignDamageBonus;
         double speed = Math.max(SummoningConfig.summonMinSpeed, originalSpeed * SummoningConfig.summonSpeedMultiplier);
+        double flatDamage = level >= SummoningConfig.milestoneShadowMight ? SummoningConfig.shadowMightDamageBonus : 0.0;
         return new SummonStats(
                 Math.max(1.0, health * scale),
-                Math.max(0.5, damage * damageScale),
+                Math.max(0.5, damage * damageScale + flatDamage),
                 speed,
                 level * SummoningConfig.summonArmorPerLevel,
-                level >= SummoningConfig.milestoneShadowBolt,
                 level >= SummoningConfig.milestoneRegeneration,
                 level >= SummoningConfig.milestoneLifesteal);
     }
@@ -183,7 +183,7 @@ public final class SummoningBalance {
                 new Milestone(SummoningConfig.milestoneSpectral, "summoning.simpleskills.milestone.spectral"),
                 new Milestone(SummoningConfig.milestoneRegeneration, "summoning.simpleskills.milestone.regeneration"),
                 new Milestone(SummoningConfig.milestoneCrimson, "summoning.simpleskills.milestone.crimson"),
-                new Milestone(SummoningConfig.milestoneShadowBolt, "summoning.simpleskills.milestone.shadow_bolt"),
+                new Milestone(SummoningConfig.milestoneShadowMight, "summoning.simpleskills.milestone.shadow_might"),
                 new Milestone(SummoningConfig.milestoneGalactic, "summoning.simpleskills.milestone.galactic"),
                 new Milestone(SummoningConfig.milestoneResonantRitual, "summoning.simpleskills.milestone.resonant_ritual"),
                 new Milestone(SummoningConfig.milestoneLifesteal, "summoning.simpleskills.milestone.lifesteal"),
