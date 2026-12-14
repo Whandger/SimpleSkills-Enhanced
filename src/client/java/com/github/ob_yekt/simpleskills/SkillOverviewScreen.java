@@ -560,8 +560,7 @@ public final class SkillOverviewScreen extends Screen {
                         }
                     }
                 }
-                out.append("   §8↳ §7").append(SkillOverviewText.format("gui.simpleskills.tab.summoning_grimoire_hint",
-                        Keybinds.OPEN_SHADOW_GRIMOIRE_KEY.getTranslatedKeyMessage().getString())).append("\n");
+                out.append("   §8↳ §7").append(SkillOverviewText.get("gui.simpleskills.tab.summoning_grimoire_hint")).append("\n");
             }
             case "prayer" -> {
                 out.append(String.format(Locale.US, "   §8↳ §7%s: §a+%.1f%%\n",
@@ -740,9 +739,14 @@ public final class SkillOverviewScreen extends Screen {
                 inside(mouseX, mouseY, x, skillsY, 28, 32), true);
         drawNavigationButton(g, x, loreY, new ItemStack(Items.BOOK),
                 inside(mouseX, mouseY, x, loreY, 28, 32), false);
-        int settingsY = top + 144;
+        int ranksY = top + RANK_TITLES_Y;
+        int settingsY = top + SETTINGS_Y;
+        drawIconButton(g, RANK_TITLES_MEDAL, x, ranksY, inside(mouseX, mouseY, x, ranksY, 28, 32), GOLD_DARK, FRAME_BG, CARD_HOVER);
         drawSettingsButton(g, x, settingsY, inside(mouseX, mouseY, x, settingsY, 28, 32), GOLD_DARK, FRAME_BG, CARD_HOVER);
-        if (inside(mouseX, mouseY, x, skillsY, 28, 32)) {
+        if (inside(mouseX, mouseY, x, ranksY, 28, 32)) {
+            String label = SkillOverviewText.get("gui.simpleskills.lore.nav_rank_titles");
+            drawNavigationTooltip(g, label, x - 12 - font.width(label), ranksY + 6);
+        } else if (inside(mouseX, mouseY, x, skillsY, 28, 32)) {
             drawNavigationTooltip(g, SkillOverviewText.get("gui.simpleskills.lore.nav_skills"), x - 116, skillsY + 6);
         } else if (inside(mouseX, mouseY, x, loreY, 28, 32)) {
             drawNavigationTooltip(g, SkillOverviewText.get("gui.simpleskills.lore.nav_book"), x - 116, loreY + 6);
@@ -754,12 +758,30 @@ public final class SkillOverviewScreen extends Screen {
 
     static final net.minecraft.resources.Identifier SETTINGS_GEAR =
             net.minecraft.resources.Identifier.fromNamespaceAndPath("simpleskills", "textures/gui/settings_gear.png");
+    static final net.minecraft.resources.Identifier RANK_TITLES_MEDAL =
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("simpleskills", "textures/gui/rank_titles_medal.png");
+    /** Navigation column, shared by the K menu and the Chronicle: Rank Titles sits right above the gear. */
+    static final int RANK_TITLES_Y = 144;
+    static final int SETTINGS_Y = 184;
 
-    /** Gear button under the Chronicle tab: opens the Rune Legacy settings, returning here on close. */
+    /** Gear button: opens the Rune Legacy settings, returning here on close. */
     static void drawSettingsButton(GuiGraphicsExtractor g, int x, int y, boolean hovered, int border, int fill, int hover) {
+        drawIconButton(g, SETTINGS_GEAR, x, y, hovered, border, fill, hover);
+    }
+
+    static void drawIconButton(GuiGraphicsExtractor g, net.minecraft.resources.Identifier icon, int x, int y,
+                               boolean hovered, int border, int fill, int hover) {
         g.fill(x - 1, y - 1, x + 29, y + 33, border);
         g.fill(x, y, x + 28, y + 32, hovered ? hover : fill);
-        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, SETTINGS_GEAR, x + 6, y + 8, 0, 0, 16, 16, 16, 16);
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, icon, x + 6, y + 8, 0, 0, 16, 16, 16, 16);
+    }
+
+    /** Opens the Rank Titles menu from a navigation column; closing it comes back to {@code from}. */
+    static void openRankTitles(net.minecraft.client.gui.screens.Screen from) {
+        if (!ClientPlayNetworking.canSend(com.github.ob_yekt.simpleskills.ui.RankTitleMenuActionPayload.TYPE)) return;
+        RankTitleMenuScreen.returnTo(from);
+        ClientPlayNetworking.send(new com.github.ob_yekt.simpleskills.ui.RankTitleMenuActionPayload(
+                com.github.ob_yekt.simpleskills.ui.RankTitleMenuActionPayload.OPEN, ""));
     }
 
     private void drawNavigationButton(GuiGraphicsExtractor g, int x, int y, ItemStack icon,
@@ -886,7 +908,11 @@ public final class SkillOverviewScreen extends Screen {
         int skillsY = top + 64;
         int loreY = top + 104;
         if (inside(event.x(), event.y(), navX, skillsY, 28, 32)) return true;
-        if (inside(event.x(), event.y(), navX, top + 144, 28, 32)) {
+        if (inside(event.x(), event.y(), navX, top + RANK_TITLES_Y, 28, 32)) {
+            openRankTitles(this);
+            return true;
+        }
+        if (inside(event.x(), event.y(), navX, top + SETTINGS_Y, 28, 32)) {
             minecraft.gui.setScreen(new ClientSettingsScreen(this));
             return true;
         }

@@ -35,6 +35,8 @@ public abstract class DefenseDamageReductionMixin {
         float damageReduction = Defense.getDamageReduction(player.getUUID());
         double elementalReduction = com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager
                 .getElementalDamageReduction(player, source);
-        return amount * (1.0F - damageReduction) * (float) (1.0 - elementalReduction);
+        double magicReduction = com.github.ob_yekt.simpleskills.crafting.MagicDefense.isMagic(source)
+                ? com.github.ob_yekt.simpleskills.crafting.MagicDefense.reduction(player) : 0.0;
+        return amount * (1.0F - damageReduction) * (float) (1.0 - elementalReduction) * (float) (1.0 - magicReduction);
     }
 }

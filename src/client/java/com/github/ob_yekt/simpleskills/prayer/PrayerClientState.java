@@ -6,29 +6,20 @@ import net.minecraft.client.Minecraft;
 public final class PrayerClientState {
     private static PrayerMenuDataPayload state;
     private static boolean openRequested;
-    private static boolean wheelRequested;
     private PrayerClientState() {}
     public static void requestOpen() { openRequested = true; }
-    public static void requestWheel() { wheelRequested = true; }
     public static String equipped() { return state == null ? "" : state.equipped(); }
     /** Último estado aprovado pelo servidor (null antes do primeiro pacote). */
     public static PrayerMenuDataPayload state() { return state; }
     public static void accept(PrayerMenuDataPayload payload) {
         state = payload;
         var player = Minecraft.getInstance().player;
-        if (wheelRequested && player != null) {
-            wheelRequested = false;
-            // Morto: não abre a roda por cima da tela de morte (o jogador ficaria sem o botão de renascer).
-            if (player.isAlive()) PrayerMagicWheelScreen.show(payload);
-            return;
-        }
         if (openRequested && player != null) {
             openRequested = false;
             if (player.isAlive()) PrayerSkillbookScreen.showOrUpdate(payload);
             return;
         }
         PrayerSkillbookScreen.updateIfOpen(payload);
-        PrayerMagicWheelScreen.updateIfOpen(payload);
     }
 
     public static void optimisticSelectSlot(int slot) {
@@ -38,7 +29,6 @@ public final class PrayerClientState {
         state = new PrayerMenuDataPayload(state.specialization(), state.level(), equipped,
                 state.abilityIds(), state.loadoutJson(), slot, state.angelicUnlocked(), state.seraphimUnlocked(),
                 state.summoningLevel());
-        PrayerMagicWheelScreen.updateIfOpen(state);
         PrayerSkillbookScreen.updateIfOpen(state);
     }
 
@@ -65,12 +55,11 @@ public final class PrayerClientState {
                 state.abilityIds(), new com.google.gson.Gson().toJson(loadout), state.activeSlot(),
                 state.angelicUnlocked(), state.seraphimUnlocked(),
                 state.summoningLevel());
-        PrayerMagicWheelScreen.updateIfOpen(state);
         PrayerSkillbookScreen.updateIfOpen(state);
     }
     public static void reset() {
-        state = null; openRequested = false; wheelRequested = false;
+        state = null; openRequested = false;
         GrimoireClient.reset();
-        PrayerSkillbookScreen.clearActive(); PrayerMagicWheelScreen.clearActive();
+        PrayerSkillbookScreen.clearActive();
     }
 }

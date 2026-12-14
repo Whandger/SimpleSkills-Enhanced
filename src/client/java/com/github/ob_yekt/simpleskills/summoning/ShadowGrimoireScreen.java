@@ -773,10 +773,6 @@ public final class ShadowGrimoireScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (Keybinds.OPEN_SHADOW_GRIMOIRE_KEY.matches(event)) {
-            onClose();
-            return true;
-        }
         if (event.key() == InputConstants.KEY_LEFT) {
             cycle(-1);
             return true;

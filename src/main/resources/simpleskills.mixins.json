@@ -65,6 +65,7 @@
     "CRAFTING.CraftingResultLockMixin",
     "CRAFTING.InventoryCraftingLockMixin",
     "DEFENSE.ArmorRestrictionMixin",
+    "DEFENSE.PlayerMagicDefenseAttributeMixin",
     "DEFENSE.InventoryCheckMixin",
     "DEFENSE.LivingEntityShieldMixin",
     "DEFENSE.DefenseDamageReductionMixin",

@@ -50,12 +50,22 @@ public final class RankTitleMenuScreen extends Screen {
         accept(payload);
     }
 
+    /** Screen to go back to when the menu closes (the K menu or Chronicle that opened it). */
+    @org.jetbrains.annotations.Nullable private static net.minecraft.client.gui.screens.Screen pendingParent;
+    @org.jetbrains.annotations.Nullable private net.minecraft.client.gui.screens.Screen parent;
+
+    public static void returnTo(net.minecraft.client.gui.screens.Screen screen) {
+        pendingParent = screen;
+    }
+
     public static void showOrUpdate(RankTitleMenuDataPayload payload) {
         if (activeScreen != null) {
             activeScreen.accept(payload);
             return;
         }
         activeScreen = new RankTitleMenuScreen(payload);
+        activeScreen.parent = pendingParent;
+        pendingParent = null;
         Minecraft.getInstance().gui.setScreen(activeScreen);
     }
 
@@ -345,6 +355,10 @@ public final class RankTitleMenuScreen extends Screen {
     @Override
     public void onClose() {
         if (activeScreen == this) activeScreen = null;
+        if (this.parent != null && this.minecraft != null) {
+            this.minecraft.gui.setScreen(this.parent);
+            return;
+        }
         super.onClose();
     }
 

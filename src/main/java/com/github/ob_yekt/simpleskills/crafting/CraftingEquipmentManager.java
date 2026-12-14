@@ -89,6 +89,7 @@ public final class CraftingEquipmentManager {
     private static final String DATA_FIRST_STRIKE = "simpleskills_crafting_first_strike";
     private static final String DATA_RHYTHMIC_DISCHARGE = "simpleskills_crafting_rhythmic_discharge";
     private static final String DATA_TENACITY = "simpleskills_crafting_tenacity";
+    private static final String DATA_MAGIC_DEFENSE = "simpleskills_crafting_magic_defense";
     private static final String DATA_MOBILITY = "simpleskills_crafting_mobility";
     private static final String DATA_MOBILITY_TYPE = "simpleskills_crafting_mobility_type";
     private static final String DATA_ELEMENTAL_RESISTANCE = "simpleskills_crafting_elemental_resistance";
@@ -739,6 +740,7 @@ public final class CraftingEquipmentManager {
         if (kind == EquipmentKind.ARMOR || kind == EquipmentKind.HELMET
                 || kind == EquipmentKind.CHESTPLATE || kind == EquipmentKind.LEGGINGS
                 || kind == EquipmentKind.BOOTS || kind == EquipmentKind.SHIELD) {
+            addRangeUpgradeInfo(result, tag, "magicDefense", "item.simpleskills.crafting_stat.magic_defense", rarity);
             addRangeUpgradeInfo(result, tag, "elementalResistance",
                     elementalResistanceTranslationKey(tag.getStringOr(DATA_ELEMENTAL_TYPE, "fire")), rarity);
         }
@@ -869,6 +871,7 @@ public final class CraftingEquipmentManager {
             case "tenacity" -> DATA_TENACITY;
             case "mobility" -> DATA_MOBILITY;
             case "elementalResistance" -> DATA_ELEMENTAL_RESISTANCE;
+            case "magicDefense" -> DATA_MAGIC_DEFENSE;
             default -> "";
         };
     }
@@ -1005,6 +1008,7 @@ public final class CraftingEquipmentManager {
             eligible.add("toughness");
             eligible.add("tenacity");
             eligible.add("elementalResistance");
+            eligible.add("magicDefense");
         }
         if (kind == EquipmentKind.SWORD || kind == EquipmentKind.AXE
                 || kind == EquipmentKind.MACE || kind == EquipmentKind.TRIDENT) {
@@ -1063,7 +1067,7 @@ public final class CraftingEquipmentManager {
             case "toughness" -> new double[]{rarity.minToughnessBonus(), rarity.maxToughnessBonus()};
             case "attackReach" -> statRange(rarity, field);
             case "armorPenetration", "combatFrenzy", "firstStrike", "rhythmicDischarge",
-                    "tenacity", "mobility", "elementalResistance" -> statRange(rarity, field);
+                    "tenacity", "mobility", "elementalResistance", "magicDefense" -> statRange(rarity, field);
             default -> null;
         };
     }
@@ -1137,6 +1141,7 @@ public final class CraftingEquipmentManager {
             generated += tag.getDoubleOr(DATA_TENACITY, 0.0) > 0.0 ? 1 : 0;
             generated += tag.getDoubleOr(DATA_MOBILITY, 0.0) > 0.0 ? 1 : 0;
             generated += tag.getDoubleOr(DATA_ELEMENTAL_RESISTANCE, 0.0) > 0.0 ? 1 : 0;
+            generated += tag.getDoubleOr(DATA_MAGIC_DEFENSE, 0.0) > 0.0 ? 1 : 0;
             String encoded = tag.getStringOr(DATA_PERKS, "");
             if (!encoded.isBlank()) generated += encoded.split(",").length;
         }
@@ -1219,6 +1224,7 @@ public final class CraftingEquipmentManager {
                 generated += tag.getDoubleOr(DATA_TENACITY, 0.0) > 0.0 ? 1 : 0;
                 generated += tag.getDoubleOr(DATA_MOBILITY, 0.0) > 0.0 ? 1 : 0;
                 generated += tag.getDoubleOr(DATA_ELEMENTAL_RESISTANCE, 0.0) > 0.0 ? 1 : 0;
+                generated += tag.getDoubleOr(DATA_MAGIC_DEFENSE, 0.0) > 0.0 ? 1 : 0;
                 String oldPerks = tag.getStringOr(DATA_PERKS, "");
                 if (!oldPerks.isBlank()) generated += oldPerks.split(",").length;
             }
@@ -1252,6 +1258,7 @@ public final class CraftingEquipmentManager {
                             TENACITY_MODIFIER_ID, MOBILITY_SPEED_MODIFIER_ID, MOBILITY_JUMP_MODIFIER_ID,
                             MOBILITY_WATER_MODIFIER_ID, BLOCK_REACH_MODIFIER_ID).contains(id)
                             && !path.startsWith("crafting_tenacity_")
+                            && !path.startsWith("crafting_magic_defense_")
                             && !path.startsWith("crafting_mobility_speed_")
                             && !path.startsWith("crafting_mobility_jump_")
                             && !path.startsWith("crafting_mobility_water_");
@@ -1330,7 +1337,7 @@ public final class CraftingEquipmentManager {
             double critical, double attackSpeed, double armor, double toughness,
             double attackReach, double armorPenetration, double combatFrenzy,
             double firstStrike, double rhythmicDischarge, double tenacity,
-            double mobility, double elementalResistance) {
+            double mobility, double elementalResistance, double magicDefense) {
         List<List<String>> groups = new ArrayList<>();
         // Each visible attribute line consumes one slot in the rarity's attribute budget.
         // Damage and Critical Chance are independent attributes, not an inseparable pair.
@@ -1349,6 +1356,7 @@ public final class CraftingEquipmentManager {
         addAttributeGroup(groups, "tenacity", tenacity);
         addAttributeGroup(groups, "mobility", mobility);
         addAttributeGroup(groups, "elementalResistance", elementalResistance);
+        addAttributeGroup(groups, "magicDefense", magicDefense);
 
         // Fisher-Yates shuffle using the server player's RandomSource.
         for (int i = groups.size() - 1; i > 0; i--) {
@@ -1452,6 +1460,8 @@ public final class CraftingEquipmentManager {
                 ? rollRarityStat(player, rarity, "elementalResistance") : 0.0;
         String elementalType = elementalResistance > 0.0
                 ? new String[]{"fire", "explosion", "projectile", "magic"}[player.getRandom().nextInt(4)] : "";
+        double magicDefense = defenseEligible && rollStatPresence(player, rarity.toughnessStatChance())
+                ? rollRarityStat(player, rarity, "magicDefense") : 0.0;
 
         // A crafted item can only display a limited number of green attribute lines.
         // Durability remains the baseline stat; the remaining eligible attributes are
@@ -1461,7 +1471,7 @@ public final class CraftingEquipmentManager {
                 damageBonus, durabilityBonus, breakSpeedBonus, excavationTimeReduction,
                 criticalChance, attackSpeedBonus, armorBonus, toughnessBonus, attackReachBonus,
                 armorPenetration, combatFrenzy, firstStrike, rhythmicDischarge,
-                tenacity, mobility, elementalResistance);
+                tenacity, mobility, elementalResistance, magicDefense);
         if (!selectedAttributes.contains("damage")) damageBonus = 0.0;
         if (!selectedAttributes.contains("critical")) criticalChance = 0.0;
         if (!selectedAttributes.contains("durability")) durabilityBonus = 0.0;
@@ -1478,6 +1488,7 @@ public final class CraftingEquipmentManager {
         if (!selectedAttributes.contains("tenacity")) tenacity = 0.0;
         if (!selectedAttributes.contains("mobility")) { mobility = 0.0; mobilityType = ""; }
         if (!selectedAttributes.contains("elementalResistance")) { elementalResistance = 0.0; elementalType = ""; }
+        if (!selectedAttributes.contains("magicDefense")) magicDefense = 0.0;
 
         String encodedPerks = encodePerks(perks, level, rarity, player);
         boolean celestialRangeApplied = perks.stream().anyMatch(perk -> perk.id().equals("celestial_range"));
@@ -1520,6 +1531,7 @@ public final class CraftingEquipmentManager {
         final String finalMobilityType = mobilityType;
         final double finalElementalResistance = elementalResistance;
         final String finalElementalType = elementalType;
+        final double finalMagicDefense = magicDefense;
         final String finalAttributeOrder = String.join(",", selectedAttributes.stream()
                 .filter(field -> switch (field) {
                     case "damage" -> finalDamageBonus > 0.0;
@@ -1538,6 +1550,7 @@ public final class CraftingEquipmentManager {
                     case "tenacity" -> finalTenacity > 0.0;
                     case "mobility" -> finalMobility > 0.0;
                     case "elementalResistance" -> finalElementalResistance > 0.0;
+                    case "magicDefense" -> finalMagicDefense > 0.0;
                     default -> false;
                 }).toList());
 
@@ -1563,6 +1576,7 @@ public final class CraftingEquipmentManager {
             tag.putString(DATA_MOBILITY_TYPE, finalMobilityType);
             tag.putDouble(DATA_ELEMENTAL_RESISTANCE, finalElementalResistance);
             tag.putString(DATA_ELEMENTAL_TYPE, finalElementalType);
+            tag.putDouble(DATA_MAGIC_DEFENSE, finalMagicDefense);
             tag.putString(DATA_ATTRIBUTE_ORDER, finalAttributeOrder);
             tag.putString(DATA_PERKS, encodedPerks);
             tag.putBoolean(DATA_DAMAGE_AS_ATTRIBUTE, damageAppliedAsAttribute);
@@ -1657,6 +1671,7 @@ public final class CraftingEquipmentManager {
         addRevealStoredStat(details, rolledStats, rarity, "firstStrike", DATA_FIRST_STRIKE, 100.0);
         addRevealStoredStat(details, rolledStats, rarity, "rhythmicDischarge", DATA_RHYTHMIC_DISCHARGE, 100.0);
         addRevealStoredStat(details, rolledStats, rarity, "tenacity", DATA_TENACITY, 100.0);
+        addRevealStoredStat(details, rolledStats, rarity, "magicDefense", DATA_MAGIC_DEFENSE, 100.0);
         if (rolledStats.getDoubleOr(DATA_MOBILITY, 0.0) > 0.0) {
             details.addProperty("mobilityType", rolledStats.getStringOr(DATA_MOBILITY_TYPE, "walk"));
             addRevealStoredStat(details, rolledStats, rarity, "mobility", DATA_MOBILITY, 100.0);
@@ -2192,6 +2207,14 @@ public final class CraftingEquipmentManager {
                             tenacity, AttributeModifier.Operation.ADD_VALUE), armorGroup);
         }
 
+        double magicDefense = tag.getDoubleOr(DATA_MAGIC_DEFENSE, 0.0);
+        if (magicDefense > 0.0 && armorGroup != null) {
+            // Shown by the vanilla attribute block ("When on Body: +8% Magic Defense"), like Armor Toughness.
+            modifiers = modifiers.withModifierAdded(MagicDefense.ATTRIBUTE,
+                    new AttributeModifier(slotModifierId("crafting_magic_defense", armorGroup),
+                            magicDefense, AttributeModifier.Operation.ADD_MULTIPLIED_BASE), armorGroup);
+        }
+
         double mobility = tag.getDoubleOr(DATA_MOBILITY, 0.0);
         if (mobility > 0.0 && armorGroup != null) {
             String mobilityType = tag.getStringOr(DATA_MOBILITY_TYPE, "walk");
@@ -2318,6 +2341,16 @@ public final class CraftingEquipmentManager {
                 case LEGENDARY -> new double[]{0.12, 0.17};
                 case MYTHIC -> new double[]{0.17, 0.23};
                 case TRANSCENDENT -> new double[]{0.23, 0.30};
+            };
+            // Magic Defense per armor piece: 1% at the bottom of Common up to 14% at the top of Transcendent.
+            case "magicDefense" -> switch (rarity) {
+                case COMMON -> new double[]{0.01, 0.03};
+                case RARE -> new double[]{0.02, 0.05};
+                case UNIQUE -> new double[]{0.03, 0.06};
+                case EPIC -> new double[]{0.05, 0.08};
+                case LEGENDARY -> new double[]{0.07, 0.10};
+                case MYTHIC -> new double[]{0.09, 0.12};
+                case TRANSCENDENT -> new double[]{0.11, 0.14};
             };
             case "mobility" -> switch (rarity) {
                 case COMMON -> new double[]{0.01, 0.02};
@@ -2465,6 +2498,9 @@ public final class CraftingEquipmentManager {
         percentLine = percentTooltip(rolledStats, "tenacity", DATA_TENACITY,
                 "item.simpleskills.crafting_stat.tenacity");
         if (percentLine != null) { statLines.put("tenacity", percentLine); fallbackStatOrder.add("tenacity"); }
+        percentLine = percentTooltip(rolledStats, "magicDefense", DATA_MAGIC_DEFENSE,
+                "item.simpleskills.crafting_stat.magic_defense");
+        if (percentLine != null) { statLines.put("magicDefense", percentLine); fallbackStatOrder.add("magicDefense"); }
         String mobilityType = rolledStats.getStringOr(DATA_MOBILITY_TYPE, "walk");
         percentLine = percentTooltip(rolledStats, "mobility", DATA_MOBILITY,
                 "item.simpleskills.crafting_stat.mobility_" + mobilityType);

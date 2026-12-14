@@ -89,10 +89,9 @@ public final class PrayerManager {
         if (payload == null || payload.value().length() > 64)
             return;
         // Jogador morto não troca slot, não equipa e não conjura (cura/teleporte/XP em corpo).
-        // OPEN/OPEN_WHEEL são respondidos mesmo assim: o cliente recebe a resposta, zera o pedido
+        // OPEN é respondido mesmo assim: o cliente recebe a resposta, zera o pedido
         // pendente e não abre tela com o jogador morto. Sem resposta, o pedido ficaria preso.
-        if (!player.isAlive() && payload.action() != PrayerActionPayload.OPEN
-                && payload.action() != PrayerActionPayload.OPEN_WHEEL)
+        if (!player.isAlive() && payload.action() != PrayerActionPayload.OPEN)
             return;
         DatabaseManager db = DatabaseManager.getInstance();
         String uuid = player.getStringUUID();
@@ -128,7 +127,6 @@ public final class PrayerManager {
                 sendMenu(player);
             }
             case PrayerActionPayload.OPEN -> sendMenu(player);
-            case PrayerActionPayload.OPEN_WHEEL -> sendMenu(player);
             case PrayerActionPayload.SELECT_SPECIALIZATION -> {
                 PrayerSpecialization selected = PrayerSpecialization.fromId(payload.value());
                 // Uma roda só: a aba muda apenas quais magias aparecem para colocar nos espaços.
