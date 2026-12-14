@@ -74,6 +74,16 @@ public final class SummoningConfig {
     public static double wildMobEliteDamage = 1.85;
     public static double wildMobBossDamage = 2.3;
 
+    // ----- Loot bags (World Danger) -----
+    // Chance that a creature with a rarity, killed by a player or their shadow, drops a loot bag of its rarity.
+    public static double lootBagChanceCommon = 0.004;
+    public static double lootBagChanceUncommon = 0.01;
+    public static double lootBagChanceRare = 0.025;
+    public static double lootBagChanceElite = 0.05;
+    public static double lootBagChanceBoss = 0.12;
+    /** Creatures from mob spawners drop bags this much less often (farms). */
+    public static double lootBagSpawnerMultiplier = 0.1;
+
     // ----- Extraction -----
     public static int extractionMaxAttempts = 3;
     public static double extractionBaseChance = 0.50;

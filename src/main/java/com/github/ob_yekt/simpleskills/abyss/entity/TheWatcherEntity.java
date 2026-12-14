@@ -1,6 +1,8 @@
 package com.github.ob_yekt.simpleskills.abyss.entity;
 
 import com.github.ob_yekt.simpleskills.Simpleskills;
+import com.github.ob_yekt.simpleskills.abyss.AbyssWorldgen;
+import com.github.ob_yekt.simpleskills.summoning.ShadowSummonAccess;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
@@ -27,6 +29,8 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -86,6 +90,13 @@ public final class TheWatcherEntity extends Monster {
     private boolean warningActive;
     @Nullable private BlockPos retreatTargetPos;
     @Nullable private UUID focusedPlayerUuid;
+    /**
+     * Natural Watchers belong to the Abyss: they only stalk players inside it and are removed if they end up
+     * above it. Spawn-egg, command and spawner Watchers are free to stay wherever they were placed.
+     */
+    private boolean abyssBound = true;
+    /** Small margin above the layer so crystal formations poking over the boundary still count. */
+    private static final int ABYSS_MARGIN = 3;
 
     public TheWatcherEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -207,6 +218,12 @@ public final class TheWatcherEntity extends Monster {
         if (atk > 0) this.entityData.set(DATA_ATTACK_TICK, atk - 1);
         if (this.repositionCooldown > 0) this.repositionCooldown--;
         if (this.pillarLeapCooldown > 0) this.pillarLeapCooldown--;
+
+        if (this.abyssBound && this.tickCount % 40 == 0 && !isInAbyss(serverLevel, this.getY())
+                && !this.isPersistenceRequired() && !isShadowSummon()) {
+            this.discard();
+            return;
+        }
 
         Player subject = findTrackedPlayer(serverLevel);
         if (subject == null) {
@@ -372,7 +389,8 @@ public final class TheWatcherEntity extends Monster {
             this.setTarget(subject);
         }
         // Keep relentless chase pressure across its 100-block territory; release focus if player escapes
-        if (this.distanceToSqr(subject) > 96.0D * 96.0D) {
+        // the territory or climbs out of the Abyss.
+        if (this.distanceToSqr(subject) > 96.0D * 96.0D || !canStalk(level, subject)) {
             setWatcherState(STATE_OBSERVING);
             this.entityData.set(DATA_WARNINGS, 0);
             this.warningActive = false;
@@ -522,6 +540,8 @@ public final class TheWatcherEntity extends Monster {
             int baseY = Mth.floor(subject.getY()) + this.random.nextInt(9) - 2;
             BlockPos perch = findStandableY(level, tx, baseY, tz, 6);
             if (perch == null) continue;
+            // Never pop out of the Abyss: a perch must stay inside the layer.
+            if (this.abyssBound && !AbyssWorldgen.isAbyssY(perch.getY())) continue;
 
             Vec3 toPerch = Vec3.atCenterOf(perch).add(0.0D, 1.8D, 0.0D).subtract(subject.getEyePosition()).normalize();
             // Must be outside the player's forward cone so it never pops into view
@@ -600,7 +620,7 @@ public final class TheWatcherEntity extends Monster {
         if (this.focusedPlayerUuid != null) {
             Player focused = level.getPlayerByUUID(this.focusedPlayerUuid);
             if (focused != null && focused.isAlive() && !focused.isCreative() && !focused.isSpectator()
-                    && this.distanceToSqr(focused) <= OBSERVE_RANGE * OBSERVE_RANGE
+                    && canStalk(level, focused) && this.distanceToSqr(focused) <= OBSERVE_RANGE * OBSERVE_RANGE
                     && !isPlayerFocusedByAnotherWatcher(level, focused)) {
                 return focused;
             }
@@ -609,7 +629,7 @@ public final class TheWatcherEntity extends Monster {
 
         LivingEntity current = this.getTarget();
         if (current instanceof Player p && p.isAlive() && !p.isCreative() && !p.isSpectator()
-                && this.distanceToSqr(p) <= OBSERVE_RANGE * OBSERVE_RANGE
+                && canStalk(level, p) && this.distanceToSqr(p) <= OBSERVE_RANGE * OBSERVE_RANGE
                 && !isPlayerFocusedByAnotherWatcher(level, p)) {
             this.focusedPlayerUuid = p.getUUID();
             return p;
@@ -619,7 +639,7 @@ public final class TheWatcherEntity extends Monster {
         Player closest = null;
         double best = OBSERVE_RANGE * OBSERVE_RANGE;
         for (Player p : level.players()) {
-            if (!p.isAlive() || p.isCreative() || p.isSpectator()) continue;
+            if (!p.isAlive() || p.isCreative() || p.isSpectator() || !canStalk(level, p)) continue;
             double d = this.distanceToSqr(p);
             if (d < best && !isPlayerFocusedByAnotherWatcher(level, p)) {
                 best = d;
@@ -630,6 +650,27 @@ public final class TheWatcherEntity extends Monster {
             this.focusedPlayerUuid = closest.getUUID();
         }
         return closest;
+    }
+
+    /** A natural Watcher only notices players who are inside the Abyss, never miners in the deepslate above it. */
+    private boolean canStalk(ServerLevel level, Player player) {
+        return !this.abyssBound || isInAbyss(level, player.getY());
+    }
+
+    private static boolean isInAbyss(ServerLevel level, double y) {
+        return AbyssWorldgen.isOverworld(level)
+                && y >= AbyssWorldgen.MIN_Y && y <= AbyssWorldgen.MAX_Y + ABYSS_MARGIN;
+    }
+
+    private boolean isShadowSummon() {
+        return (Object) this instanceof ShadowSummonAccess shadow && shadow.simpleskills$isShadowSummon();
+    }
+
+    @Override
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
+                                        EntitySpawnReason reason, @Nullable SpawnGroupData groupData) {
+        this.abyssBound = reason == EntitySpawnReason.NATURAL || reason == EntitySpawnReason.CHUNK_GENERATION;
+        return super.finalizeSpawn(level, difficulty, reason, groupData);
     }
 
     @Override
@@ -701,6 +742,7 @@ public final class TheWatcherEntity extends Monster {
         output.putInt("WatcherState", getWatcherState());
         output.putInt("Warnings", getWarnings());
         output.putBoolean("WarningActive", this.warningActive);
+        output.putBoolean("AbyssBound", this.abyssBound);
     }
 
     @Override
@@ -709,5 +751,6 @@ public final class TheWatcherEntity extends Monster {
         setWatcherState(input.getIntOr("WatcherState", STATE_OBSERVING));
         this.entityData.set(DATA_WARNINGS, input.getIntOr("Warnings", 0));
         this.warningActive = input.getBooleanOr("WarningActive", false);
+        this.abyssBound = input.getBooleanOr("AbyssBound", true);
     }
 }

@@ -104,6 +104,35 @@ public final class WorldMobScaling {
         mob.setCustomNameVisible(true);
     }
 
+    /**
+     * World Danger switched off: a creature that already rolled goes back to vanilla (level, rarity, size, powers
+     * and name). It is marked pending again, so it rolls anew if World Danger comes back on.
+     */
+    public static void revertVariant(Mob mob) {
+        if (!mob.entityTags().contains(APPLIED_TAG)) return;
+        ShadowTier tier = variantTier(mob);
+        if (tier == null) tier = ShadowTier.COMMON;
+        int level = mob instanceof WorldMobVariantAccess variant ? Math.max(1, variant.simpleskills$wildLevel()) : 1;
+        float healthRatio = mob.getMaxHealth() <= 0.0F ? 1.0F : mob.getHealth() / mob.getMaxHealth();
+        WildMobPowers.clear(mob);
+        divideBase(mob, Attributes.MAX_HEALTH, healthStatMultiplier(level, tier));
+        divideBase(mob, Attributes.ATTACK_DAMAGE, damageStatMultiplier(level, tier));
+        divideBase(mob, Attributes.SCALE, sizeMultiplier(tier));
+        mob.refreshDimensions();
+        mob.setHealth(Math.max(1.0F, Math.min(mob.getMaxHealth(), mob.getMaxHealth() * healthRatio)));
+        mob.entityTags().removeIf(tag -> tag.startsWith(APPLIED_TAG));
+        mob.removeTag(VERSION_TAG);
+        mob.removeTag(STAT_VERSION_TAG);
+        mob.removeTag(DAMAGE_VERSION_TAG);
+        mob.setCustomName(null);
+        mob.setCustomNameVisible(false);
+        if (mob instanceof WorldMobVariantAccess variant) {
+            variant.simpleskills$setWildLevel(0);
+            variant.simpleskills$setWildTierOrdinal(-1);
+        }
+        mob.addTag(PENDING_TAG);
+    }
+
     public static ShadowTier variantTier(Mob mob) {
         if (mob instanceof WorldMobVariantAccess variant) {
             int ordinal = variant.simpleskills$wildTierOrdinal();
@@ -260,6 +289,10 @@ public final class WorldMobScaling {
             ServerLevel level = (ServerLevel) player.level();
             AABB localArea = player.getBoundingBox().inflate(PLAYER_INFLUENCE_RADIUS);
             if (!com.github.ob_yekt.simpleskills.managers.ConfigManager.isWorldDangerEnabled()) {
+                for (Mob mob : level.getEntitiesOfClass(Mob.class, localArea,
+                        candidate -> candidate.entityTags().contains(APPLIED_TAG))) {
+                    revertVariant(mob);
+                }
                 Integer previous = LAST_SENT_PERCENT.put(player.getUUID(), -1);
                 if ((previous == null || previous != -1) && ServerPlayNetworking.canSend(player, WorldThreatPayload.TYPE)) {
                     ServerPlayNetworking.send(player, new WorldThreatPayload(-1));

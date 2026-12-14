@@ -177,6 +177,23 @@ public final class WildMobPowers {
         trace(mob, "stat powers: max health %.1f -> %.1f, scale %.2f", healthBefore, mob.getMaxHealth(), mob.getScale());
     }
 
+    /** Takes a creature's powers away, undoing what Max Health and Giant did to its attributes. */
+    public static void clear(Mob mob) {
+        if (!(mob instanceof WorldMobVariantAccess variant)) return;
+        int mask = variant.simpleskills$wildPowers();
+        if (mob.entityTags().contains(ROLLED_TAG)) {
+            if (WildMobPower.MAX_HEALTH.in(mask)) multiply(mob, Attributes.MAX_HEALTH, 1.0 / 1.5);
+            if (WildMobPower.GIANT.in(mask)) {
+                multiply(mob, Attributes.SCALE, 1.0 / 3.0);
+                multiply(mob, Attributes.MAX_HEALTH, 0.5);
+                multiply(mob, Attributes.MOVEMENT_SPEED, 2.0);
+            }
+        }
+        mob.removeTag(ROLLED_TAG);
+        variant.simpleskills$setWildPowers(0);
+        variant.simpleskills$setWildSpell(-1);
+    }
+
     private static void multiply(Mob mob, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> type,
                                  double multiplier) {
         AttributeInstance attribute = mob.getAttribute(type);

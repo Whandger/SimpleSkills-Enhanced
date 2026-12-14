@@ -31,7 +31,7 @@ public abstract class WorldMobDamageScalingMixin {
         boolean specialAttack = source.is(DamageTypeTags.IS_PROJECTILE)
                 || source.is(DamageTypeTags.IS_EXPLOSION)
                 || source.is(DamageTypes.SONIC_BOOM);
-        if (!specialAttack) return scaled;
+        if (!specialAttack || !com.github.ob_yekt.simpleskills.managers.ConfigManager.isWorldDangerEnabled()) return scaled;
         int tierOrdinal = variant.simpleskills$wildTierOrdinal();
         ShadowTier tier = tierOrdinal >= 0 && tierOrdinal < ShadowTier.values().length
                 ? ShadowTier.values()[tierOrdinal] : ShadowTier.COMMON;

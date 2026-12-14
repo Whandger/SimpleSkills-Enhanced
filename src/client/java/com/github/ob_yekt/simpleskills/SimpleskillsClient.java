@@ -165,6 +165,12 @@ public class SimpleskillsClient implements ClientModInitializer {
                 com.github.ob_yekt.simpleskills.summoning.WorldThreatPayload.TYPE,
                 (payload, context) -> context.client().execute(() -> WorldThreatHud.accept(payload)));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(WorldThreatHud::clear));
+        com.github.ob_yekt.simpleskills.summoning.LootBagRevealHud.register();
+        ClientPlayNetworking.registerGlobalReceiver(com.github.ob_yekt.simpleskills.summoning.LootBagOpenPayload.TYPE,
+                (payload, context) -> context.client().execute(
+                        () -> com.github.ob_yekt.simpleskills.summoning.LootBagRevealHud.accept(payload)));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+                client.execute(com.github.ob_yekt.simpleskills.summoning.LootBagRevealHud::clear));
         ClientPlayNetworking.registerGlobalReceiver(RankTitleMenuDataPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> RankTitleMenuScreen.showOrUpdate(payload)));
         ClientPlayNetworking.registerGlobalReceiver(SkillOverviewDataPayload.TYPE, (payload, context) ->

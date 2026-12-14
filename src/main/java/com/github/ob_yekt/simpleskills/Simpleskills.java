@@ -104,6 +104,7 @@ public class Simpleskills implements ModInitializer {
 		AetherialContent.register();
 		CrimsonCrystalItems.register();
 		com.github.ob_yekt.simpleskills.prayer.grimoire.GrimoireItems.register();
+		com.github.ob_yekt.simpleskills.summoning.LootBags.register();
 		CrimsonBlightEffect.register();
 		AbyssalKingItems.register();
 		AbyssalKatanaItems.register();

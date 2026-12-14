@@ -1,4 +1,13 @@
 {
+  "item.simpleskills.loot_bag_common": "Bolsa de Saque Comum",
+  "item.simpleskills.loot_bag_uncommon": "Bolsa de Saque Incomum",
+  "item.simpleskills.loot_bag_rare": "Bolsa de Saque Rara",
+  "item.simpleskills.loot_bag_elite": "Bolsa de Saque de Elite",
+  "item.simpleskills.loot_bag_boss": "Bolsa de Saque de Chefe",
+  "item.simpleskills.loot_bag.desc": "Cai de criaturas de raridade %s. Cheia de recursos.",
+  "item.simpleskills.loot_bag.contents": "Conteúdo possível (%s sorteios):",
+  "item.simpleskills.loot_bag.hint": "Clique direito para abrir",
+  "item.simpleskills.loot_bag.opened": "Você abriu uma %s: %s",
   "title.simpleskills.throne_hall_locked": "Trancado",
   "subtitle.simpleskills.throne_hall_locked": "O Rei Abissal selou o salão. Vença ou caia.",
   "message.simpleskills.samurai_final_lankai": "Lankai Final: Corte das Mil Luas!",

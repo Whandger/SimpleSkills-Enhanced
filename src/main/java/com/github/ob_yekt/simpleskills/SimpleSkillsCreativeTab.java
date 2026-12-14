@@ -56,6 +56,7 @@ public final class SimpleSkillsCreativeTab {
                     for (var crimsonItem : CrimsonCrystalItems.creativeItems()) output.accept(crimsonItem);
                     for (var sanctuaryItem : AetherialContent.creativeItems()) output.accept(sanctuaryItem);
                     for (var skyMobItem : AetherialMobs.creativeItems()) output.accept(skyMobItem);
+                    for (var bag : com.github.ob_yekt.simpleskills.summoning.LootBags.creativeItems()) output.accept(bag);
                 })
                 .build();
 

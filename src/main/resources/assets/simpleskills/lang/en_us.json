@@ -1,4 +1,13 @@
 {
+  "item.simpleskills.loot_bag_common": "Common Loot Bag",
+  "item.simpleskills.loot_bag_uncommon": "Uncommon Loot Bag",
+  "item.simpleskills.loot_bag_rare": "Rare Loot Bag",
+  "item.simpleskills.loot_bag_elite": "Elite Loot Bag",
+  "item.simpleskills.loot_bag_boss": "Boss Loot Bag",
+  "item.simpleskills.loot_bag.desc": "Dropped by %s creatures. Full of resources.",
+  "item.simpleskills.loot_bag.contents": "Possible contents (%s draws):",
+  "item.simpleskills.loot_bag.hint": "Right-click to open",
+  "item.simpleskills.loot_bag.opened": "You opened a %s: %s",
   "title.simpleskills.throne_hall_locked": "Locked In",
   "subtitle.simpleskills.throne_hall_locked": "The Abyssal King has sealed the hall. Win or fall.",
   "message.simpleskills.samurai_final_lankai": "Final Lankai: Thousand-Moon Severance!",

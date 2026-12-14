@@ -1,4 +1,13 @@
 {
+  "item.simpleskills.loot_bag_common": "Bolsa de Botín Común",
+  "item.simpleskills.loot_bag_uncommon": "Bolsa de Botín Poco Común",
+  "item.simpleskills.loot_bag_rare": "Bolsa de Botín Rara",
+  "item.simpleskills.loot_bag_elite": "Bolsa de Botín de Élite",
+  "item.simpleskills.loot_bag_boss": "Bolsa de Botín de Jefe",
+  "item.simpleskills.loot_bag.desc": "La sueltan criaturas de rareza %s. Llena de recursos.",
+  "item.simpleskills.loot_bag.contents": "Contenido posible (%s tiradas):",
+  "item.simpleskills.loot_bag.hint": "Clic derecho para abrir",
+  "item.simpleskills.loot_bag.opened": "Abriste una %s: %s",
   "summoning.simpleskills.tier.common": "Común",
   "summoning.simpleskills.tier.uncommon": "Poco común",
   "summoning.simpleskills.tier.rare": "Raro",

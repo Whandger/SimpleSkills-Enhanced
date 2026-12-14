@@ -1,4 +1,13 @@
 {
+  "item.simpleskills.loot_bag_common": "Sac de butin commun",
+  "item.simpleskills.loot_bag_uncommon": "Sac de butin peu commun",
+  "item.simpleskills.loot_bag_rare": "Sac de butin rare",
+  "item.simpleskills.loot_bag_elite": "Sac de butin d'élite",
+  "item.simpleskills.loot_bag_boss": "Sac de butin de boss",
+  "item.simpleskills.loot_bag.desc": "Lâché par les créatures de rareté %s. Rempli de ressources.",
+  "item.simpleskills.loot_bag.contents": "Contenu possible (%s tirages) :",
+  "item.simpleskills.loot_bag.hint": "Clic droit pour ouvrir",
+  "item.simpleskills.loot_bag.opened": "Vous avez ouvert un %s : %s",
   "summoning.simpleskills.tier.common": "Commun",
   "summoning.simpleskills.tier.uncommon": "Peu commun",
   "summoning.simpleskills.tier.rare": "Rare",

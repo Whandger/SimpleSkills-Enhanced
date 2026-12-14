@@ -1,4 +1,13 @@
 {
+  "item.simpleskills.loot_bag_common": "حقيبة غنائم عادية",
+  "item.simpleskills.loot_bag_uncommon": "حقيبة غنائم غير شائعة",
+  "item.simpleskills.loot_bag_rare": "حقيبة غنائم نادرة",
+  "item.simpleskills.loot_bag_elite": "حقيبة غنائم النخبة",
+  "item.simpleskills.loot_bag_boss": "حقيبة غنائم الزعيم",
+  "item.simpleskills.loot_bag.desc": "تسقطها المخلوقات من فئة %s. مليئة بالموارد.",
+  "item.simpleskills.loot_bag.contents": "المحتويات المحتملة (%s سحبات):",
+  "item.simpleskills.loot_bag.hint": "انقر بالزر الأيمن للفتح",
+  "item.simpleskills.loot_bag.opened": "فتحت %s: %s",
   "summoning.simpleskills.tier.common": "شائع",
   "summoning.simpleskills.tier.uncommon": "غير شائع",
   "summoning.simpleskills.tier.rare": "نادر",
