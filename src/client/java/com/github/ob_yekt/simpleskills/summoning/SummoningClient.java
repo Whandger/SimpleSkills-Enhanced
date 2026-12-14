@@ -22,6 +22,7 @@ public final class SummoningClient {
         });
 
         SummoningHud.register();
+        ShadowStaffClient.register();
         if (Boolean.getBoolean("simpleskills.summoning.debug")) SummoningDebug.register();
 
         ClientPlayNetworking.registerGlobalReceiver(SummoningScreenPayload.TYPE, (payload, context) ->

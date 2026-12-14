@@ -21,7 +21,8 @@ public abstract class GrimoireMouseScrollMixin {
     private void simpleskills$grimoirePages(long handle, double xoffset, double yoffset, CallbackInfo ci) {
         Minecraft mc = Minecraft.getInstance();
         if (handle == 0L || handle != mc.getWindow().handle() || mc.gui.overlay() != null) return;
-        if (!GrimoireClient.isActive()) return;
+        boolean staff = com.github.ob_yekt.simpleskills.summoning.ShadowStaffClient.isActive();
+        if (!staff && !GrimoireClient.isActive()) return;
         mc.getFramerateLimitTracker().onInputReceived();
         boolean discrete = mc.options.discreteMouseScroll().get();
         double sensitivity = mc.options.mouseWheelSensitivity().get();
@@ -29,7 +30,10 @@ public abstract class GrimoireMouseScrollMixin {
         double scaledY = (discrete ? Math.signum(yoffset) : yoffset) * sensitivity;
         Vector2i wheel = this.scrollWheelHandler.onMouseScroll(scaledX, scaledY);
         int amount = wheel.y == 0 ? -wheel.x : wheel.y;
-        if (amount != 0) GrimoireClient.onScroll(amount);
+        if (amount != 0) {
+            if (staff) com.github.ob_yekt.simpleskills.summoning.ShadowStaffClient.onScroll(amount);
+            else GrimoireClient.onScroll(amount);
+        }
         ci.cancel();
     }
 }

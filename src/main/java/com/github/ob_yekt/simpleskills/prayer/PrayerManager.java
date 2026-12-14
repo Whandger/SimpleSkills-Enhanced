@@ -167,7 +167,7 @@ public final class PrayerManager {
                 } catch (NumberFormatException ignored) {
                 }
             }
-            case PrayerActionPayload.CAST -> cast(player, payload.value());
+            // Magias só saem pelo Grimório (GRIMOIRE_CAST); o CAST antigo (tecla / runas) foi removido.
             case PrayerActionPayload.GRIMOIRE_CAST -> castFromGrimoire(player, payload.value());
             case PrayerActionPayload.GRIMOIRE_RUNE -> {
                 try {
@@ -238,37 +238,6 @@ public final class PrayerManager {
             if (remaining > 0)
                 ServerPlayNetworking.send(player, new PrayerCooldownPayload(entry.getKey(), (int) Math.min(72_000, remaining)));
         }
-    }
-
-    /** Casts the Prayer ability in the active wheel slot when the Crimson or Angelic Rune is used. */
-    public static boolean castWithCrimsonRune(ServerPlayer player) {
-        if (player == null || !player.isAlive()
-                || (!CrimsonRuneItem.isHeldBy(player) && !AngelicRuneItem.isHeldBy(player))) {
-            return false;
-        }
-        // Prevent blocking with a shield and casting spells with a Runestone at the same time.
-        if (isHoldingShield(player) || isUsingOrBlockingWithShield(player)) {
-            return false;
-        }
-        // A non-rune main-hand item still blocks Prayer casting; an offhand rune works
-        // when the main hand is empty, while the normal Prayer keybind remains available.
-        if (!player.getMainHandItem().isEmpty()
-                && !(player.getMainHandItem().getItem() instanceof CrimsonRuneItem)
-                && !(player.getMainHandItem().getItem() instanceof AngelicRuneItem)) {
-            return false;
-        }
-
-        DatabaseManager db = DatabaseManager.getInstance();
-        String uuid = player.getStringUUID();
-        int activeSlot = db.getPrayerActiveSlot(uuid);
-        List<String> loadout = readLoadout(db.getPrayerLoadout(uuid));
-        String abilityId = loadout.get(activeSlot);
-        if (abilityId == null || abilityId.isBlank()) {
-            player.sendSystemMessage(Component.translatable("gui.simpleskills.prayer.empty"), true);
-            return true;
-        }
-        cast(player, abilityId);
-        return true;
     }
 
     private static void cast(ServerPlayer player, String abilityId) {

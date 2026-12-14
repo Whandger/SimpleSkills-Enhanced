@@ -1,0 +1,651 @@
+{
+  "parent": "simpleskills:item/shadow_staff_base",
+  "textures": {
+    "g": "simpleskills:item/shadow_staff/gem_red",
+    "sparkle": "simpleskills:item/shadow_staff/sparkle",
+    "particle": "simpleskills:item/shadow_staff/gem_red"
+  },
+  "elements": [
+    {
+      "name": "gem",
+      "from": [
+        6.89,
+        25.62,
+        6.89
+      ],
+      "to": [
+        9.11,
+        28.98,
+        9.11
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            2.22,
+            3.36
+          ],
+          "texture": "#g"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            2.22,
+            3.36
+          ],
+          "texture": "#g"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            2.22,
+            3.36
+          ],
+          "texture": "#g"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2.22,
+            3.36
+          ],
+          "texture": "#g"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            2.22,
+            2.22
+          ],
+          "texture": "#g"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            2.22,
+            2.22
+          ],
+          "texture": "#g"
+        }
+      },
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8.0,
+          27.3,
+          8.0
+        ]
+      },
+      "light_emission": 15
+    },
+    {
+      "name": "gem_top",
+      "from": [
+        7.389,
+        28.98,
+        7.389
+      ],
+      "to": [
+        8.611,
+        29.7,
+        8.611
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            1.221,
+            0.72
+          ],
+          "texture": "#g"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            1.221,
+            0.72
+          ],
+          "texture": "#g"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            1.221,
+            0.72
+          ],
+          "texture": "#g"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            1.221,
+            0.72
+          ],
+          "texture": "#g"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            1.221,
+            1.221
+          ],
+          "texture": "#g"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            1.221,
+            1.221
+          ],
+          "texture": "#g"
+        }
+      },
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8.0,
+          27.3,
+          8.0
+        ]
+      },
+      "light_emission": 15
+    },
+    {
+      "name": "gem_bottom",
+      "from": [
+        7.389,
+        25.02,
+        7.389
+      ],
+      "to": [
+        8.611,
+        25.62,
+        8.611
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            1.221,
+            0.6
+          ],
+          "texture": "#g"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            1.221,
+            0.6
+          ],
+          "texture": "#g"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            1.221,
+            0.6
+          ],
+          "texture": "#g"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            1.221,
+            0.6
+          ],
+          "texture": "#g"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            1.221,
+            1.221
+          ],
+          "texture": "#g"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            1.221,
+            1.221
+          ],
+          "texture": "#g"
+        }
+      },
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8.0,
+          27.3,
+          8.0
+        ]
+      },
+      "light_emission": 15
+    },
+    {
+      "name": "halo_0",
+      "from": [
+        5.36,
+        27.08,
+        5.14
+      ],
+      "to": [
+        10.64,
+        27.52,
+        5.58
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            5.28,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            5.28,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0.5,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0.5,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.28,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.28,
+            0.5
+          ],
+          "texture": "#g"
+        }
+      },
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8.0,
+          27.3,
+          8.0
+        ]
+      },
+      "light_emission": 15
+    },
+    {
+      "name": "halo_1",
+      "from": [
+        5.36,
+        27.08,
+        10.42
+      ],
+      "to": [
+        10.64,
+        27.52,
+        10.86
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            5.28,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            5.28,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0.5,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0.5,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            5.28,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            5.28,
+            0.5
+          ],
+          "texture": "#g"
+        }
+      },
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8.0,
+          27.3,
+          8.0
+        ]
+      },
+      "light_emission": 15
+    },
+    {
+      "name": "halo_2",
+      "from": [
+        5.14,
+        27.08,
+        5.36
+      ],
+      "to": [
+        5.58,
+        27.52,
+        10.64
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0.5,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0.5,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            5.28,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            5.28,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0.5,
+            5.28
+          ],
+          "texture": "#g"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0.5,
+            5.28
+          ],
+          "texture": "#g"
+        }
+      },
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8.0,
+          27.3,
+          8.0
+        ]
+      },
+      "light_emission": 15
+    },
+    {
+      "name": "halo_3",
+      "from": [
+        10.42,
+        27.08,
+        5.36
+      ],
+      "to": [
+        10.86,
+        27.52,
+        10.64
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0.5,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0.5,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            5.28,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            5.28,
+            0.5
+          ],
+          "texture": "#g"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0.5,
+            5.28
+          ],
+          "texture": "#g"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0.5,
+            5.28
+          ],
+          "texture": "#g"
+        }
+      },
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8.0,
+          27.3,
+          8.0
+        ]
+      },
+      "light_emission": 15
+    },
+    {
+      "name": "flare_x",
+      "from": [
+        5.4,
+        24.7,
+        8.0
+      ],
+      "to": [
+        10.6,
+        29.9,
+        8.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#sparkle"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#sparkle"
+        }
+      },
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8.0,
+          27.3,
+          8.0
+        ]
+      },
+      "light_emission": 15,
+      "shade": false
+    },
+    {
+      "name": "flare_z",
+      "from": [
+        5.4,
+        24.7,
+        8.0
+      ],
+      "to": [
+        10.6,
+        29.9,
+        8.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#sparkle"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#sparkle"
+        }
+      },
+      "rotation": {
+        "angle": -45,
+        "axis": "y",
+        "origin": [
+          8.0,
+          27.3,
+          8.0
+        ]
+      },
+      "light_emission": 15,
+      "shade": false
+    }
+  ]
+}

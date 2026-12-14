@@ -16,6 +16,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class GrimoireMinecraftInputMixin {
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void simpleskills$grimoireLeftClick(CallbackInfoReturnable<Boolean> cir) {
+        if (com.github.ob_yekt.simpleskills.summoning.ShadowStaffClient.isActive()) {
+            com.github.ob_yekt.simpleskills.summoning.ShadowStaffClient.onAttack();
+            cir.setReturnValue(false);
+            return;
+        }
         if (!GrimoireClient.isActive()) return;
         GrimoireClient.onAttack();
         cir.setReturnValue(false);
@@ -23,7 +28,8 @@ public abstract class GrimoireMinecraftInputMixin {
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void simpleskills$grimoireNoMining(boolean down, CallbackInfo ci) {
-        if (!down || !GrimoireClient.isActive()) return;
+        if (!down || !GrimoireClient.isActive()
+                && !com.github.ob_yekt.simpleskills.summoning.ShadowStaffClient.isActive()) return;
         Minecraft client = (Minecraft) (Object) this;
         if (client.gameMode != null) client.gameMode.stopDestroyBlock();
         ci.cancel();
@@ -31,6 +37,11 @@ public abstract class GrimoireMinecraftInputMixin {
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void simpleskills$grimoireRightClick(CallbackInfo ci) {
+        if (com.github.ob_yekt.simpleskills.summoning.ShadowStaffClient.isActive()) {
+            com.github.ob_yekt.simpleskills.summoning.ShadowStaffClient.onUse();
+            ci.cancel();
+            return;
+        }
         if (!GrimoireClient.isActive()) return;
         GrimoireClient.onUse();
         ci.cancel();
@@ -41,7 +52,8 @@ public abstract class GrimoireMinecraftInputMixin {
     private void simpleskills$grimoireNoOffhandSwap(CallbackInfo ci) {
         Minecraft client = (Minecraft) (Object) this;
         if (client.player == null || !com.github.ob_yekt.simpleskills.prayer.grimoire.GrimoireRunes
-                .isGrimoire(client.player.getMainHandItem())) return;
+                .isGrimoire(client.player.getMainHandItem())
+                && !com.github.ob_yekt.simpleskills.summoning.ShadowStaffItem.isStaff(client.player.getMainHandItem())) return;
         while (client.options.keySwapOffhand.consumeClick()) {
             // descarta
         }

@@ -47,7 +47,6 @@ public final class SummoningBalance {
         };
         double chance = (base + levelBonus - penalty) * mobLevelFactor * rarityFactor
                 * SummoningConfig.auraChanceMultiplier;
-        if (killedByShadow) chance *= SummoningConfig.shadowKillAuraMultiplier;
         if (fromSpawner) chance *= SummoningConfig.spawnerAuraMultiplier;
 
         double min = profile.boss() ? Math.max(SummoningConfig.auraMinChance, SummoningConfig.auraBossMinChance)

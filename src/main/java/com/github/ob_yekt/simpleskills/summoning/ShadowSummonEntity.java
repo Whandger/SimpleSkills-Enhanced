@@ -365,7 +365,7 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
             EntityReference<LivingEntity> ref = ownable.getOwnerReference();
             if (ref != null && ownerUuid != null && ownerUuid.equals(ref.getUUID())) return false;
         }
-        if (target instanceof Enemy) return true;
+        if (target instanceof Enemy || ShadowCommands.isMarkedTarget(this, target)) return true;
         // Neutral creatures only when they are fighting the owner or the shadow, or the owner attacked them.
         Mob mob = (Mob) target;
         ServerPlayer owner = ownerPlayer();
@@ -453,6 +453,10 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
             heal((float) (getMaxHealth() * SummoningConfig.regenPerSecondFraction));
         }
 
+        if (ShadowCommands.tick(this, owner)) {
+            stuckTicks = 0; // cajado: parada, alvo marcado ou sem limite de distância
+            return;
+        }
         double distSq = distanceToSqr(owner);
         double teleport = SummoningConfig.summonTeleportDistance;
         if (distSq > teleport * teleport) {
@@ -726,13 +730,15 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
         @Override
         public boolean canUse() {
             ServerPlayer owner = shadow.ownerPlayer();
-            return owner != null && shadow.getTarget() == null && shadow.distanceToSqr(owner) > 36.0;
+            return owner != null && shadow.getTarget() == null && !ShadowCommands.isHolding(shadow)
+                    && shadow.distanceToSqr(owner) > 36.0;
         }
 
         @Override
         public boolean canContinueToUse() {
             ServerPlayer owner = shadow.ownerPlayer();
-            return owner != null && shadow.getTarget() == null && shadow.distanceToSqr(owner) > 6.25
+            return owner != null && shadow.getTarget() == null && !ShadowCommands.isHolding(shadow)
+                    && shadow.distanceToSqr(owner) > 6.25
                     && !shadow.getNavigation().isDone();
         }
 

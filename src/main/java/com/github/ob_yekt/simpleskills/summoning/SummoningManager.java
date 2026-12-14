@@ -105,7 +105,15 @@ public final class SummoningManager {
         if (!com.github.ob_yekt.simpleskills.managers.ConfigManager.isSummonsEnabled()) return;
         if (!MobPowerEvaluator.isEligible(victim)) return;
         try {
+            // The aura chance is the same however the creature dies: a weapon, a spell, the player's shadow,
+            // or a burn / poison / fall that followed their hit. When the final blow has no attacker of its
+            // own, credit whoever hurt the creature last, the same rule vanilla uses for player loot.
             Entity killer = source.getEntity();
+            if (!(killer instanceof ServerPlayer) && !(killer instanceof ShadowSummonAccess killerSummon
+                    && killerSummon.simpleskills$isShadowSummon())) {
+                LivingEntity credit = victim.getKillCredit();
+                if (credit != null) killer = credit;
+            }
             ServerPlayer player = null;
             Mob shadow = null;
             if (killer instanceof ServerPlayer serverPlayer) {
@@ -243,6 +251,11 @@ public final class SummoningManager {
                 case SummoningActionPayload.APPEARANCE -> {
                     setAppearance(player, payload.id(), payload.value());
                     sendGrimoire(player);
+                }
+                case SummoningActionPayload.STAFF_GEM -> ShadowStaffItem.setGem(player.getMainHandItem(), payload.value());
+                case SummoningActionPayload.STAFF_USE -> ShadowCommands.use(player, payload.entityId());
+                case SummoningActionPayload.STAFF_SUMMON -> {
+                    if (ShadowStaffItem.isStaff(player.getMainHandItem())) ShadowSummonManager.toggle(player);
                 }
                 case SummoningActionPayload.REPLACE_ACCEPT, SummoningActionPayload.REPLACE_KEEP ->
                         ShadowReplaceService.handleAction(player, payload);

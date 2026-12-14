@@ -447,13 +447,10 @@ public class EventHandlers {
 
             ItemStack stack = player.getItemInHand(hand);
 
-            if (stack.getItem() instanceof CrimsonRuneItem || stack.getItem() instanceof AngelicRuneItem) {
-                if (stack.getItem() instanceof AngelicRuneItem) {
-                    AngelicRuneItem.grantAngelicUnlockIfNeeded(serverPlayer);
-                }
-                return PrayerManager.castWithCrimsonRune(serverPlayer)
-                        ? InteractionResult.SUCCESS
-                        : InteractionResult.PASS;
+            if (stack.getItem() instanceof AngelicRuneItem) {
+                // As runas não lançam magia (só o Grimório); a Angelical ainda faz a sintonia ao ser usada.
+                AngelicRuneItem.grantAngelicUnlockIfNeeded(serverPlayer);
+                return InteractionResult.PASS;
             }
 
             if (stack.isEmpty()) {

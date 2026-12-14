@@ -54,8 +54,6 @@ public final class SummoningConfig {
     public static double auraBossMultiplier = 0.40;
     /** Multiplier on difficulty penalties (aura and extraction). Above 1 = harder, below 1 = easier. */
     public static double difficultyMultiplier = 1.0;
-    /** Kills made by the player's summoned shadow roll auras with this multiplier. */
-    public static double shadowKillAuraMultiplier = 0.5;
     /** Mobs created by monster spawners / trial spawners roll auras with this multiplier. */
     public static double spawnerAuraMultiplier = 0.25;
     public static int auraLifetimeSeconds = 300;

@@ -54,6 +54,8 @@ public final class ShadowSummonBehavior {
             var ref = ownable.getOwnerReference();
             if (ref != null && ownerId != null && ownerId.equals(ref.getUUID())) return false;
         }
+        // Alvo marcado pelo Cajado das Sombras (gema vermelha): vale mesmo se for um bicho passivo.
+        if (ShadowCommands.isMarkedTarget(shadow, target)) return true;
         // Passive creature shadows have no native combat target goal, so let them engage mobs as summons.
         if (!(shadow instanceof Enemy) && shadow.getType().getCategory() == MobCategory.CREATURE) return true;
         if (target instanceof Enemy) return true;
@@ -91,6 +93,7 @@ public final class ShadowSummonBehavior {
             mob.heal((float) (mob.getMaxHealth() * SummoningConfig.regenPerSecondFraction));
         }
         if (shadow.simpleskills$movement().aquatic()) tickMoisture(mob, shadow, level);
+        if (ShadowCommands.tick(mob, owner)) return; // cajado: parada, alvo marcado ou sem limite de distância
         double teleport = SummoningConfig.summonTeleportDistance;
         if (mob.distanceToSqr(owner) > teleport * teleport) teleportToOwner(mob, owner);
     }
@@ -153,13 +156,14 @@ public final class ShadowSummonBehavior {
 
         @Override public boolean canUse() {
             ServerPlayer owner = owner(shadow);
-            return owner != null && shadow.getTarget() == null && shadow.distanceToSqr(owner) > 36.0;
+            return owner != null && shadow.getTarget() == null && !ShadowCommands.isHolding(shadow)
+                    && shadow.distanceToSqr(owner) > 36.0;
         }
 
         @Override public boolean canContinueToUse() {
             ServerPlayer owner = owner(shadow);
-            return owner != null && shadow.getTarget() == null && shadow.distanceToSqr(owner) > 6.25
-                    && !shadow.getNavigation().isDone();
+            return owner != null && shadow.getTarget() == null && !ShadowCommands.isHolding(shadow)
+                    && shadow.distanceToSqr(owner) > 6.25 && !shadow.getNavigation().isDone();
         }
 
         @Override public void start() { recalc = 0; }

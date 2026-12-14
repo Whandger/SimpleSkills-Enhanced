@@ -20,7 +20,7 @@ import net.minecraft.world.entity.LivingEntity;
 /**
  * Summoning HUD, as in the concept art: the "SHADOW EXTRACTED!" banner after an absorption, and a bottom-left
  * panel with the active shadow's portrait, health bar (plus a moisture bar for swimmers on land) and the
- * summon key ("[Z] DISMISS / RECALL"), or the remaining re-summon cooldown.
+ * staff hint ("[Staff left-click] DISMISS"), or the remaining re-summon cooldown.
  */
 public final class SummoningHud implements HudElement {
     private static final Identifier HUD_ID = Identifier.fromNamespaceAndPath("simpleskills", "summoning");
@@ -166,7 +166,6 @@ public final class SummoningHud implements HudElement {
         int tw = PANEL_W - 46 - 6;
         Component name = mob.isEmpty() ? Component.translatable("summoning.simpleskills.hud.shadow")
                 : Component.translatable("summoning.simpleskills.shadow_name", ShadowUi.mobName(mob));
-        Component key = Keybinds.SUMMON_TOGGLE_KEY.getTranslatedKeyMessage();
 
         if (shadow != null && living != null) {
             float hp = Mth.clamp(living.getHealth() / Math.max(1.0F, living.getMaxHealth()), 0.0F, 1.0F);
@@ -189,7 +188,7 @@ public final class SummoningHud implements HudElement {
                             tx, y + 33, 0.7F, moisture > 0.0F ? 0xFF7FD0FF : ShadowUi.BAD, true);
                 }
             } else {
-                ShadowUi.text(g, font, Component.translatable("summoning.simpleskills.hud.recall", key).withStyle(ChatFormatting.BOLD),
+                ShadowUi.text(g, font, Component.translatable("summoning.simpleskills.hud.recall").withStyle(ChatFormatting.BOLD),
                         tx, y + 33, 0.7F, 0xFFC9BEDD, true);
             }
         } else {

@@ -162,8 +162,7 @@ public final class PrayerSkillbookScreen extends Screen {
                 : PrayerText.text("gui.simpleskills.prayer.target_full", state.activeSlot() + 1,
                         PrayerText.text(target.translationKey()));
         g.centeredText(font, targetLine, cx, top + LIST_BOTTOM + 8, GOLD);
-        g.centeredText(font, PrayerText.text("gui.simpleskills.prayer.cast_hint",
-                PrayerText.text("key.simpleskills.prayer_cast")), cx,
+        g.centeredText(font, PrayerText.text("gui.simpleskills.prayer.cast_hint"), cx,
                 top + LIST_BOTTOM + 21, MUTED);
         drawSidePanel(g, mouseX, mouseY);
     }

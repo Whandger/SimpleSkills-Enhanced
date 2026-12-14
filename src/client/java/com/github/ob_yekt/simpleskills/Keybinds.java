@@ -8,8 +8,6 @@ import net.minecraft.resources.Identifier;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import com.github.ob_yekt.simpleskills.agility.AgilityActionPayload;
 import com.github.ob_yekt.simpleskills.ui.SkillOverviewRequestPayload;
-import com.github.ob_yekt.simpleskills.prayer.PrayerActionPayload;
-import com.github.ob_yekt.simpleskills.prayer.PrayerClientState;
 import com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager;
 import com.github.ob_yekt.simpleskills.abyss.AbyssalKatanaItems;
 import com.github.ob_yekt.simpleskills.crafting.TranscendentToolTogglePayload;
@@ -30,9 +28,6 @@ public class Keybinds {
             CATEGORY
     );
 
-    public static final KeyMapping CAST_PRAYER_KEY = new KeyMapping(
-            "key.simpleskills.prayer_cast", InputConstants.Type.KEYBOARD, InputConstants.KEY_R, CATEGORY);
-
     public static final KeyMapping OPEN_SKILL_OVERVIEW_KEY = new KeyMapping(
             "key.simpleskills.skill_overview", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, CATEGORY);
 
@@ -43,9 +38,6 @@ public class Keybinds {
             CATEGORY
     );
 
-    public static final KeyMapping SUMMON_TOGGLE_KEY = new KeyMapping(
-            "key.simpleskills.summon_toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_Z, CATEGORY);
-
     private static boolean wasJumpDown;
     private static int doubleJumpsUsed;
     private static boolean wasOnGround;
@@ -53,10 +45,8 @@ public class Keybinds {
 
     public static void register() {
         KeyMappingHelper.registerKeyMapping(AGILITY_DASH_KEY);
-        KeyMappingHelper.registerKeyMapping(CAST_PRAYER_KEY);
         KeyMappingHelper.registerKeyMapping(OPEN_SKILL_OVERVIEW_KEY);
         KeyMappingHelper.registerKeyMapping(TOGGLE_TRANSCENDENT_AREA_KEY);
-        KeyMappingHelper.registerKeyMapping(SUMMON_TOGGLE_KEY);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player == null) {
@@ -84,9 +74,6 @@ public class Keybinds {
                     ClientPlayNetworking.send(new SkillOverviewRequestPayload(SkillOverviewRequestPayload.OPEN));
                 }
             }
-            if (SUMMON_TOGGLE_KEY.consumeClick() && client.gui.screen() == null) {
-                com.github.ob_yekt.simpleskills.summoning.SummoningClient.toggleSummon();
-            }
             if (TOGGLE_TRANSCENDENT_AREA_KEY.consumeClick() && client.gui.screen() == null
                     && ClientPlayNetworking.canSend(TranscendentToolTogglePayload.TYPE)) {
                 var held = client.player.getMainHandItem();
@@ -97,10 +84,6 @@ public class Keybinds {
                     ClientPlayNetworking.send(new TranscendentToolTogglePayload(
                             TranscendentToolTogglePayload.TOGGLE_AREA_EFFECT));
                 }
-            }
-            if (CAST_PRAYER_KEY.consumeClick() && client.gui.screen() == null && !PrayerClientState.equipped().isEmpty()
-                    && ClientPlayNetworking.canSend(PrayerActionPayload.TYPE)) {
-                ClientPlayNetworking.send(new PrayerActionPayload(PrayerActionPayload.CAST, PrayerClientState.equipped()));
             }
             if (AGILITY_DASH_KEY.consumeClick() && AgilityClientState.getLevel() >= AgilityClientState.getDashUnlockLevel()
                     && ClientPlayNetworking.canSend(AgilityActionPayload.TYPE)) {

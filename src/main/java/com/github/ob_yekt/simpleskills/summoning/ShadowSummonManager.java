@@ -374,6 +374,8 @@ public final class ShadowSummonManager {
 
     public static void dismiss(ServerPlayer player, boolean withEffects) {
         Optional<Mob> shadow = active(player);
+        // Vida que faltava na hora de dispensar: dispensar ferida não pode virar uma cura instantânea.
+        float missing = shadow.map(s -> 1.0F - s.getHealth() / Math.max(1.0F, s.getMaxHealth())).orElse(0.0F);
         ACTIVE.remove(player.getUUID());
         shadow.ifPresent(s -> {
             if (withEffects && s.level() instanceof ServerLevel level) {
@@ -385,7 +387,15 @@ public final class ShadowSummonManager {
         });
         if (withEffects) {
             long now = player.level().getServer().getTickCount();
-            COOLDOWN_UNTIL.merge(player.getUUID(), now + DISMISS_COOLDOWN_TICKS, Math::max);
+            // Recarga proporcional à vida perdida, até a recarga cheia de sombra destruída (nunca menos de 2 s).
+            int level = XPManager.getSkillLevel(player.getStringUUID(), Skills.SUMMONING);
+            int cooldown = Math.max(DISMISS_COOLDOWN_TICKS,
+                    Math.round(Math.clamp(missing, 0.0F, 1.0F) * SummoningBalance.summonCooldownTicks(level)));
+            COOLDOWN_UNTIL.merge(player.getUUID(), now + cooldown, Math::max);
+            if (cooldown > DISMISS_COOLDOWN_TICKS) {
+                player.sendSystemMessage(Component.translatable("summoning.simpleskills.summon.dismissed_wounded",
+                        String.format(java.util.Locale.ROOT, "%.1f", cooldown / 20.0)), true);
+            }
         }
         sendStatus(player);
     }
@@ -450,12 +460,14 @@ public final class ShadowSummonManager {
     }
 
     public static void onDisconnect(ServerPlayer player) {
+        ShadowCommands.onDisconnect(player);
         active(player).ifPresent(Entity::discard);
         ACTIVE.remove(player.getUUID());
         dismissLegion(player, false);
     }
 
     public static void clearAll() {
+        ShadowCommands.clearAll();
         ACTIVE.clear();
         LEGION.clear();
         FADING.clear();

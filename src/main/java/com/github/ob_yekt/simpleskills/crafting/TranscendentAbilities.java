@@ -158,7 +158,7 @@ public final class TranscendentAbilities {
         if (hitResult instanceof net.minecraft.world.phys.EntityHitResult entityHit
                 && entityHit.getEntity() instanceof LivingEntity living
                 && isHostile(living, projectile.getOwner())) {
-            living.hurt(level.damageSources().magic(), 3.0F);
+            living.hurt(abilityDamage(level, projectile.getOwner()), 3.0F);
         }
 
         SINGULARITIES.add(new SingularityField(level, impact, pending.owner()));
@@ -215,7 +215,7 @@ public final class TranscendentAbilities {
                 mob.setDeltaMovement(mob.getDeltaMovement().scale(0.35)
                         .add(pull.normalize().scale(0.32 / Math.max(0.55, distance * 0.25))));
                 if (field.age % 10 == 0) {
-                    mob.hurt(field.level.damageSources().magic(), 1.0F);
+                    mob.hurt(abilityDamage(field.level, owner), 1.0F);
                 }
             }
             if (field.age % 5 == 0) {
@@ -238,7 +238,7 @@ public final class TranscendentAbilities {
                 entity -> entity != attacker && entity != victim && !(entity instanceof Player)
                         && entity.isAlive() && entity.distanceToSqr(center.x, center.y, center.z) <= 100.0
                         && isHostile(entity, attacker))) {
-            target.hurt(level.damageSources().magic(), 4.0F);
+            target.hurt(abilityDamage(level, attacker), 4.0F);
             Vec3 knockback = target.position().subtract(center).normalize().scale(1.05);
             target.push(knockback.x, 0.35, knockback.z);
         }
@@ -267,7 +267,7 @@ public final class TranscendentAbilities {
                 entity -> entity != defender && !(entity instanceof Player)
                         && entity.isAlive() && entity.distanceToSqr(center.x, center.y, center.z) <= 100.0
                         && isHostile(entity, defender))) {
-            target.hurt(defender.damageSources().magic(), damage);
+            target.hurt(abilityDamage(defender.level(), defender), damage);
             addEffect(target, "minecraft:weakness", 0, 60);
             addEffect(target, "minecraft:slowness", 0, 60);
             Vec3 away = target.position().subtract(center).normalize().scale(1.15);
@@ -591,6 +591,14 @@ public final class TranscendentAbilities {
                 })
                 .min(java.util.Comparator.comparingDouble(target -> target.distanceToSqr(shooter)))
                 .orElse(null);
+    }
+
+    /**
+     * Magic damage credited to the gear's wearer, so kills by these abilities count as theirs
+     * (Shadow Aura drops, loot) exactly like a weapon or spell kill.
+     */
+    private static DamageSource abilityDamage(net.minecraft.world.level.Level level, Entity owner) {
+        return owner == null ? level.damageSources().magic() : level.damageSources().indirectMagic(owner, owner);
     }
 
     private static boolean isHostile(LivingEntity entity, Entity against) {

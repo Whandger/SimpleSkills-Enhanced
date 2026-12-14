@@ -19,6 +19,11 @@ public record SummoningActionPayload(int action, int entityId, String id, int va
     /** Answer of the swap screen: take the newly extracted creature, or keep the stored one. */
     public static final int REPLACE_ACCEPT = 15;
     public static final int REPLACE_KEEP = 16;
+    /** Shadow Staff: pick the gem ({@code value}), use the gem's command (marked mob in {@code entityId}, -1 = none),
+     *  and summon / dismiss with a left click. */
+    public static final int STAFF_GEM = 20;
+    public static final int STAFF_USE = 21;
+    public static final int STAFF_SUMMON = 22;
 
     public static final Type<SummoningActionPayload> TYPE = new Type<>(
             Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "summoning_action"));
