@@ -9,7 +9,8 @@ import net.minecraft.resources.Identifier;
 
 /** Server-authored Prayer skillbook state. */
 public record PrayerMenuDataPayload(String specialization, int level, String equipped, String abilityIds,
-                                    String loadoutJson, int activeSlot, boolean angelicUnlocked, boolean seraphimUnlocked)
+                                    String loadoutJson, int activeSlot, boolean angelicUnlocked, boolean seraphimUnlocked,
+                                    int summoningLevel)
         implements CustomPacketPayload {
     public static final Type<PrayerMenuDataPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "prayer_menu"));
     public static final StreamCodec<RegistryFriendlyByteBuf, PrayerMenuDataPayload> CODEC = StreamCodec.composite(
@@ -21,6 +22,10 @@ public record PrayerMenuDataPayload(String specialization, int level, String equ
             ByteBufCodecs.VAR_INT, PrayerMenuDataPayload::activeSlot,
             ByteBufCodecs.BOOL, PrayerMenuDataPayload::angelicUnlocked,
             ByteBufCodecs.BOOL, PrayerMenuDataPayload::seraphimUnlocked,
+            ByteBufCodecs.VAR_INT, PrayerMenuDataPayload::summoningLevel,
             PrayerMenuDataPayload::new);
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+
+    /** Nível que desbloqueia/escala a magia: Summoning para o Invocador, Prayer para as outras escolas. */
+    public int levelFor(PrayerAbility ability) { return ability.usesSummoningLevel() ? summoningLevel : level; }
 }

@@ -12,7 +12,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 
 /**
- * Roda de 8 espaços para escolher a magia ativa: basta passar o mouse sobre um espaço.
+ * Roda de 10 espaços para escolher a magia ativa: basta passar o mouse sobre um espaço.
  * Ao entrar num espaço, ele vira o ativo e a roda fecha. Para colocar magias nos espaços,
  * use o grimório (tecla B), que mostra o que há em cada espaço antes de trocar.
  */
@@ -21,18 +21,19 @@ public final class PrayerMagicWheelScreen extends Screen {
     private PrayerMenuDataPayload state;
 
     // Geometria: os espaços são retângulos fixos e a área de seleção é exatamente o retângulo desenhado.
-    // Cima/baixo e laterais ficam nos eixos; os diagonais são deslocados uma largura inteira de espaço
-    // (+ GAP) para o lado, então nunca encostam no vizinho de cima/baixo.
+    // Um espaço em cima, um embaixo e quatro empilhados de cada lado, em arco: os dois do meio de cada
+    // coluna ficam mais para fora. As colunas ficam uma largura inteira de espaço longe do centro, então
+    // nunca encostam nos espaços de cima/baixo.
     private static final int SLOT_W = 112, SLOT_H = 28;
     private static final int GAP = 14;
-    private static final int MAX_RX = SLOT_W + GAP + 44, MAX_RY = 100;
+    private static final int MAX_RX = SLOT_W + GAP + 44, MAX_RY = 112;
     private static final int MARGIN = 6, HINT_SPACE = 22;
 
     // Cores
     private static final int GOLD = 0xFFFFD978, GOLD_DIM = 0xFF80612A, TEXT = 0xFFF3E8D2, MUTED = 0xFFB7A88D;
     private static final int SLOT_BG = 0xFF1B150F, SLOT_ACTIVE = 0xFF3A2C18;
 
-    private int cx, cy, rx, ry, diagX, diagY;
+    private int cx, cy, rx, ry, outerX, step;
     // A seleção só vale depois que o cursor sai de um espaço. Assim a roda não fecha sozinha
     // se abrir com o mouse já em cima de um espaço.
     private boolean armed;
@@ -72,8 +73,9 @@ public final class PrayerMagicWheelScreen extends Screen {
         // Encolhe a elipse em telas pequenas, mantendo os espaços e a dica dentro da tela.
         rx = Math.max(SLOT_W / 2 + 8, Math.min(MAX_RX, width / 2 - SLOT_W / 2 - MARGIN));
         ry = Math.max(SLOT_H * 2, Math.min(MAX_RY, height / 2 - SLOT_H / 2 - HINT_SPACE));
-        diagX = Math.min(SLOT_W + GAP, rx - 30);
-        diagY = Math.max(SLOT_H + GAP, (int) Math.round(ry * 0.64));
+        outerX = Math.max(SLOT_W / 2 + 8, rx - 30);
+        // Passo vertical das colunas: o espaço de cima/baixo e os quatro de cada lado nunca se tocam.
+        step = Math.max(SLOT_H + 2, Math.min(SLOT_H + GAP, (int) ((ry - SLOT_H - 4) / 1.5)));
     }
 
     private List<String> loadout() {
@@ -87,17 +89,20 @@ public final class PrayerMagicWheelScreen extends Screen {
         return values;
     }
 
-    /** Espaço 0 em cima, seguindo no sentido horário. */
+    /** Espaço 0 em cima, seguindo no sentido horário: 1-4 na direita, 5 embaixo, 6-9 na esquerda. */
     private int[] slotCenter(int slot) {
+        int half = step / 2;
         return switch (slot) {
             case 0 -> new int[]{cx, cy - ry};
-            case 1 -> new int[]{cx + diagX, cy - diagY};
-            case 2 -> new int[]{cx + rx, cy};
-            case 3 -> new int[]{cx + diagX, cy + diagY};
-            case 4 -> new int[]{cx, cy + ry};
-            case 5 -> new int[]{cx - diagX, cy + diagY};
-            case 6 -> new int[]{cx - rx, cy};
-            default -> new int[]{cx - diagX, cy - diagY};
+            case 1 -> new int[]{cx + outerX, cy - step - half};
+            case 2 -> new int[]{cx + rx, cy - half};
+            case 3 -> new int[]{cx + rx, cy + half};
+            case 4 -> new int[]{cx + outerX, cy + step + half};
+            case 5 -> new int[]{cx, cy + ry};
+            case 6 -> new int[]{cx - outerX, cy + step + half};
+            case 7 -> new int[]{cx - rx, cy + half};
+            case 8 -> new int[]{cx - rx, cy - half};
+            default -> new int[]{cx - outerX, cy - step - half};
         };
     }
 
@@ -227,6 +232,7 @@ public final class PrayerMagicWheelScreen extends Screen {
             case DIVINE -> 0xFFFFD447;
             case UNHOLY -> 0xFFA85CE6;
             case ELEMENTALIST -> 0xFF68D9F2;
+            case SUMMONER -> 0xFF9B7BFF;
         };
     }
 

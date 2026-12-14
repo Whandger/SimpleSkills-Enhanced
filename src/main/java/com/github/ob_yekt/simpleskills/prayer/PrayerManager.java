@@ -5,7 +5,9 @@ import com.github.ob_yekt.simpleskills.abyss.item.CrimsonRuneItem;
 import com.github.ob_yekt.simpleskills.aetherial.item.AngelicRuneItem;
 import com.github.ob_yekt.simpleskills.managers.DatabaseManager;
 import com.github.ob_yekt.simpleskills.managers.XPManager;
+import com.github.ob_yekt.simpleskills.prayer.grimoire.GrimoireRunes;
 import com.github.ob_yekt.simpleskills.settings.PlayerMinigamePrefs;
+import com.github.ob_yekt.simpleskills.summoning.ShadowSummonManager;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import java.util.List;
@@ -28,6 +30,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -75,7 +78,10 @@ public final class PrayerManager {
         // equipada até abrir um menu, e a tecla de conjurar não faz nada.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
-            if (player != null) server.execute(() -> sendMenu(player));
+            if (player != null) server.execute(() -> {
+                sendMenu(player);
+                sendActiveCooldowns(player);
+            });
         });
     }
 
@@ -102,10 +108,10 @@ public final class PrayerManager {
                 } catch (NumberFormatException ignored) {
                     return;
                 }
-                if (slot < 0 || slot > 7)
+                if (slot < 0 || slot >= PrayerLoadout.SLOTS)
                     return;
                 PrayerAbility ability = find(payload.value().substring(sep + 1));
-                int level = XPManager.getSkillLevel(uuid, Skills.PRAYER);
+                int level = ability == null ? 0 : abilityLevel(uuid, ability);
                 if (ability == null || !ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid), db.hasDefeatedSeraphim(uuid))
                         || ability.specialization() != PrayerSpecialization.fromId(db.getPrayerSpecialization(uuid))) {
                     player.sendSystemMessage(Component.translatable("gui.simpleskills.prayer.unavailable"), true);
@@ -131,7 +137,7 @@ public final class PrayerManager {
             }
             case PrayerActionPayload.EQUIP -> {
                 PrayerAbility ability = find(payload.value());
-                int level = XPManager.getSkillLevel(uuid, Skills.PRAYER);
+                int level = ability == null ? 0 : abilityLevel(uuid, ability);
                 if (ability == null || !ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid), db.hasDefeatedSeraphim(uuid))
                         || ability.specialization() != PrayerSpecialization.fromId(db.getPrayerSpecialization(uuid))) {
                     player.sendSystemMessage(Component.translatable("gui.simpleskills.prayer.unavailable"), true);
@@ -156,7 +162,7 @@ public final class PrayerManager {
             case PrayerActionPayload.SELECT_SLOT -> {
                 try {
                     int slot = Integer.parseInt(payload.value());
-                    if (slot < 0 || slot > 7)
+                    if (slot < 0 || slot >= PrayerLoadout.SLOTS)
                         return;
                     db.setPrayerActiveSlot(uuid, slot);
                     sendMenu(player);
@@ -164,6 +170,13 @@ public final class PrayerManager {
                 }
             }
             case PrayerActionPayload.CAST -> cast(player, payload.value());
+            case PrayerActionPayload.GRIMOIRE_CAST -> castFromGrimoire(player, payload.value());
+            case PrayerActionPayload.GRIMOIRE_RUNE -> {
+                try {
+                    GrimoireRunes.toggle(player, Integer.parseInt(payload.value()));
+                } catch (NumberFormatException ignored) {
+                }
+            }
             default -> {
             }
         }
@@ -179,6 +192,54 @@ public final class PrayerManager {
 
     private static boolean isUsingOrBlockingWithShield(Player player) {
         return player.isBlocking() || (player.isUsingItem() && isShieldStack(player.getUseItem()));
+    }
+
+    /**
+     * Clique direito com o Grimório na mão principal: a página aberta é um espaço da roda. O espaço
+     * vira o ativo (a HUD e a roda acompanham) e a magia dele é conjurada pelo fluxo normal de cast,
+     * que valida desbloqueio, recarga e aplica os bônus de runa uma única vez.
+     */
+    private static void castFromGrimoire(ServerPlayer player, String value) {
+        if (!GrimoireRunes.isGrimoire(player.getMainHandItem()) || isUsingOrBlockingWithShield(player))
+            return;
+        int sep = value.indexOf(':');
+        if (sep < 0)
+            return;
+        int slot;
+        try {
+            slot = Integer.parseInt(value.substring(0, sep));
+        } catch (NumberFormatException ignored) {
+            return;
+        }
+        if (slot < 0 || slot >= PrayerLoadout.SLOTS)
+            return;
+        String abilityId = value.substring(sep + 1);
+        DatabaseManager db = DatabaseManager.getInstance();
+        String uuid = player.getStringUUID();
+        List<String> loadout = readLoadout(db.getPrayerLoadout(uuid));
+        if (abilityId.isBlank() || !abilityId.equals(loadout.get(slot))) {
+            // Página desatualizada (o loadout mudou): reenvia o estado para o cliente se corrigir.
+            sendMenu(player);
+            return;
+        }
+        if (db.getPrayerActiveSlot(uuid) != slot) {
+            db.setPrayerActiveSlot(uuid, slot);
+            sendMenu(player);
+        }
+        cast(player, abilityId);
+    }
+
+    /** Recargas ainda ativas (ex.: após reconectar), para a HUD e as páginas do Grimório. */
+    private static void sendActiveCooldowns(ServerPlayer player) {
+        Map<String, Long> cooldowns = COOLDOWNS.get(player.getUUID());
+        if (cooldowns == null || !ServerPlayNetworking.canSend(player, PrayerCooldownPayload.TYPE))
+            return;
+        long now = player.level().getGameTime();
+        for (Map.Entry<String, Long> entry : cooldowns.entrySet()) {
+            long remaining = entry.getValue() - now;
+            if (remaining > 0)
+                ServerPlayNetworking.send(player, new PrayerCooldownPayload(entry.getKey(), (int) Math.min(72_000, remaining)));
+        }
     }
 
     /** Casts the Prayer ability in the active wheel slot when the Crimson or Angelic Rune is used. */
@@ -220,14 +281,19 @@ public final class PrayerManager {
         if (!abilityId.equals(loadout.get(activeSlot)))
             return;
         PrayerAbility ability = find(abilityId);
-        int level = XPManager.getSkillLevel(uuid, Skills.PRAYER);
-        if (ability == null || !ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid), db.hasDefeatedSeraphim(uuid)))
+        if (ability == null)
+            return;
+        // Nível da escola da magia: Summoning para o Invocador, Prayer para as outras.
+        int level = abilityLevel(uuid, ability);
+        if (!ability.isUnlocked(level, db.hasAngelicRuneUnlocked(uuid), db.hasDefeatedSeraphim(uuid)))
             return;
         long now = player.level().getGameTime();
         long readyAt = COOLDOWNS.computeIfAbsent(player.getUUID(), ignored -> new ConcurrentHashMap<>())
                 .getOrDefault(ability.id(), 0L);
+        // O Grimório conta como foco, igual às runas: segurá-lo não bloqueia a conjuração.
         boolean runeInMainHand = player.getMainHandItem().getItem() instanceof CrimsonRuneItem
-                || player.getMainHandItem().getItem() instanceof AngelicRuneItem;
+                || player.getMainHandItem().getItem() instanceof AngelicRuneItem
+                || GrimoireRunes.isGrimoire(player.getMainHandItem());
         boolean holdingAnyRune = CrimsonRuneItem.isHeldBy(player) || AngelicRuneItem.isHeldBy(player);
         if (now < readyAt
                 || (!player.getMainHandItem().isEmpty() && !runeInMainHand)
@@ -254,9 +320,26 @@ public final class PrayerManager {
 
         int impactTick = ability.impactTick();
         boolean validCast = false;
+        Mob mendTarget = null;
 
         // 1. Validate target / apply immediate self-effects (if impactTick == 0)
-        if (ability == PrayerAbility.HOLY_CONVERGENCE || ability == PrayerAbility.SPEARS_OF_LIGHT
+        if (ability == PrayerAbility.SHADOW_LEGION) {
+            // As 10 sombras mais fortes da coleção surgem em volta do conjurador por 10 segundos.
+            validCast = ShadowSummonManager.summonLegion(player) > 0;
+            if (!validCast) {
+                player.sendSystemMessage(Component.translatable("gui.simpleskills.prayer.legion_empty"), true);
+                return;
+            }
+        } else if (ability == PrayerAbility.SHADOW_MEND) {
+            // Cura a sombra na mira ou, sem nenhuma na mira, a sombra mais ferida por perto.
+            mendTarget = ShadowSummonManager.mendTarget(player, 32.0);
+            if (mendTarget == null || mendTarget.getHealth() >= mendTarget.getMaxHealth()) {
+                player.sendSystemMessage(Component.translatable("gui.simpleskills.prayer.mend_none"), true);
+                return;
+            }
+            mendTarget.heal(mendTarget.getMaxHealth() * ShadowSummonManager.mendFraction(level));
+            validCast = true;
+        } else if (ability == PrayerAbility.HOLY_CONVERGENCE || ability == PrayerAbility.SPEARS_OF_LIGHT
                 || ability == PrayerAbility.ASTRAL_ALIGNMENT) {
             validCast = true;
         } else if (ability.id().equals("lightning_bolt")) {
@@ -348,6 +431,8 @@ public final class PrayerManager {
                     SPARK, CHAIN_LIGHTNING, FIREBALL, ICE_SHARD, ICE_PRISON, LIGHTNING_BOLT ->
                 castPoint;
             case HOLY_CONVERGENCE -> player.getEyePosition().add(player.getLookAngle().scale(80.0));
+            case SHADOW_LEGION -> player.position();
+            case SHADOW_MEND -> mendTarget.position();
             case SHADOWSTEP, SPEARS_OF_LIGHT -> player.position();
             default -> areaSpell && ability != PrayerAbility.SANCTUARY ? areaOrigin
                     : new Vec3(visualTarget.getX(), visualTarget.getY(), visualTarget.getZ());
@@ -380,7 +465,11 @@ public final class PrayerManager {
         COOLDOWNS.get(player.getUUID()).put(ability.id(), now + cooldown);
         if (ServerPlayNetworking.canSend(player, PrayerCooldownPayload.TYPE))
             ServerPlayNetworking.send(player, new PrayerCooldownPayload(ability.id(), cooldown));
-        XPManager.addXPWithNotification(player, Skills.PRAYER, castXp(ability, level));
+        if (ability.usesSummoningLevel()) {
+            XPManager.addXPWithNotification(player, Skills.SUMMONING, PrayerScaling.summonerCastXp(ability, level));
+        } else {
+            XPManager.addXPWithNotification(player, Skills.PRAYER, castXp(ability, level));
+        }
         sendMenu(player);
     }
 
@@ -418,9 +507,8 @@ public final class PrayerManager {
             return;
 
         // The Crimson Rune adds +20% damage; the Angelic Rune adds +25% to Divine spells (+20% otherwise).
-        float runeBonus = AngelicRuneItem.isHeldBy(player)
-                ? (ability.specialization() == PrayerSpecialization.DIVINE ? 0.25F : 0.20F)
-                : (CrimsonRuneItem.isHeldBy(player) ? 0.20F : 0.0F);
+        // Runes socketed in a held Grimoire count too, each rune type once (see GrimoireRunes.damageBonus).
+        float runeBonus = GrimoireRunes.damageBonus(player, ability);
         float scaling = PrayerScaling.damageScale(level) + runeBonus;
         Vec3 particlePos = impactPos;
 
@@ -670,15 +758,20 @@ public final class PrayerManager {
         };
     }
 
+    /** Nível que desbloqueia e escala a magia: Summoning para o Invocador, Prayer para as outras escolas. */
+    private static int abilityLevel(String uuid, PrayerAbility ability) {
+        return XPManager.getSkillLevel(uuid, ability.usesSummoningLevel() ? Skills.SUMMONING : Skills.PRAYER);
+    }
+
     private static List<String> readLoadout(String raw) {
-        List<String> slots = new java.util.ArrayList<>(java.util.Collections.nCopies(8, ""));
+        List<String> slots = new java.util.ArrayList<>(java.util.Collections.nCopies(PrayerLoadout.SLOTS, ""));
         if (raw == null || raw.isBlank() || raw.equals("[]"))
             return slots;
         try {
             var json = JsonParser.parseString(raw);
             if (json.isJsonArray()) {
                 JsonArray array = json.getAsJsonArray();
-                for (int i = 0; i < Math.min(8, array.size()); i++) {
+                for (int i = 0; i < Math.min(PrayerLoadout.SLOTS, array.size()); i++) {
                     if (array.get(i).isJsonPrimitive())
                         slots.set(i, array.get(i).getAsString());
                 }
@@ -700,7 +793,7 @@ public final class PrayerManager {
 
     private static String writeLoadout(List<String> loadout) {
         JsonArray array = new JsonArray();
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < PrayerLoadout.SLOTS; i++)
             array.add(i < loadout.size() ? loadout.get(i) : "");
         return array.toString();
     }
@@ -717,7 +810,7 @@ public final class PrayerManager {
         if (ServerPlayNetworking.canSend(player, PrayerMenuDataPayload.TYPE)) {
             ServerPlayNetworking.send(player, new PrayerMenuDataPayload(specialization, level, loadout.get(activeSlot),
                     abilities, writeLoadout(loadout), activeSlot, db.hasAngelicRuneUnlocked(uuid),
-                    db.hasDefeatedSeraphim(uuid)));
+                    db.hasDefeatedSeraphim(uuid), XPManager.getSkillLevel(uuid, Skills.SUMMONING)));
         }
     }
 }

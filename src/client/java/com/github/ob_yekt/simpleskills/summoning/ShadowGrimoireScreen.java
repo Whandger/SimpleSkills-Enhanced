@@ -1,6 +1,7 @@
 package com.github.ob_yekt.simpleskills.summoning;
 
 import com.github.ob_yekt.simpleskills.Keybinds;
+import com.github.ob_yekt.simpleskills.prayer.MagicNav;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -211,6 +212,16 @@ public final class ShadowGrimoireScreen extends Screen {
         return false;
     }
 
+    /** Botões de navegação (livro de magias / summons) à direita do grimório; -1 se não couberem. */
+    private int navX() {
+        int x = Math.round(left + W * scale) + 8;
+        return x + MagicNav.SIZE + 2 <= width ? x : -1;
+    }
+
+    private int navY(MagicNav.Page page) {
+        return top + Math.round(40 * scale) + (page == MagicNav.Page.SUMMONS ? MagicNav.SIZE + 8 : 0);
+    }
+
     private double localX(double screenX) { return (screenX - left) / scale; }
     private double localY(double screenY) { return (screenY - top) / scale; }
     /** Local -> screen, for entity pictures (they ignore the GUI pose). */
@@ -260,6 +271,12 @@ public final class ShadowGrimoireScreen extends Screen {
         drawFooter(g);
         drawSelected(g, mx, my, t);
         g.pose().popMatrix();
+
+        int navX = navX();
+        if (navX >= 0) {
+            MagicNav.draw(g, MagicNav.Page.SKILLBOOK, MagicNav.Page.SUMMONS, navX, navY(MagicNav.Page.SKILLBOOK), mouseX, mouseY, tooltip);
+            MagicNav.draw(g, MagicNav.Page.SUMMONS, MagicNav.Page.SUMMONS, navX, navY(MagicNav.Page.SUMMONS), mouseX, mouseY, tooltip);
+        }
 
         if (!tooltip.isEmpty()) g.setTooltipForNextFrame(font, tooltip, Optional.empty(), mouseX, mouseY);
     }
@@ -614,6 +631,12 @@ public final class ShadowGrimoireScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        int navX = navX();
+        if (navX >= 0) {
+            for (MagicNav.Page page : MagicNav.Page.values()) {
+                if (MagicNav.click(page, MagicNav.Page.SUMMONS, navX, navY(page), event.x(), event.y())) return true;
+            }
+        }
         double mx = localX(event.x());
         double my = localY(event.y());
         if (ShadowUi.inside(mx, my, CLOSE_X, CLOSE_Y, ICON, ICON)) {

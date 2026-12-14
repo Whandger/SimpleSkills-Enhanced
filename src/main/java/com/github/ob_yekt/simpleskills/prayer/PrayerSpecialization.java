@@ -3,11 +3,12 @@ package com.github.ob_yekt.simpleskills.prayer;
 import java.util.Locale;
 import net.minecraft.resources.Identifier;
 
-/** The three mutually selectable Prayer magic disciplines. */
+/** The four Prayer magic disciplines (tabs of the Magic Skillbook). Summoner spells scale with Summoning. */
 public enum PrayerSpecialization {
     DIVINE("divine", 0xFFFFD978, "divine"),
     UNHOLY("unholy", 0xFFB66BE8, "unholy"),
-    ELEMENTALIST("elementalist", 0xFF68D9F2, "elementalist");
+    ELEMENTALIST("elementalist", 0xFF68D9F2, "elementalist"),
+    SUMMONER("summoner", 0xFF9B7BFF, "summoner");
 
     private final String id;
     private final int color;

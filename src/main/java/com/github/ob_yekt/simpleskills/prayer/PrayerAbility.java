@@ -44,7 +44,12 @@ public enum PrayerAbility {
     BLIZZARD("blizzard", PrayerSpecialization.ELEMENTALIST, PrayerElement.ICE, 30, 900),
     STORM_JUDGMENT("storm_judgment", PrayerSpecialization.ELEMENTALIST, PrayerElement.ELECTRICITY, 40, 1800),
     METEOR("meteor", PrayerSpecialization.ELEMENTALIST, PrayerElement.FIRE, 40, 1000),
-    ABSOLUTE_ZERO("absolute_zero", PrayerSpecialization.ELEMENTALIST, PrayerElement.ICE, 40, 1500);
+    ABSOLUTE_ZERO("absolute_zero", PrayerSpecialization.ELEMENTALIST, PrayerElement.ICE, 40, 1500),
+
+    // Invocador: desbloqueio, recarga e força pelo nível de Summoning (ver usesSummoningLevel).
+    // Sempre no fim da lista: o estilo visual de cada magia vem da posição (PrayerVisualEffects.styleFor).
+    SHADOW_LEGION("shadow_legion", PrayerSpecialization.SUMMONER, null, 1, 6000),
+    SHADOW_MEND("shadow_mend", PrayerSpecialization.SUMMONER, null, 5, 400);
 
     private final String id;
     private final PrayerSpecialization specialization;
@@ -77,6 +82,8 @@ public enum PrayerAbility {
     public boolean requiresAngelicRune() { return requiresAngelicRune; }
     public boolean requiresSeraphimBoss() { return requiresSeraphimBoss; }
     public String translationKey() { return "skill.simpleskills.prayer.ability." + id; }
+    /** Magias do Invocador usam o nível de Summoning (desbloqueio, recarga, força), não o de Prayer. */
+    public boolean usesSummoningLevel() { return specialization == PrayerSpecialization.SUMMONER; }
     public Identifier icon() {
         return Identifier.fromNamespaceAndPath("simpleskills", "textures/gui/prayer/abilities/" + id + ".png");
     }
@@ -105,6 +112,8 @@ public enum PrayerAbility {
             case RADIANT_NOVA, SACRED_HEALING, SOUL_HARVEST, SOUL_EXPLOSION, UNHOLY_GROUND,
                  FLAME_BURST, BURNING_GROUND, INFERNO, FROST_NOVA, BLIZZARD -> 64;
             case SHADOWSTEP, PURIFICATION -> 48;
+            case SHADOW_LEGION -> 46;
+            case SHADOW_MEND -> 40;
             default -> 38;
         };
     }

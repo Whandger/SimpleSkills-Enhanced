@@ -20,7 +20,7 @@ public final class PrayerScaling {
     /** Magias que não miram mob (buffs, curas, utilidade). */
     private static final Set<String> NON_OFFENSIVE = Set.of(
             "light_orb", "divine_healing", "sacred_healing", "sanctuary", "purification",
-            "divine_protection", "dark_pact", "shadowstep");
+            "divine_protection", "dark_pact", "shadowstep", "shadow_mend");
 
     private PrayerScaling() {}
 
@@ -34,7 +34,15 @@ public final class PrayerScaling {
         return Math.max(0.65, 1.0 - (prayerLevel - 1) * 0.0035);
     }
 
+    /**
+     * Recarga. Nas magias do Invocador o nível passado é o de Summoning; a Legião das Sombras vai de 5 min
+     * no nível 1 até 1 min no nível 99, em linha reta.
+     */
     public static int cooldownTicks(PrayerAbility ability, int prayerLevel) {
+        if (ability == PrayerAbility.SHADOW_LEGION) {
+            int level = Math.max(1, Math.min(99, prayerLevel));
+            return 6000 - Math.round((level - 1) * (6000 - 1200) / 98.0F);
+        }
         return Math.max(20, (int) (ability.baseCooldownTicks() * cooldownMultiplier(prayerLevel)));
     }
 
@@ -62,6 +70,11 @@ public final class PrayerScaling {
     /** Poder de efeito dos buffs: sobe 1 a cada 20 níveis (I de 1 a 19, II de 20 a 39, III de 40 a 59...). */
     public static int buffPower(int prayerLevel) {
         return Math.min(4, Math.max(1, prayerLevel) / 20);
+    }
+
+    /** XP de Summoning por conjuração das magias do Invocador (o XP de combate das sombras vem à parte). */
+    public static int summonerCastXp(PrayerAbility ability, int summoningLevel) {
+        return ability == PrayerAbility.SHADOW_LEGION ? 200 + summoningLevel * 4 : 40 + summoningLevel;
     }
 
     /** Raio das magias de área (mantém os raios de antes; só muda o nível em que aparecem). */

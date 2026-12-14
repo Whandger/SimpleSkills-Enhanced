@@ -3,11 +3,11 @@ package com.github.ob_yekt.simpleskills.prayer;
 import java.util.List;
 
 /**
- * Regra de colocação das magias nos 8 espaços da roda. Servidor e cliente usam esta mesma
+ * Regra de colocação das magias nos 10 espaços da roda. Servidor e cliente usam esta mesma
  * função, para que o que o jogador vê seja exatamente o que fica salvo.
  */
 public final class PrayerLoadout {
-    public static final int SLOTS = 8;
+    public static final int SLOTS = 10;
 
     private PrayerLoadout() {}
 

@@ -576,11 +576,14 @@ public final class SkillOverviewScreen extends Screen {
                 out.append(String.format(Locale.US, "   §8↳ §7%s: §a%s\n",
                         SkillOverviewText.get("gui.simpleskills.tab.prayer_buff_power"),
                         toRoman(PrayerScaling.buffPower(safe) + 1)));
+                // Magias do Invocador dependem do nível de Summoning: ficam fora da contagem do Prayer.
                 long unlocked = java.util.Arrays.stream(PrayerAbility.values())
-                        .filter(a -> a.isUnlocked(safe)).count();
+                        .filter(a -> !a.usesSummoningLevel() && a.isUnlocked(safe)).count();
+                long prayerSpells = java.util.Arrays.stream(PrayerAbility.values())
+                        .filter(a -> !a.usesSummoningLevel()).count();
                 out.append(String.format(Locale.US, "   §8↳ §7%s: §a%d§7/%d\n",
                         SkillOverviewText.get("gui.simpleskills.tab.prayer_unlocked"),
-                        unlocked, PrayerAbility.values().length));
+                        unlocked, prayerSpells));
             }
             case "crafting" -> {
                 float durability = (float) ((cfg.craftingDurability()[safe] - 1.0) * 100.0);

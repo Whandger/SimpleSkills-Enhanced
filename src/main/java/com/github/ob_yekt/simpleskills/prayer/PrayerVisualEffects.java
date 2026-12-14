@@ -22,7 +22,8 @@ public final class PrayerVisualEffects {
             PrayerAbility.ICE_SHARD,
             PrayerAbility.ICE_PRISON,
             PrayerAbility.LIGHTNING_BOLT,
-            PrayerAbility.HOLY_CONVERGENCE
+            PrayerAbility.HOLY_CONVERGENCE,
+            PrayerAbility.SHADOW_MEND
     );
 
     private PrayerVisualEffects() {}
@@ -53,7 +54,7 @@ public final class PrayerVisualEffects {
         Vec3 start = switch (ability) {
             case METEOR, DIVINE_HEALING -> impact;
             case SHADOWSTEP, SPEARS_OF_LIGHT -> hand;
-            case LIGHT_ORB -> caster.position();
+            case LIGHT_ORB, SHADOW_LEGION -> caster.position();
             default -> HAND_CASTS.contains(ability) ? hand : impact;
         };
         Vec3 end = impact;
@@ -87,6 +88,7 @@ public final class PrayerVisualEffects {
         return switch (ability.specialization()) {
             case DIVINE -> ParticleTypes.END_ROD;
             case UNHOLY -> ParticleTypes.SOUL_FIRE_FLAME;
+            case SUMMONER -> ParticleTypes.REVERSE_PORTAL;
             case ELEMENTALIST -> switch (ability.element()) {
                 case FIRE -> ParticleTypes.FLAME;
                 case ICE -> ParticleTypes.SNOWFLAKE;

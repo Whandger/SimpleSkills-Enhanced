@@ -3,11 +3,16 @@ package com.github.ob_yekt.simpleskills.summoning;
 import com.github.ob_yekt.simpleskills.Skills;
 import com.github.ob_yekt.simpleskills.managers.DatabaseManager;
 import com.github.ob_yekt.simpleskills.managers.XPManager;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -35,6 +40,18 @@ public final class ShadowSummonManager {
     /** Server tick at which each player may summon again. */
     private static final Map<UUID, Long> COOLDOWN_UNTIL = new HashMap<>();
     private static final int DISMISS_COOLDOWN_TICKS = 40;
+
+    /** Legião das Sombras (magia do Invocador): quantas sombras surgem e por quanto tempo ficam. */
+    public static final int LEGION_SIZE = 10;
+    public static final int LEGION_LIFETIME_TICKS = 200;
+    /** Dono -> (sombra temporária -> tick do servidor em que ela some). Separado da sombra principal. */
+    private static final Map<UUID, Map<UUID, Long>> LEGION = new HashMap<>();
+    /** Duração da animação de saída de uma sombra da legião (afunda no chão encolhendo, soltando fumaça). */
+    private static final int FADE_TICKS = 24;
+    /** Sombras da legião saindo de cena: sem IA e invulneráveis até sumirem. */
+    private static final Map<UUID, Fade> FADING = new HashMap<>();
+
+    private record Fade(ServerLevel level, long start, double startY, double sink, double startScale) { }
 
     private ShadowSummonManager() {}
 
@@ -109,23 +126,12 @@ public final class ShadowSummonManager {
         }
 
         ServerLevel level = (ServerLevel) player.level();
-        Entity created = type.get().create(level, EntitySpawnReason.MOB_SUMMONED);
-        Mob shadow = created instanceof Mob mob ? mob : ShadowSummonEntity.TYPE.create(level, EntitySpawnReason.MOB_SUMMONED);
-        if (shadow == null) return;
         int summoningLevel = XPManager.getSkillLevel(uuid, Skills.SUMMONING);
         Vec3 look = player.getLookAngle();
         Vec3 side = new Vec3(-look.z, 0, look.x).normalize();
         Vec3 pos = player.position().add(side.scale(1.6)).add(look.x * 0.6, 0, look.z * 0.6);
-        shadow.snapTo(pos.x, player.getY(), pos.z, player.getYRot(), 0.0F);
-        if (created instanceof Mob nativeMob) {
-            nativeMob.finalizeSpawn(level, level.getCurrentDifficultyAt(nativeMob.blockPosition()),
-                    EntitySpawnReason.MOB_SUMMONED, null);
-        }
-        ((ShadowSummonAccess) shadow).simpleskills$configure(player, type.get(), record, summoningLevel, originalSpeed(type.get()));
-        if (!level.noCollision(shadow)) {
-            shadow.snapTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0.0F);
-        }
-        level.addFreshEntity(shadow);
+        Mob shadow = spawnShadow(player, level, type.get(), record, summoningLevel, pos);
+        if (shadow == null) return;
         ACTIVE.put(player.getUUID(), shadow.getUUID());
 
         level.playSound(null, shadow.getX(), shadow.getY(), shadow.getZ(), SoundEvents.EVOKER_PREPARE_SUMMON,
@@ -134,6 +140,205 @@ public final class ShadowSummonManager {
                 SoundSource.PLAYERS, 0.5F, 1.6F);
         ShadowAuraEntity.burst(level, shadow.position().add(0, 0.2, 0), 30, 0.5);
         sendStatus(player);
+    }
+
+    /** Creates, configures and adds one shadow of the given record at pos (falls back to the owner's feet). */
+    private static Mob spawnShadow(ServerPlayer player, ServerLevel level, EntityType<?> type, ShadowRecord record,
+                                   int summoningLevel, Vec3 pos) {
+        Entity created = type.create(level, EntitySpawnReason.MOB_SUMMONED);
+        Mob shadow = created instanceof Mob mob ? mob : ShadowSummonEntity.TYPE.create(level, EntitySpawnReason.MOB_SUMMONED);
+        if (shadow == null) return null;
+        shadow.snapTo(pos.x, player.getY(), pos.z, player.getYRot(), 0.0F);
+        if (created instanceof Mob nativeMob) {
+            nativeMob.finalizeSpawn(level, level.getCurrentDifficultyAt(nativeMob.blockPosition()),
+                    EntitySpawnReason.MOB_SUMMONED, null);
+        }
+        ((ShadowSummonAccess) shadow).simpleskills$configure(player, type, record, summoningLevel, originalSpeed(type));
+        if (!level.noCollision(shadow)) {
+            shadow.snapTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), 0.0F);
+        }
+        level.addFreshEntity(shadow);
+        return shadow;
+    }
+
+    // ------------------------------------------------------------------ Legion of Shadows
+
+    /**
+     * Legião das Sombras: as {@link #LEGION_SIZE} sombras mais fortes da coleção (maior Mob Power Score) surgem
+     * em círculo em volta do dono por {@link #LEGION_LIFETIME_TICKS}. Não mexem na sombra principal nem na recarga
+     * dela; uma nova conjuração substitui a legião anterior. Retorna quantas surgiram (0 = coleção vazia).
+     */
+    public static int summonLegion(ServerPlayer player) {
+        dismissLegion(player, false);
+        String uuid = player.getStringUUID();
+        List<ShadowRecord> records = new ArrayList<>(DatabaseManager.getInstance().getShadows(uuid));
+        records.sort(Comparator.comparingDouble(ShadowRecord::power).reversed());
+        ServerLevel level = (ServerLevel) player.level();
+        int summoningLevel = XPManager.getSkillLevel(uuid, Skills.SUMMONING);
+        long expires = (long) level.getServer().getTickCount() + LEGION_LIFETIME_TICKS;
+        int planned = Math.min(LEGION_SIZE, records.size());
+        Map<UUID, Long> legion = new HashMap<>();
+        for (ShadowRecord record : records) {
+            if (legion.size() >= LEGION_SIZE) break;
+            Identifier id = Identifier.tryParse(record.mobId());
+            Optional<EntityType<?>> type = id == null ? Optional.empty() : BuiltInRegistries.ENTITY_TYPE.getOptional(id);
+            if (type.isEmpty()) continue;
+            double angle = Math.PI * 2.0 * legion.size() / Math.max(1, planned) + Math.toRadians(player.getYRot());
+            double radius = 2.4 + (legion.size() % 2) * 0.9;
+            Vec3 pos = player.position().add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+            Mob shadow = spawnShadow(player, level, type.get(), record, summoningLevel, pos);
+            if (shadow == null) continue;
+            legion.put(shadow.getUUID(), expires);
+            ShadowAuraEntity.burst(level, shadow.position().add(0, 0.2, 0), 22, 0.45);
+        }
+        if (legion.isEmpty()) return 0;
+        LEGION.put(player.getUUID(), legion);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.EVOKER_PREPARE_SUMMON,
+                SoundSource.PLAYERS, 1.1F, 0.55F);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_EMERGE,
+                SoundSource.PLAYERS, 0.7F, 1.3F);
+        return legion.size();
+    }
+
+    public static boolean isLegion(Mob shadow) {
+        ShadowSummonAccess access = (ShadowSummonAccess) shadow;
+        UUID owner = access.simpleskills$ownerUuid();
+        Map<UUID, Long> legion = owner == null ? null : LEGION.get(owner);
+        return legion != null && legion.containsKey(shadow.getUUID());
+    }
+
+    /** Some com a legião do jogador (fim do tempo, nova conjuração, desconexão). */
+    public static void dismissLegion(ServerPlayer player, boolean withEffects) {
+        Map<UUID, Long> legion = LEGION.remove(player.getUUID());
+        if (legion == null) return;
+        for (UUID id : legion.keySet()) {
+            Entity entity = ((ServerLevel) player.level()).getEntity(id);
+            if (entity instanceof Mob mob) fadeOut(mob, withEffects);
+        }
+    }
+
+    /**
+     * Saída da sombra da legião. Com efeitos, ela para, fica invulnerável e afunda no chão encolhendo durante
+     * {@link #FADE_TICKS}, soltando fumaça de sombra, e só então some (ver {@link #tickFading}); sem efeitos
+     * (nova conjuração, desconexão) some na hora.
+     */
+    private static void fadeOut(Mob shadow, boolean withEffects) {
+        if (!withEffects || !(shadow.level() instanceof ServerLevel level) || FADING.containsKey(shadow.getUUID())) {
+            FADING.remove(shadow.getUUID());
+            shadow.discard();
+            return;
+        }
+        shadow.setNoAi(true);
+        shadow.setNoGravity(true);
+        shadow.noPhysics = true;
+        shadow.setDeltaMovement(Vec3.ZERO);
+        shadow.getNavigation().stop();
+        var scale = shadow.getAttribute(Attributes.SCALE);
+        FADING.put(shadow.getUUID(), new Fade(level, level.getServer().getTickCount(), shadow.getY(),
+                shadow.getBbHeight() * 0.9, scale == null ? 1.0 : scale.getBaseValue()));
+        ShadowAuraEntity.burst(level, shadow.position().add(0, 0.1, 0), 14, 0.5);
+        level.playSound(null, shadow.getX(), shadow.getY(), shadow.getZ(), SoundEvents.SOUL_ESCAPE.value(),
+                SoundSource.PLAYERS, 0.6F, 0.8F);
+    }
+
+    private static void tickFading(long now) {
+        if (FADING.isEmpty()) return;
+        Iterator<Map.Entry<UUID, Fade>> it = FADING.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, Fade> entry = it.next();
+            Fade fade = entry.getValue();
+            if (!(fade.level().getEntity(entry.getKey()) instanceof Mob shadow) || shadow.isRemoved()) {
+                it.remove();
+                continue;
+            }
+            double p = Math.min(1.0, (now - fade.start()) / (double) FADE_TICKS);
+            double eased = p * p;
+            shadow.setDeltaMovement(Vec3.ZERO);
+            shadow.setPos(shadow.getX(), fade.startY() - fade.sink() * eased, shadow.getZ());
+            ShadowSummonBehavior.setBase(shadow, Attributes.SCALE, fade.startScale() * (1.0 - 0.55 * eased));
+            ServerLevel level = fade.level();
+            if ((now - fade.start()) % 2 == 0) {
+                ShadowAuraEntity.burst(level, new Vec3(shadow.getX(), fade.startY() + 0.1, shadow.getZ()), 3, 0.45);
+                level.sendParticles(ParticleTypes.SQUID_INK, shadow.getX(), fade.startY() + 0.15, shadow.getZ(),
+                        2, 0.35, 0.05, 0.35, 0.01);
+                level.sendParticles(ParticleTypes.REVERSE_PORTAL, shadow.getX(), shadow.getY() + shadow.getBbHeight() * 0.6,
+                        shadow.getZ(), 3, 0.25, 0.3, 0.25, 0.02);
+            }
+            if (p >= 1.0) {
+                it.remove();
+                ShadowAuraEntity.burst(level, new Vec3(shadow.getX(), fade.startY() + 0.2, shadow.getZ()), 10, 0.4);
+                level.sendParticles(ParticleTypes.LARGE_SMOKE, shadow.getX(), fade.startY() + 0.2, shadow.getZ(),
+                        4, 0.3, 0.1, 0.3, 0.01);
+                shadow.discard();
+            }
+        }
+    }
+
+    /** True enquanto a sombra faz a animação de saída da legião. */
+    public static boolean isFading(Mob shadow) {
+        return FADING.containsKey(shadow.getUUID());
+    }
+
+    /** Fim do tempo das sombras da legião e animações de saída (chamado a cada tick do servidor). */
+    public static void tickLegions(MinecraftServer server) {
+        long now = server.getTickCount();
+        tickFading(now);
+        if (LEGION.isEmpty()) return;
+        Iterator<Map.Entry<UUID, Map<UUID, Long>>> owners = LEGION.entrySet().iterator();
+        while (owners.hasNext()) {
+            Map.Entry<UUID, Map<UUID, Long>> entry = owners.next();
+            ServerPlayer owner = server.getPlayerList().getPlayer(entry.getKey());
+            Iterator<Map.Entry<UUID, Long>> shadows = entry.getValue().entrySet().iterator();
+            while (shadows.hasNext()) {
+                Map.Entry<UUID, Long> shadow = shadows.next();
+                if (now < shadow.getValue()) continue;
+                shadows.remove();
+                if (owner != null && ((ServerLevel) owner.level()).getEntity(shadow.getKey()) instanceof Mob mob) {
+                    fadeOut(mob, true);
+                }
+            }
+            if (entry.getValue().isEmpty()) owners.remove();
+        }
+    }
+
+    // ------------------------------------------------------------------ Shadow Mend
+
+    /**
+     * Sombra que a Cura de Sombra deve curar: a sombra do jogador na mira (até {@code range} blocos); sem nenhuma
+     * na mira, a mais ferida (em proporção da vida) dentro do alcance. Null se nenhuma precisa de cura.
+     */
+    public static Mob mendTarget(ServerPlayer player, double range) {
+        ServerLevel level = (ServerLevel) player.level();
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getLookAngle();
+        List<Mob> own = level.getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(range),
+                mob -> mob.isAlive() && mob instanceof ShadowSummonAccess access && access.simpleskills$isShadowSummon()
+                        && player.getUUID().equals(access.simpleskills$ownerUuid()));
+        Mob aimed = null;
+        double best = Double.MAX_VALUE;
+        for (Mob mob : own) {
+            Optional<Vec3> hit = mob.getBoundingBox().inflate(0.3).clip(eye, eye.add(look.scale(range)));
+            if (hit.isPresent() && hit.get().distanceToSqr(eye) < best) {
+                best = hit.get().distanceToSqr(eye);
+                aimed = mob;
+            }
+        }
+        if (aimed != null && aimed.getHealth() < aimed.getMaxHealth()) return aimed;
+        Mob wounded = null;
+        float lowest = 1.0F;
+        for (Mob mob : own) {
+            float fraction = mob.getHealth() / Math.max(1.0F, mob.getMaxHealth());
+            if (fraction < lowest) {
+                lowest = fraction;
+                wounded = mob;
+            }
+        }
+        return wounded;
+    }
+
+    /** Cura de Sombra: fração da vida máxima da sombra, crescendo com o nível de Summoning (30% -> ~70%). */
+    public static float mendFraction(int summoningLevel) {
+        return 0.30F + Math.max(0, Math.min(99, summoningLevel) - 1) * 0.004F;
     }
 
     /** Movement speed of the original creature (default attribute), used to keep its pace recognisable. */
@@ -186,10 +391,17 @@ public final class ShadowSummonManager {
         if (record != null) access.simpleskills$setAppearance(ShadowAppearance.byId(record.appearance()));
     }
 
-    static void onShadowDestroyed(Mob shadow) {
+    public static void onShadowDestroyed(Mob shadow) {
         ShadowSummonAccess access = (ShadowSummonAccess) shadow;
         UUID owner = access.simpleskills$ownerUuid();
         if (owner == null) return;
+        if (FADING.remove(shadow.getUUID()) != null) return; // legião saindo de cena
+        // Sombra da legião: só sai da lista; não dá recarga nem aviso de sombra principal destruída.
+        Map<UUID, Long> legion = LEGION.get(owner);
+        if (legion != null && legion.remove(shadow.getUUID()) != null) {
+            if (legion.isEmpty()) LEGION.remove(owner);
+            return;
+        }
         ACTIVE.remove(owner, shadow.getUUID());
         ServerPlayer player = access.simpleskills$ownerPlayer();
         if (player == null) return;
@@ -204,7 +416,12 @@ public final class ShadowSummonManager {
     static void onOwnerLost(Mob shadow) {
         ShadowSummonAccess access = (ShadowSummonAccess) shadow;
         UUID owner = access.simpleskills$ownerUuid();
-        if (owner != null) ACTIVE.remove(owner, shadow.getUUID());
+        FADING.remove(shadow.getUUID());
+        if (owner != null) {
+            ACTIVE.remove(owner, shadow.getUUID());
+            Map<UUID, Long> legion = LEGION.get(owner);
+            if (legion != null && legion.remove(shadow.getUUID()) != null && legion.isEmpty()) LEGION.remove(owner);
+        }
         if (shadow.level() instanceof ServerLevel level) {
             ShadowAuraEntity.burst(level, shadow.position().add(0, 0.5, 0), 16, 0.3);
         }
@@ -216,10 +433,13 @@ public final class ShadowSummonManager {
     public static void onDisconnect(ServerPlayer player) {
         active(player).ifPresent(Entity::discard);
         ACTIVE.remove(player.getUUID());
+        dismissLegion(player, false);
     }
 
     public static void clearAll() {
         ACTIVE.clear();
+        LEGION.clear();
+        FADING.clear();
         COOLDOWN_UNTIL.clear();
     }
 

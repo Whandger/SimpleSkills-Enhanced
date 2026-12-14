@@ -7,8 +7,10 @@
     "MobGoalSelectorAccessor",
     "ShadowSummonMobMixin",
     "ShadowSummonEntityPolicyMixin",
+    "ShadowSummonCreeperMixin",
     "ShadowSummonLivingEntityMixin",
     "WorldMobDamageScalingMixin",
+    "GrimoireOffhandMixin",
     "SummoningSpawnerOriginMixin",
     "AgilityDashIFrameMixin",
     "SlayingMixin",
@@ -136,6 +138,10 @@
     "ModelPartAccessor",
     "CrimsonBlightHeartsMixin",
     "CrimsonBlightRendererMixin",
-    "CrimsonBlightRenderStateMixin"
+    "CrimsonBlightRenderStateMixin",
+    "GrimoireFirstPersonRendererMixin",
+    "GrimoirePlayerModelMixin",
+    "GrimoireMinecraftInputMixin",
+    "GrimoireMouseScrollMixin"
   ]
 }

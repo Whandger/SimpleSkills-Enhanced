@@ -724,7 +724,7 @@ public class DatabaseManager {
         }
     }
 
-    /** Espaço selecionado do jogador (0 a 7). */
+    /** Espaço selecionado do jogador (0 a PrayerLoadout.SLOTS - 1). */
     public int getPrayerActiveSlot(String playerUuid) {
         checkConnection();
         try (PreparedStatement statement = connection.prepareStatement(
@@ -732,7 +732,8 @@ public class DatabaseManager {
             statement.setString(1, playerUuid);
             try (ResultSet result = statement.executeQuery()) {
                 if (!result.next()) return 0;
-                return Math.max(0, Math.min(7, result.getInt("prayer_active_slot"))); // NULL vira 0
+                return Math.max(0, Math.min(com.github.ob_yekt.simpleskills.prayer.PrayerLoadout.SLOTS - 1,
+                        result.getInt("prayer_active_slot"))); // NULL vira 0
             }
         } catch (SQLException e) {
             Simpleskills.LOGGER.error("Failed to get Prayer active slot for UUID {}", playerUuid, e);
@@ -744,7 +745,7 @@ public class DatabaseManager {
         checkConnection();
         try (PreparedStatement statement = connection.prepareStatement(
                 "UPDATE players SET prayer_active_slot = ? WHERE player_uuid = ?")) {
-            statement.setInt(1, Math.max(0, Math.min(7, slot)));
+            statement.setInt(1, Math.max(0, Math.min(com.github.ob_yekt.simpleskills.prayer.PrayerLoadout.SLOTS - 1, slot)));
             statement.setString(2, playerUuid);
             statement.executeUpdate();
         } catch (SQLException e) {

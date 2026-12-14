@@ -5,8 +5,6 @@ import com.github.ob_yekt.simpleskills.abyss.AbyssalFallenKingEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.AetherialHarpyEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.AetherialWispEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.LightSpearEntity;
-import com.github.ob_yekt.simpleskills.aetherial.item.AngelicRuneItem;
-import com.github.ob_yekt.simpleskills.abyss.item.CrimsonRuneItem;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -530,8 +528,8 @@ public final class PrayerVfxEntity extends Entity {
         double range = 80.0;
         Vec3 beamEnd = origin.add(dir.scale(range));
 
-        float runeBonus = AngelicRuneItem.isHeldBy(player) ? 0.25F
-                : (CrimsonRuneItem.isHeldBy(player) ? 0.20F : 0.0F);
+        float runeBonus = com.github.ob_yekt.simpleskills.prayer.grimoire.GrimoireRunes.damageBonus(player,
+                PrayerAbility.HOLY_CONVERGENCE);
         float scaling = PrayerScaling.damageScale(prayerLevel) + runeBonus;
         float fullTickDamage = (3.4F + prayerLevel * 0.085F) * scaling;
 
@@ -629,7 +627,8 @@ public final class PrayerVfxEntity extends Entity {
                     player.getZ() + localOffset.x * sin + localOffset.z * cos
             );
             float scaling = PrayerScaling.damageScale(prayerLevel)
-                    + (AngelicRuneItem.isHeldBy(player) ? 0.25F : (CrimsonRuneItem.isHeldBy(player) ? 0.20F : 0.0F));
+                    + com.github.ob_yekt.simpleskills.prayer.grimoire.GrimoireRunes.damageBonus(player,
+                            PrayerAbility.SPEARS_OF_LIGHT);
             float spearDamage = (2.6F + prayerLevel * 0.06F) * scaling;
             PrayerTargeting.Aim aim = PrayerTargeting.aim(player, 42.0, friendlyFire);
             LivingEntity aimTarget = freeAim ? null : aim.entity();

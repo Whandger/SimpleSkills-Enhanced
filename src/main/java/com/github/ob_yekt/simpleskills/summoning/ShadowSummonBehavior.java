@@ -85,6 +85,7 @@ public final class ShadowSummonBehavior {
             ShadowSummonManager.onOwnerLost(mob);
             return;
         }
+        if (ShadowSummonManager.isFading(mob)) return; // afundando no chão: sem cura, tiro ou teleporte
         if (shadow.simpleskills$regeneration()
                 && mob.tickCount % 20 == 0 && mob.getTarget() == null && mob.hurtTime == 0
                 && mob.getHealth() < mob.getMaxHealth()) {

@@ -1,0 +1,85 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "on_true": {
+      "type": "minecraft:condition",
+      "property": "minecraft:custom_model_data",
+      "index": 1,
+      "on_true": {
+        "type": "minecraft:select",
+        "property": "minecraft:display_context",
+        "cases": [
+          {
+            "when": "gui",
+            "model": {
+              "type": "minecraft:model",
+              "model": "simpleskills:item/spell_grimoire_both"
+            }
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:model",
+          "model": "simpleskills:item/spell_grimoire_both_3d"
+        }
+      },
+      "on_false": {
+        "type": "minecraft:select",
+        "property": "minecraft:display_context",
+        "cases": [
+          {
+            "when": "gui",
+            "model": {
+              "type": "minecraft:model",
+              "model": "simpleskills:item/spell_grimoire_crimson"
+            }
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:model",
+          "model": "simpleskills:item/spell_grimoire_crimson_3d"
+        }
+      }
+    },
+    "on_false": {
+      "type": "minecraft:condition",
+      "property": "minecraft:custom_model_data",
+      "index": 1,
+      "on_true": {
+        "type": "minecraft:select",
+        "property": "minecraft:display_context",
+        "cases": [
+          {
+            "when": "gui",
+            "model": {
+              "type": "minecraft:model",
+              "model": "simpleskills:item/spell_grimoire_celestial"
+            }
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:model",
+          "model": "simpleskills:item/spell_grimoire_celestial_3d"
+        }
+      },
+      "on_false": {
+        "type": "minecraft:select",
+        "property": "minecraft:display_context",
+        "cases": [
+          {
+            "when": "gui",
+            "model": {
+              "type": "minecraft:model",
+              "model": "simpleskills:item/spell_grimoire"
+            }
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:model",
+          "model": "simpleskills:item/spell_grimoire_3d"
+        }
+      }
+    }
+  }
+}

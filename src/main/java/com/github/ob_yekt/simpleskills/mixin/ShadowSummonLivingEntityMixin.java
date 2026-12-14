@@ -33,6 +33,10 @@ public abstract class ShadowSummonLivingEntityMixin {
         LivingEntity living = (LivingEntity) (Object) this;
         if (!(living instanceof Mob mob) || !(living instanceof ShadowSummonAccess shadow)
                 || !shadow.simpleskills$isShadowSummon()) return;
+        if (com.github.ob_yekt.simpleskills.summoning.ShadowSummonManager.isFading(mob)) {
+            cir.setReturnValue(false); // sombra da legião saindo de cena: não toma dano
+            return;
+        }
         Entity attacker = source.getEntity();
         if (attacker != null && ShadowSummonBehavior.isFriendlyFire(mob, attacker)) cir.setReturnValue(false);
         simpleskills$healthBeforeHit = living.getHealth();

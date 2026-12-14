@@ -174,7 +174,10 @@ public class SimpleskillsClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(PrayerMenuDataPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> PrayerClientState.accept(payload)));
         ClientPlayNetworking.registerGlobalReceiver(PrayerCooldownPayload.TYPE, (payload, context) ->
-                context.client().execute(() -> PrayerCooldownHud.accept(payload)));
+                context.client().execute(() -> {
+                    PrayerCooldownHud.accept(payload);
+                    com.github.ob_yekt.simpleskills.prayer.GrimoireClient.acceptCooldown(payload);
+                }));
 
         // Gathering Speed: levels pushed by the server (applied in GatheringSpeedMixin)
         ClientPlayNetworking.registerGlobalReceiver(GatheringSpeed.LevelsPayload.TYPE, (payload, context) ->
