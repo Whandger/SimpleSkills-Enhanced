@@ -1381,5 +1381,7 @@
   "summoning.simpleskills.grimoire.stats.general": "INVOCADOR",
   "summoning.simpleskills.grimoire.stats.level": "Nivel de Invocación",
   "summoning.simpleskills.grimoire.stats.total_kills": "Bajas de tus sombras",
-  "summoning.simpleskills.grimoire.stats.original": "Criatura original"
+  "summoning.simpleskills.grimoire.stats.original": "Criatura original",
+  "gui.simpleskills.settings.level.material.abyssal_king_sword": "Espada del Rey Abisal",
+  "gui.simpleskills.settings.level.material.seraphic_blade": "Hoja Seráfica"
 }

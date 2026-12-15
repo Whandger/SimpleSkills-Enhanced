@@ -83,6 +83,7 @@ public final class SummoningManager {
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
                 server.execute(() -> ShadowSummonManager.sendStatus(handler.player)));
+        ServerLivingEntityEvents.AFTER_DAMAGE.register(SummoningManager::onAfterDamage);
         ServerLivingEntityEvents.AFTER_DEATH.register(SummoningManager::onDeath);
 
         ServerPlayNetworking.registerGlobalReceiver(SummoningActionPayload.TYPE, (payload, context) ->
@@ -155,14 +156,9 @@ public final class SummoningManager {
 
     private static void awardCombatXp(ServerPlayer owner, Mob shadow, LivingEntity victim,
                                       MobProfile profile, boolean fromSpawner) {
-        // Only real enemies count: hostile creatures, or creatures that were fighting the owner / shadow.
-        boolean enemy = victim instanceof Enemy
-                || (victim instanceof Mob mob && (mob.getTarget() == owner || mob.getTarget() == shadow));
-        if (!enemy) return;
-
         double multiplier = combatMultiplier(owner, victim.getType(), fromSpawner, true);
         int xp = (int) Math.round(SummoningBalance.combatXp(profile) * multiplier);
-        if (xp > 0) XPManager.addXPWithNotification(owner, Skills.SUMMONING, xp);
+        if (xp > 0) XPManager.addXPWithActionbarNotification(owner, Skills.SUMMONING, xp);
         HIT_CREDIT.remove(victim);
         DatabaseManager.getInstance().incrementShadowKills(owner.getStringUUID(),
                 ((ShadowSummonAccess) shadow).simpleskills$mobId());
@@ -190,18 +186,41 @@ public final class SummoningManager {
     }
 
     /**
+     * Unified post-damage handler for ALL shadow summons (native mobs and ShadowSummonEntity,
+     * melee, ranged, and power hits): applies lifesteal and awards per-hit Summoning XP.
+     */
+    private static void onAfterDamage(LivingEntity victim, DamageSource source,
+                                      float baseDamageTaken, float damageTaken, boolean blocked) {
+        if (blocked || damageTaken <= 0.0F || !(victim.level() instanceof ServerLevel)) return;
+        Entity attacker = source.getEntity();
+        Mob mob = null;
+        ShadowSummonAccess shadow = null;
+        if (attacker instanceof Mob m && attacker instanceof ShadowSummonAccess s && s.simpleskills$isShadowSummon()) {
+            mob = m;
+            shadow = s;
+        } else {
+            Entity direct = source.getDirectEntity();
+            if (direct instanceof Mob m && direct instanceof ShadowSummonAccess s && s.simpleskills$isShadowSummon()) {
+                mob = m;
+                shadow = s;
+            }
+        }
+        if (mob == null || shadow == null) return;
+        if (shadow.simpleskills$lifesteal()) {
+            mob.heal((float) (damageTaken * SummoningConfig.lifestealFraction));
+        }
+        onShadowHit(shadow, victim, damageTaken);
+    }
+
+    /**
      * Summoning XP for every hit a shadow lands: {@code combatHitXpPerDamage} per point of health actually
      * removed, under the same anti-farm rules as kill XP. Each creature yields hit XP for at most
      * {@code combatHitXpCreditCap} times its max health, so healing creatures cannot be farmed.
      */
     public static void onShadowHit(ShadowSummonAccess shadowAccess, LivingEntity victim, float dealt) {
         if (dealt <= 0.0F || !(victim.level() instanceof ServerLevel)) return;
-        Mob shadow = (Mob) shadowAccess;
         ServerPlayer owner = shadowAccess.simpleskills$ownerPlayer();
         if (owner == null || !MobPowerEvaluator.isEligible(victim)) return;
-        boolean enemy = victim instanceof Enemy
-                || (victim instanceof Mob mob && (mob.getTarget() == owner || mob.getTarget() == shadow));
-        if (!enemy) return;
         try {
             double cap = victim.getMaxHealth() * SummoningConfig.combatHitXpCreditCap;
             double credited = HIT_CREDIT.getOrDefault(victim, 0.0);
@@ -210,12 +229,17 @@ public final class SummoningManager {
             HIT_CREDIT.put(victim, credited + counted);
 
             boolean fromSpawner = victim.entityTags().contains(SPAWNER_TAG);
+            MobProfile victimProfile = MobPowerEvaluator.evaluate(victim);
+            double powerMultiplier = 1.0 + Math.min(
+                    Math.max(0.0, SummoningConfig.combatHitXpPowerMaxBonus),
+                    victimProfile.power() / Math.max(1.0, SummoningConfig.combatHitXpPowerScaleDivisor));
             double xp = counted * SummoningConfig.combatHitXpPerDamage
+                    * powerMultiplier
                     * combatMultiplier(owner, victim.getType(), fromSpawner, false);
             double total = xp + HIT_XP_REMAINDER.getOrDefault(owner.getUUID(), 0.0);
             int whole = (int) total;
             HIT_XP_REMAINDER.put(owner.getUUID(), total - whole);
-            if (whole > 0) XPManager.addXPWithNotification(owner, Skills.SUMMONING, whole);
+            if (whole > 0) XPManager.addXPWithActionbarNotification(owner, Skills.SUMMONING, whole);
         } catch (RuntimeException e) {
             Simpleskills.LOGGER.error("Summoning hit XP failed for {}", victim.getType(), e);
         }

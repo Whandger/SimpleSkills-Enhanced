@@ -1381,5 +1381,7 @@
   "summoning.simpleskills.replace.no_powers": "None",
   "summoning.simpleskills.replace.spell": "Spell: %s",
   "summoning.simpleskills.replace.kept_chat": "Your %s shadow kept its creature.",
-  "summoning.simpleskills.replace.swapped_chat": "Your %s shadow took the new creature (Lvl %s)."
+  "summoning.simpleskills.replace.swapped_chat": "Your %s shadow took the new creature (Lvl %s).",
+  "gui.simpleskills.settings.level.material.abyssal_king_sword": "Abyssal King Sword",
+  "gui.simpleskills.settings.level.material.seraphic_blade": "Seraphic Blade"
 }

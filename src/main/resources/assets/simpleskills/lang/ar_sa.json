@@ -1381,5 +1381,7 @@
   "summoning.simpleskills.grimoire.stats.general": "المستدعي",
   "summoning.simpleskills.grimoire.stats.level": "مستوى الاستدعاء",
   "summoning.simpleskills.grimoire.stats.total_kills": "قتلى ظلالك",
-  "summoning.simpleskills.grimoire.stats.original": "المخلوق الأصلي"
+  "summoning.simpleskills.grimoire.stats.original": "المخلوق الأصلي",
+  "gui.simpleskills.settings.level.material.abyssal_king_sword": "سيف الملك الهاوي",
+  "gui.simpleskills.settings.level.material.seraphic_blade": "نصل السيرافيم"
 }

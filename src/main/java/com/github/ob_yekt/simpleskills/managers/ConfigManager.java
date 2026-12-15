@@ -275,6 +275,8 @@ public class ConfigManager {
         specialWeapons.addProperty("trident", 30);
         specialWeapons.addProperty("abyssal_bow", 40);
         specialWeapons.addProperty("katana_ultimo_juramento", 40);
+        specialWeapons.addProperty("abyssal_king_sword", 45);
+        specialWeapons.addProperty("seraphic_blade", 50);
         level.add("special_weapons", specialWeapons);
 
         JsonObject specialArmor = new JsonObject();
@@ -1597,6 +1599,8 @@ private static JsonObject getDefaultArmorRequirements() {
                 new WeaponRequirement("simpleskills:crimson_crystal_sword", "SLAYING", 40),
 
                 // Unique / Misc Weapons
+                new WeaponRequirement("simpleskills:abyssal_king_sword", "SLAYING", 45),
+                new WeaponRequirement("simpleskills:seraphic_blade", "SLAYING", 50),
 
                 // Ranged Weapons (grouped separately)
                 new WeaponRequirement("minecraft:bow", "RANGED", 0),
@@ -2054,7 +2058,7 @@ private static JsonObject getDefaultArmorRequirements() {
     }
 
     private static boolean isSlayingWeaponPath(String path) {
-        return path.equals("sword") || path.endsWith("_sword") || path.contains("katana");
+        return path.equals("sword") || path.endsWith("_sword") || path.endsWith("_blade") || path.contains("katana");
     }
 
     private static boolean isRangedWeaponPath(String path) {

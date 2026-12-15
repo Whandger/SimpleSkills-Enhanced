@@ -113,17 +113,19 @@ public final class SummoningConfig {
     public static double duplicateXpFraction = 0.35;
     public static int maxShadowRank = 10;
     /** Kill bonus: XP when a shadow lands the killing blow (power x this, at least combatXpMin). */
-    public static double combatXpPerPower = 6.0;
-    public static double combatXpMin = 4.0;
+    public static double combatXpPerPower = 18.0;
+    public static double combatXpMin = 12.0;
     /** Per-hit XP: Summoning XP per point of health a shadow actually removes (Slaying gives 50 per point). */
-    public static double combatHitXpPerDamage = 20.0;
+    public static double combatHitXpPerDamage = 45.0;
+    public static double combatHitXpPowerScaleDivisor = 150.0;
+    public static double combatHitXpPowerMaxBonus = 2.0;
     /** A creature never yields hit XP for more than this many times its max health (no heal farming). */
     public static double combatHitXpCreditCap = 1.5;
     /** Kills of the same creature type inside this window start losing XP. */
     public static int combatDecayWindowSeconds = 120;
-    public static int combatDecayFreeKills = 3;
-    public static double combatDecayPerKill = 0.12;
-    public static double combatDecayFloor = 0.10;
+    public static int combatDecayFreeKills = 8;
+    public static double combatDecayPerKill = 0.08;
+    public static double combatDecayFloor = 0.35;
     public static double spawnerCombatXpMultiplier = 0.25;
 
     // ----- Summon stats -----
@@ -214,7 +216,13 @@ public final class SummoningConfig {
      * never customised, so it moves to the new default; any other value is the admin's choice and stays.
      */
     private static final Map<String, Double> CHANGED_DEFAULTS = Map.of(
-            "wild_mob_damage_per_level", 0.01);
+            "wild_mob_damage_per_level", 0.01,
+            "combat_xp_per_power", 6.0,
+            "combat_xp_min", 4.0,
+            "combat_hit_xp_per_damage", 20.0,
+            "combat_decay_free_kills", 3.0,
+            "combat_decay_per_kill", 0.12,
+            "combat_decay_floor", 0.10);
 
     private static boolean upgradeChangedDefaults(JsonObject file, JsonObject defaults) {
         boolean changed = false;

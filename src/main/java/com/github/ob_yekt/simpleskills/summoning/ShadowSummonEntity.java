@@ -414,18 +414,7 @@ public final class ShadowSummonEntity extends PathfinderMob implements OwnableEn
 
     @Override
     public boolean doHurtTarget(ServerLevel level, Entity target) {
-        float before = target instanceof LivingEntity living ? living.getHealth() : 0.0F;
-        boolean hit = super.doHurtTarget(level, target);
-        if (hit && target instanceof LivingEntity living) afterHit(living, before);
-        return hit;
-    }
-
-    /** Lifesteal and the owner's per-hit Summoning XP, from the health the hit actually removed. */
-    private void afterHit(LivingEntity victim, float healthBefore) {
-        float dealt = Math.max(0.0F, healthBefore - Math.max(0.0F, victim.getHealth()));
-        if (dealt <= 0.0F) return;
-        if (lifesteal) heal((float) (dealt * SummoningConfig.lifestealFraction));
-        SummoningManager.onShadowHit(this, victim, dealt);
+        return super.doHurtTarget(level, target);
     }
 
     @Override

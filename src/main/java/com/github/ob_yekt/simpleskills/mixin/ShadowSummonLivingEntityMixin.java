@@ -18,8 +18,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class ShadowSummonLivingEntityMixin {
-    @Unique private float simpleskills$healthBeforeHit;
-
     @Inject(method = "dropAllDeathLoot", at = @At("HEAD"), cancellable = true)
     private void simpleskills$noShadowLoot(ServerLevel level, DamageSource source, CallbackInfo ci) {
         if ((Object) this instanceof ShadowSummonAccess shadow && shadow.simpleskills$isShadowSummon()) {
@@ -39,22 +37,5 @@ public abstract class ShadowSummonLivingEntityMixin {
         }
         Entity attacker = source.getEntity();
         if (attacker != null && ShadowSummonBehavior.isFriendlyFire(mob, attacker)) cir.setReturnValue(false);
-        simpleskills$healthBeforeHit = living.getHealth();
-    }
-
-    @Inject(method = "hurtServer", at = @At("RETURN"))
-    private void simpleskills$creditNativeShadowHits(ServerLevel level, DamageSource source, float amount,
-                                                      CallbackInfoReturnable<Boolean> cir) {
-        LivingEntity victim = (LivingEntity) (Object) this;
-        if (!Boolean.TRUE.equals(cir.getReturnValue()) || simpleskills$healthBeforeHit <= 0.0F) return;
-        Entity attacker = source.getEntity();
-        if (!(attacker instanceof Mob mob) || !(attacker instanceof ShadowSummonAccess shadow)
-                || !shadow.simpleskills$isShadowSummon()
-                || attacker instanceof com.github.ob_yekt.simpleskills.summoning.ShadowSummonEntity) return;
-        float dealt = Math.max(0.0F, simpleskills$healthBeforeHit - Math.max(0.0F, victim.getHealth()));
-        simpleskills$healthBeforeHit = 0.0F;
-        if (dealt <= 0.0F) return;
-        if (shadow.simpleskills$lifesteal()) mob.heal((float) (dealt * SummoningConfig.lifestealFraction));
-        SummoningManager.onShadowHit(shadow, victim, dealt);
     }
 }

@@ -1381,5 +1381,7 @@
   "summoning.simpleskills.replace.no_powers": "Nenhum",
   "summoning.simpleskills.replace.spell": "Feitiço: %s",
   "summoning.simpleskills.replace.kept_chat": "Sua sombra de %s manteve a criatura.",
-  "summoning.simpleskills.replace.swapped_chat": "Sua sombra de %s agora tem a nova criatura (Lvl %s)."
+  "summoning.simpleskills.replace.swapped_chat": "Sua sombra de %s agora tem a nova criatura (Lvl %s).",
+  "gui.simpleskills.settings.level.material.abyssal_king_sword": "Espada do Rei Abissal",
+  "gui.simpleskills.settings.level.material.seraphic_blade": "Lâmina Seráfica"
 }

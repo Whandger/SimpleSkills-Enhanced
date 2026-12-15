@@ -1381,5 +1381,7 @@
   "summoning.simpleskills.grimoire.stats.general": "INVOCATEUR",
   "summoning.simpleskills.grimoire.stats.level": "Niveau d’Invocation",
   "summoning.simpleskills.grimoire.stats.total_kills": "Victimes de vos ombres",
-  "summoning.simpleskills.grimoire.stats.original": "Créature d’origine"
+  "summoning.simpleskills.grimoire.stats.original": "Créature d’origine",
+  "gui.simpleskills.settings.level.material.abyssal_king_sword": "Épée du Roi Abyssal",
+  "gui.simpleskills.settings.level.material.seraphic_blade": "Lame Séraphique"
 }
