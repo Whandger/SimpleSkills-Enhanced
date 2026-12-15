@@ -63,7 +63,7 @@ public final class SummoningConfig {
 
     // ----- Natural mob variants -----
     /** Extra max health per natural mob level; level 1 stays at the mob's normal base health. */
-    public static double wildMobHealthPerLevel = 0.02;
+    public static double wildMobHealthPerLevel = 0.06;
     /** Extra damage per natural mob level; level 1 stays at the mob's normal damage (level 99 = x3.45). */
     public static double wildMobDamagePerLevel = 0.025;
     /** Damage multipliers by rarity, on top of the level (melee, projectiles, explosions, sonic boom). */

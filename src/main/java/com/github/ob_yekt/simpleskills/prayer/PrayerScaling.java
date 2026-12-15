@@ -11,11 +11,8 @@ public final class PrayerScaling {
     /** Divine Protection (resistência) para em Resistência IV, para não virar imunidade total. */
     public static final int DIVINE_PROTECTION_MAX_POWER = 3;
 
-    /** Fator sobre o XP base para magias que não contam como ofensivas e têm cooldown curto. */
+    /** Fator sobre a XP ponderada pelo cooldown para magias utilitárias/não ofensivas. */
     public static final double NON_COMBAT_XP_FACTOR = 0.5;
-
-    /** Cooldown (ticks) a partir do qual a magia conta como de cooldown longo (30s). */
-    private static final int LONG_COOLDOWN_TICKS = 600;
 
     /** Magias que não miram mob (buffs, curas, utilidade). */
     private static final Set<String> NON_OFFENSIVE = Set.of(
@@ -46,20 +43,25 @@ public final class PrayerScaling {
         return Math.max(20, (int) (ability.baseCooldownTicks() * cooldownMultiplier(prayerLevel)));
     }
 
-    /** Multiplicador de XP por magia: igual ao antigo até o nível 20; depois cresce +0,15x por nível. */
-    public static double xpMultiplier(int prayerLevel) {
-        return prayerLevel <= 20 ? 1.0 : 1.0 + (prayerLevel - 20) * 0.15;
-    }
-
-    /** Só magias ofensivas ou de cooldown longo recebem o bônus de nível no XP. */
-    public static boolean earnsLevelXpBonus(PrayerAbility ability) {
-        return !NON_OFFENSIVE.contains(ability.id()) || ability.baseCooldownTicks() >= LONG_COOLDOWN_TICKS;
-    }
-
+    /**
+     * XP por magia passa a acompanhar a recarga efetivamente aplicada: 60 ticks (3 segundos)
+     * equivalem a 1x da XP-base. Magias utilitárias continuam recebendo metade da recompensa
+     * das magias ofensivas com a mesma recarga.
+     */
     public static int castXp(PrayerAbility ability, int prayerLevel) {
-        double base = 360 + ability.requiredLevel() * 2 + prayerLevel * 6;
-        if (earnsLevelXpBonus(ability)) return (int) Math.round(base * xpMultiplier(prayerLevel));
-        return (int) Math.round(base * NON_COMBAT_XP_FACTOR);
+        return castXp(ability, prayerLevel, cooldownTicks(ability, prayerLevel));
+    }
+
+    /**
+     * @param effectiveCooldownTicks cooldown final aplicado pelo servidor, já incluindo perks
+     *                               como Arcane Mastery
+     */
+    public static int castXp(PrayerAbility ability, int prayerLevel, int effectiveCooldownTicks) {
+        int level = Math.max(1, Math.min(99, prayerLevel));
+        double base = 360.0 + ability.requiredLevel() * 2.0 + level * 6.0;
+        double cooldownFactor = Math.max(20, effectiveCooldownTicks) / 60.0;
+        double activityFactor = NON_OFFENSIVE.contains(ability.id()) ? NON_COMBAT_XP_FACTOR : 1.0;
+        return Math.max(1, (int) Math.round(base * cooldownFactor * activityFactor));
     }
 
     /** Duração de qualquer buff do Prayer: +2,31% por nível acima do 1 (≈ +67% no nível 30). */

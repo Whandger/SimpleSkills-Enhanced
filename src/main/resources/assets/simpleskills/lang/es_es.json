@@ -271,7 +271,7 @@
   "gui.simpleskills.tab.next_bonus": "Próxima bonificación (Nv. %d): +%.0f%%",
   "gui.simpleskills.tab.prayer_damage": "Daño y curación de hechizos",
   "gui.simpleskills.tab.prayer_cooldown": "Reducción del tiempo de reutilización",
-  "gui.simpleskills.tab.prayer_xp_per_cast": "XP por lanzamiento",
+  "gui.simpleskills.tab.prayer_xp_per_cast": "La XP por lanzamiento depende del tiempo de recarga",
   "gui.simpleskills.tab.prayer_unlocked": "Hechizos desbloqueados",
   "gui.simpleskills.tab.prayer_buff_power": "Potencia de los efectos beneficiosos",
   "message.simpleskills.tab.players_only": "Solo los jugadores pueden usar este comando.",

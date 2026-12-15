@@ -65,6 +65,8 @@ public abstract class ShadowSummonMobRendererMixin {
             return;
         }
         if (!(entity instanceof Mob mob) || !MobPowerEvaluator.isEligible(entity)) return;
+        // Passive creatures are intentionally excluded from World Danger and never receive a floating mob plate.
+        if (WorldMobScaling.isPassiveMob(mob)) return;
         // World Danger off: creatures keep their vanilla look and name tag, without the rarity/level bar.
         if (com.github.ob_yekt.simpleskills.WorldThreatHud.isWorldDangerOff()) return;
         // Berserk: the whole creature turns red while the power is active.

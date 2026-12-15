@@ -155,7 +155,7 @@
   "gui.simpleskills.tab.next_bonus": "Next bonus (Lv. %d): +%.0f%%",
   "gui.simpleskills.tab.prayer_damage": "Spell Damage & Healing",
   "gui.simpleskills.tab.prayer_cooldown": "Cooldown Reduction",
-  "gui.simpleskills.tab.prayer_xp_per_cast": "XP per Cast",
+  "gui.simpleskills.tab.prayer_xp_per_cast": "XP per cast scales with cooldown",
   "gui.simpleskills.tab.prayer_unlocked": "Spells Unlocked",
   "gui.simpleskills.tab.prayer_buff_power": "Buff Effect Power",
   "message.simpleskills.tab.players_only": "This command can only be used by players.",

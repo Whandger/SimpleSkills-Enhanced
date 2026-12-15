@@ -271,7 +271,7 @@
   "gui.simpleskills.tab.next_bonus": "المكافأة التالية (المستوى %d): +%.0f%%",
   "gui.simpleskills.tab.prayer_damage": "ضرر التعاويذ والشفاء",
   "gui.simpleskills.tab.prayer_cooldown": "تقليل فترة التهدئة",
-  "gui.simpleskills.tab.prayer_xp_per_cast": "نقاط الخبرة لكل إلقاء تعويذة",
+  "gui.simpleskills.tab.prayer_xp_per_cast": "تتحدد خبرة كل تعويذة حسب وقت إعادة الشحن",
   "gui.simpleskills.tab.prayer_unlocked": "التعاويذ المفتوحة",
   "gui.simpleskills.tab.prayer_buff_power": "قوة تأثيرات التعزيز",
   "message.simpleskills.tab.players_only": "هذا الأمر مخصص للاعبين فقط.",

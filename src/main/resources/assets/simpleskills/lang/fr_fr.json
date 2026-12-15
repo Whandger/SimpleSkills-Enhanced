@@ -271,7 +271,7 @@
   "gui.simpleskills.tab.next_bonus": "Prochain bonus (niv. %d) : +%.0f%%",
   "gui.simpleskills.tab.prayer_damage": "Dégâts des sorts et soins",
   "gui.simpleskills.tab.prayer_cooldown": "Réduction du temps de recharge",
-  "gui.simpleskills.tab.prayer_xp_per_cast": "XP par incantation",
+  "gui.simpleskills.tab.prayer_xp_per_cast": "L’XP par incantation dépend du temps de recharge",
   "gui.simpleskills.tab.prayer_unlocked": "Sorts débloqués",
   "gui.simpleskills.tab.prayer_buff_power": "Puissance des effets bénéfiques",
   "message.simpleskills.tab.players_only": "Cette commande est réservée aux joueurs.",

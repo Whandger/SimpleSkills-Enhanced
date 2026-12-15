@@ -129,7 +129,12 @@ public final class LootBags {
         ShadowTier tier = WorldMobScaling.variantTier(mob);
         if (tier == null) return;
         if (!killedByPlayer(source.getEntity())) return;
-        double chance = chance(tier);
+        // Reward stronger encounters more generously without changing the rarity's base drop rate.
+        // Combat Power is evaluated from the mob's actual max health, attack damage, level and rarity.
+        // The bonus rises linearly to +100% at 500 Power, then stays capped.
+        MobProfile profile = MobPowerEvaluator.evaluate(mob);
+        double powerBonus = Math.min(1.0, Math.max(0.0, profile.power()) / 500.0);
+        double chance = chance(tier) * (1.0 + powerBonus);
         if (mob.entityTags().contains(SummoningManager.SPAWNER_TAG)) chance *= SummoningConfig.lootBagSpawnerMultiplier;
         if (level.getRandom().nextDouble() >= chance) return;
 

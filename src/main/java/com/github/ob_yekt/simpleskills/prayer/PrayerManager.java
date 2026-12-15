@@ -56,12 +56,13 @@ public final class PrayerManager {
     private PrayerManager() {
     }
 
-    /**
-     * XP por cast válido: base 360, cresce com o tier da magia e com o nível de
-     * Prayer.
-     */
+    /** XP por cast válido, ponderada pelo cooldown efetivo aplicado no servidor. */
     public static int castXp(PrayerAbility ability, int prayerLevel) {
         return PrayerScaling.castXp(ability, prayerLevel);
+    }
+
+    public static int castXp(PrayerAbility ability, int prayerLevel, int effectiveCooldownTicks) {
+        return PrayerScaling.castXp(ability, prayerLevel, effectiveCooldownTicks);
     }
 
     public static void registerPayloads() {
@@ -440,7 +441,7 @@ public final class PrayerManager {
         if (ability.usesSummoningLevel()) {
             XPManager.addXPWithNotification(player, Skills.SUMMONING, PrayerScaling.summonerCastXp(ability, level));
         } else {
-            XPManager.addXPWithNotification(player, Skills.PRAYER, castXp(ability, level));
+            XPManager.addXPWithNotification(player, Skills.PRAYER, castXp(ability, level, cooldown));
         }
         sendMenu(player);
     }

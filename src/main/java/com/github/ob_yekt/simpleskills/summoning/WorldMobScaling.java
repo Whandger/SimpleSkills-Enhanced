@@ -51,6 +51,12 @@ public final class WorldMobScaling {
     }
 
     public static void applyNaturalVariant(Mob mob, ServerLevel level) {
+        // Passive creatures are deliberately excluded from World Danger: no scaling, powers, custom name or plate.
+        if (isPassiveMob(mob)) {
+            if (mob.entityTags().contains(APPLIED_TAG)) revertVariant(mob);
+            mob.removeTag(PENDING_TAG);
+            return;
+        }
         if (mob.entityTags().contains(APPLIED_TAG)) {
             mob.removeTag(PENDING_TAG);
             return;
@@ -70,11 +76,9 @@ public final class WorldMobScaling {
         }
 
         int progress = threatPercentAt(level, mob.position());
-        int maxLevel = 1 + (int) Math.floor(progress * 0.98);
-        int wildLevel = 1 + mob.getRandom().nextInt(Math.max(1, maxLevel));
+        int wildLevel = rollLevel(mob, progress);
+        ShadowTier tier = rollTier(mob, progress);
         AttributeInstance attack = mob.getAttribute(Attributes.ATTACK_DAMAGE);
-        boolean passive = !(mob instanceof Enemy) && (attack == null || attack.getBaseValue() <= 0.0);
-        ShadowTier tier = passive ? ShadowTier.COMMON : rollTier(mob, progress);
 
         double healthBefore = mob.getMaxHealth();
         double attackBefore = attack == null ? 0.0 : attack.getBaseValue();
@@ -185,6 +189,11 @@ public final class WorldMobScaling {
             int level = SummoningBalance.shadowLevel(MobPowerEvaluator.evaluate(mob).power(), 0);
             variant.simpleskills$setWildLevel(level);
         }
+        // Passive creatures should look and behave exactly like their vanilla counterparts after an update.
+        if (isPassiveMob(mob)) {
+            revertVariant(mob);
+            return;
+        }
         // Variants saved before mob powers existed roll theirs once now.
         if (mob instanceof WorldMobVariantAccess variant) WildMobPowers.roll(mob, tier, variant.simpleskills$wildLevel());
         String tierName = tier.name().toLowerCase(java.util.Locale.ROOT);
@@ -193,21 +202,52 @@ public final class WorldMobScaling {
         mob.setCustomNameVisible(true);
     }
 
+    /**
+     * Levels move in a band that rises with World Danger instead of always rolling from level 1.
+     * At 50 % danger, mobs roll levels 33-50; at 100 %, they roll levels 66-99.
+     * A slight upper-end bias makes high-danger areas feel threatening without making every mob max level.
+     */
+    private static int rollLevel(Mob mob, int progress) {
+        double danger = Math.max(0.0, Math.min(100.0, progress));
+        int minLevel = 1 + (int) Math.floor(danger * 0.65);
+        int maxLevel = 1 + (int) Math.floor(danger * 0.98);
+        if (maxLevel <= minLevel) return minLevel;
+
+        int range = maxLevel - minLevel + 1;
+        double roll = Math.pow(mob.getRandom().nextDouble(), 0.70);
+        int offset = Math.min(range - 1, (int) Math.floor(roll * range));
+        return minLevel + offset;
+    }
+
+    /**
+     * Rarity progression accelerates before the endgame. At 50 % danger, roughly half of hostile spawns
+     * are already above Common; at maximum danger, Common falls to 15 %.
+     * Maximum-danger distribution: Common 15 %, Uncommon 38 %, Rare 26 %, Elite 15 %, Boss 6 %.
+     */
     private static ShadowTier rollTier(Mob mob, int progress) {
+        double danger = Math.max(0.0, Math.min(100.0, progress)) / 100.0;
+        double rarityProgress = Math.pow(danger, 0.75);
         double roll = mob.getRandom().nextDouble() * 100.0;
-        double uncommon = progress * 0.22;
-        double rare = progress * 0.10;
-        double elite = progress * 0.06;
-        double boss = progress * 0.02;
-        double cutoff = 100.0 - uncommon - rare - elite - boss;
-        if (roll < cutoff) return ShadowTier.COMMON;
-        cutoff += uncommon;
-        if (roll < cutoff) return ShadowTier.UNCOMMON;
-        cutoff += rare;
-        if (roll < cutoff) return ShadowTier.RARE;
-        cutoff += elite;
-        if (roll < cutoff) return ShadowTier.ELITE;
+
+        double common = 100.0 - 85.0 * rarityProgress;
+        double uncommon = 38.0 * rarityProgress;
+        double rare = 26.0 * rarityProgress;
+        double elite = 15.0 * rarityProgress;
+
+        if (roll < common) return ShadowTier.COMMON;
+        roll -= common;
+        if (roll < uncommon) return ShadowTier.UNCOMMON;
+        roll -= uncommon;
+        if (roll < rare) return ShadowTier.RARE;
+        roll -= rare;
+        if (roll < elite) return ShadowTier.ELITE;
         return ShadowTier.BOSS;
+    }
+
+    /** Non-hostile creatures without an attack attribute are not part of World Danger. */
+    public static boolean isPassiveMob(Mob mob) {
+        AttributeInstance attack = mob.getAttribute(Attributes.ATTACK_DAMAGE);
+        return !(mob instanceof Enemy) && (attack == null || attack.getBaseValue() <= 0.0);
     }
 
     private static void multiply(Mob mob, net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> type,
@@ -298,6 +338,10 @@ public final class WorldMobScaling {
                     ServerPlayNetworking.send(player, new WorldThreatPayload(-1));
                 }
                 continue;
+            }
+            for (Mob mob : level.getEntitiesOfClass(Mob.class, localArea,
+                    candidate -> candidate.entityTags().contains(APPLIED_TAG) && isPassiveMob(candidate))) {
+                revertVariant(mob);
             }
             for (Mob mob : level.getEntitiesOfClass(Mob.class, localArea,
                     candidate -> candidate.entityTags().contains(PENDING_TAG))) {

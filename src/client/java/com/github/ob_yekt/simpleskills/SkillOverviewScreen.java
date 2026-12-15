@@ -569,9 +569,8 @@ public final class SkillOverviewScreen extends Screen {
                 out.append(String.format(Locale.US, "   §8↳ §7%s: §a-%.1f%%\n",
                         SkillOverviewText.get("gui.simpleskills.tab.prayer_cooldown"),
                         (1.0 - PrayerScaling.cooldownMultiplier(safe)) * 100.0));
-                out.append(String.format(Locale.US, "   §8↳ §7%s: §a%.2fx\n",
-                        SkillOverviewText.get("gui.simpleskills.tab.prayer_xp_per_cast"),
-                        PrayerScaling.xpMultiplier(safe)));
+                out.append("   §8↳ §7").append(
+                        SkillOverviewText.get("gui.simpleskills.tab.prayer_xp_per_cast")).append("\n");
                 out.append(String.format(Locale.US, "   §8↳ §7%s: §a%s\n",
                         SkillOverviewText.get("gui.simpleskills.tab.prayer_buff_power"),
                         toRoman(PrayerScaling.buffPower(safe) + 1)));

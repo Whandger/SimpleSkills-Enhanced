@@ -155,7 +155,7 @@
   "gui.simpleskills.tab.next_bonus": "Próximo bônus (Nv. %d): +%.0f%%",
   "gui.simpleskills.tab.prayer_damage": "Dano e Cura das Magias",
   "gui.simpleskills.tab.prayer_cooldown": "Redução de Recarga",
-  "gui.simpleskills.tab.prayer_xp_per_cast": "XP por Magia",
+  "gui.simpleskills.tab.prayer_xp_per_cast": "XP por magia varia conforme a recarga",
   "gui.simpleskills.tab.prayer_unlocked": "Magias Desbloqueadas",
   "gui.simpleskills.tab.prayer_buff_power": "Poder do Efeito dos Buffs",
   "message.simpleskills.tab.players_only": "Este comando só pode ser usado por jogadores.",
