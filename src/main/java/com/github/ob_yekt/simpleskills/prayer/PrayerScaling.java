@@ -44,9 +44,9 @@ public final class PrayerScaling {
     }
 
     /**
-     * XP por magia passa a acompanhar a recarga efetivamente aplicada: 60 ticks (3 segundos)
-     * equivalem a 1x da XP-base. Magias utilitárias continuam recebendo metade da recompensa
-     * das magias ofensivas com a mesma recarga.
+     * XP total de uma conjuração, ponderada pela recarga efetivamente aplicada: 60 ticks (3 segundos)
+     * equivalem a 1x da XP-base. Magias utilitárias continuam recebendo metade da recompensa.
+     * Magias ofensivas usam esse valor como orçamento e só o concedem quando acertam criaturas.
      */
     public static int castXp(PrayerAbility ability, int prayerLevel) {
         return castXp(ability, prayerLevel, cooldownTicks(ability, prayerLevel));
@@ -62,6 +62,24 @@ public final class PrayerScaling {
         double cooldownFactor = Math.max(20, effectiveCooldownTicks) / 60.0;
         double activityFactor = NON_OFFENSIVE.contains(ability.id()) ? NON_COMBAT_XP_FACTOR : 1.0;
         return Math.max(1, (int) Math.round(base * cooldownFactor * activityFactor));
+    }
+
+    /** Non-offensive abilities earn their smaller reward when a real utility effect is applied. */
+    public static boolean grantsPrayerXpOnCast(PrayerAbility ability) {
+        return ability != null && !ability.usesSummoningLevel() && NON_OFFENSIVE.contains(ability.id());
+    }
+
+    /**
+     * Portion of a spell's XP budget assigned to one successful impact.
+     * Multi-hit spells pass 1 / numberOfImpacts; area spells call this once for each mob hit,
+     * so hitting additional mobs rewards additional XP without rewarding empty casts.
+     */
+    public static double hitXp(PrayerAbility ability, int prayerLevel, int effectiveCooldownTicks, float hitShare) {
+        if (ability == null || ability.usesSummoningLevel() || NON_OFFENSIVE.contains(ability.id())
+                || !Float.isFinite(hitShare) || hitShare <= 0.0F) {
+            return 0.0;
+        }
+        return castXp(ability, prayerLevel, effectiveCooldownTicks) * Math.min(1.0F, hitShare);
     }
 
     /** Duração de qualquer buff do Prayer: +2,31% por nível acima do 1 (≈ +67% no nível 30). */

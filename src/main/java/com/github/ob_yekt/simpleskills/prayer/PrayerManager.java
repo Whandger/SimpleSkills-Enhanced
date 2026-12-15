@@ -8,6 +8,7 @@ import com.github.ob_yekt.simpleskills.managers.XPManager;
 import com.github.ob_yekt.simpleskills.prayer.grimoire.GrimoireRunes;
 import com.github.ob_yekt.simpleskills.settings.PlayerMinigamePrefs;
 import com.github.ob_yekt.simpleskills.summoning.ShadowSummonManager;
+import com.github.ob_yekt.simpleskills.summoning.MobPowerEvaluator;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import java.util.List;
@@ -41,11 +42,13 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class PrayerManager {
     private static final Map<UUID, Map<String, Long>> COOLDOWNS = new ConcurrentHashMap<>();
+    /** Fractional hit XP is accumulated so splitting one spell across many impacts does not lose XP to rounding. */
+    private static final Map<UUID, Double> HIT_XP_REMAINDER = new ConcurrentHashMap<>();
 
     /**
      * Verdadeiro só enquanto um golpe de magia do Prayer está sendo aplicado. O evento de dano
-     * usa essa marca para não conceder XP de combate (Slaying/Ranged) por magia; o XP do Prayer
-     * continua vindo do cast.
+     * usa essa marca para não conceder XP de combate (Slaying/Ranged) por magia; o XP de Prayer
+     * é concedido separadamente somente quando um golpe realmente acerta uma criatura.
      */
     private static final ThreadLocal<Boolean> APPLYING_PRAYER_DAMAGE = ThreadLocal.withInitial(() -> false);
 
@@ -63,6 +66,40 @@ public final class PrayerManager {
 
     public static int castXp(PrayerAbility ability, int prayerLevel, int effectiveCooldownTicks) {
         return PrayerScaling.castXp(ability, prayerLevel, effectiveCooldownTicks);
+    }
+
+    private static int effectiveCooldownTicks(ServerPlayer player, PrayerAbility ability, int level) {
+        int cooldown = PrayerScaling.cooldownTicks(ability, level);
+        if (com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager.hasActivePerk(player, "arcane_mastery")) {
+            cooldown = Math.max(20, Math.round(cooldown * 0.85F));
+        }
+        return cooldown;
+    }
+
+    /** Returns the XP fraction for one successful hit against a real mob. */
+    public static double prayerHitXp(ServerPlayer player, LivingEntity victim, PrayerAbility ability,
+                                     int level, int effectiveCooldownTicks, float hitShare) {
+        if (player == null || !player.isAlive() || !(victim instanceof Mob)
+                || !MobPowerEvaluator.isEligible(victim)
+                || ability == null || ability.usesSummoningLevel()) {
+            return 0.0;
+        }
+        return PrayerScaling.hitXp(ability, level, effectiveCooldownTicks, hitShare);
+    }
+
+    /** Add a batch of successful-hit XP once per impact, avoiding one notification/database update per AoE target. */
+    public static void awardPrayerXp(ServerPlayer player, double earned) {
+        if (player == null || !player.isAlive() || !Double.isFinite(earned) || earned <= 0.0) return;
+        double total = earned + HIT_XP_REMAINDER.getOrDefault(player.getUUID(), 0.0);
+        int wholeXp = (int) Math.floor(total);
+        HIT_XP_REMAINDER.put(player.getUUID(), total - wholeXp);
+        if (wholeXp > 0) XPManager.addXPWithNotification(player, Skills.PRAYER, wholeXp);
+    }
+
+    /** Convenience for single projectile hits (e.g. one Light Spear). */
+    public static void awardPrayerHitXp(ServerPlayer player, LivingEntity victim, PrayerAbility ability,
+                                        int level, int effectiveCooldownTicks, float hitShare) {
+        awardPrayerXp(player, prayerHitXp(player, victim, ability, level, effectiveCooldownTicks, hitShare));
     }
 
     public static void registerPayloads() {
@@ -83,6 +120,10 @@ public final class PrayerManager {
                 sendMenu(player);
                 sendActiveCooldowns(player);
             });
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            ServerPlayer player = handler.getPlayer();
+            if (player != null) HIT_XP_REMAINDER.remove(player.getUUID());
         });
     }
 
@@ -274,6 +315,9 @@ public final class PrayerManager {
                 || (holdingAnyRune && isHoldingShield(player)))
             return;
 
+        // Store the actual cooldown once per cast; delayed/projectile impacts use the same value even
+        // if the player changes equipment before the spell lands.
+        int cooldown = effectiveCooldownTicks(player, ability, level);
         ServerLevel serverLevel = (ServerLevel) player.level();
         float scaling = PrayerScaling.damageScale(level);
         Vec3 castStart = player.position();
@@ -320,7 +364,7 @@ public final class PrayerManager {
             if (impactTick <= 0) {
                 executeDelayedImpact(serverLevel, player.getUUID(),
                         lockedTarget != null ? lockedTarget.getUUID() : null, castPoint, ability, level, 1.0f, freeAim,
-                        friendlyFire);
+                        friendlyFire, cooldown);
             }
         } else if (ability.id().equals("light_orb")) {
             validCast = applyEffect(player, "minecraft:night_vision", PrayerScaling.buffDurationTicks(400, level), 0);
@@ -368,20 +412,20 @@ public final class PrayerManager {
             validCast = freeAim || !victims.isEmpty() || ability.id().equals("absolute_zero");
             if (validCast && impactTick <= 0) {
                 executeDelayedImpact(serverLevel, player.getUUID(), null, areaOrigin, ability, level, 1.0f, false,
-                        friendlyFire);
+                        friendlyFire, cooldown);
             }
         } else if (freeAim) {
             validCast = true;
             if (impactTick <= 0) {
                 executeDelayedImpact(serverLevel, player.getUUID(), null, castPoint, ability, level, 1.0f, true,
-                        friendlyFire);
+                        friendlyFire, cooldown);
             }
         } else if (canPrayerDamage(target, player, friendlyFire)) {
             // O raio da mira já para no primeiro bloco: se achou o alvo, ele está à vista, a qualquer distância.
             validCast = true;
             if (impactTick <= 0) {
                 executeDelayedImpact(serverLevel, player.getUUID(), target.getUUID(), castPoint, ability, level, 1.0f,
-                        false, friendlyFire);
+                        false, friendlyFire, cooldown);
             }
         }
 
@@ -422,6 +466,7 @@ public final class PrayerManager {
         UUID targetUuid = (!areaSpell && lockedTarget != null) ? lockedTarget.getUUID() : null;
         PrayerVisualEffects.play(serverLevel, origin, impact, ability, level, player, visual -> {
             visual.setFriendlyFire(friendlyFire);
+            visual.setPrayerXpCooldownTicks(cooldown);
             if (impactTick > 0) {
                 visual.setSpellPayload(player.getUUID(), targetUuid, impact, ability, level, impactTick);
                 visual.setFreeAim(freeAim);
@@ -429,18 +474,14 @@ public final class PrayerManager {
             }
         });
 
-        // 3. Apply cooldown & grant XP (a cada cast válido; a recarga já limita a
-        // frequência)
-        int cooldown = PrayerScaling.cooldownTicks(ability, level);
-        if (com.github.ob_yekt.simpleskills.crafting.CraftingEquipmentManager.hasActivePerk(player, "arcane_mastery")) {
-            cooldown = Math.max(20, Math.round(cooldown * 0.85F));
-        }
+        // 3. Apply cooldown. Offensive Prayer XP is awarded later, only for successful mob hits;
+        // utility spells and Summoner abilities retain their effect-based cast reward.
         COOLDOWNS.get(player.getUUID()).put(ability.id(), now + cooldown);
         if (ServerPlayNetworking.canSend(player, PrayerCooldownPayload.TYPE))
             ServerPlayNetworking.send(player, new PrayerCooldownPayload(ability.id(), cooldown));
         if (ability.usesSummoningLevel()) {
             XPManager.addXPWithNotification(player, Skills.SUMMONING, PrayerScaling.summonerCastXp(ability, level));
-        } else {
+        } else if (PrayerScaling.grantsPrayerXpOnCast(ability)) {
             XPManager.addXPWithNotification(player, Skills.PRAYER, castXp(ability, level, cooldown));
         }
         sendMenu(player);
@@ -473,11 +514,21 @@ public final class PrayerManager {
     /** Friendly Fire is captured at cast time so delayed impacts use the same preference. */
     public static void executeDelayedImpact(ServerLevel serverLevel, UUID casterUuid, UUID targetUuid,
             Vec3 impactPos, PrayerAbility ability, int level, float hitShare, boolean freeAim, boolean friendlyFire) {
+        executeDelayedImpact(serverLevel, casterUuid, targetUuid, impactPos, ability, level, hitShare,
+                freeAim, friendlyFire, -1);
+    }
+
+    /** The cooldown is captured at cast time so gear changes while a projectile is travelling do not alter its XP. */
+    public static void executeDelayedImpact(ServerLevel serverLevel, UUID casterUuid, UUID targetUuid,
+            Vec3 impactPos, PrayerAbility ability, int level, float hitShare, boolean freeAim,
+            boolean friendlyFire, int xpCooldownTicks) {
         if (casterUuid == null || impactPos == null || ability == null)
             return;
         Entity casterEntity = serverLevel.getEntity(casterUuid);
         if (!(casterEntity instanceof ServerPlayer player) || !player.isAlive())
             return;
+        int effectiveXpCooldown = xpCooldownTicks > 0
+                ? xpCooldownTicks : effectiveCooldownTicks(player, ability, level);
 
         // The Crimson Rune adds +20% damage; the Angelic Rune adds +25% to Divine spells (+20% otherwise).
         // Runes socketed in a held Grimoire count too, each rune type once (see GrimoireRunes.damageBonus).
@@ -491,10 +542,12 @@ public final class PrayerManager {
 
         if (ability == PrayerAbility.SHADOW_BOLT) {
             float damage = (4.0f + level * 0.13f) * scaling * hitShare;
+            double hitXp = 0.0;
             AABB blastBox = AABB.ofSize(impactPos, 4.2, 3.5, 4.2);
             for (LivingEntity victim : serverLevel.getEntitiesOfClass(LivingEntity.class, blastBox,
                     entity -> canPrayerDamage(entity, player, friendlyFire))) {
                 if (hurtPrayer(serverLevel, victim, player.damageSources().indirectMagic(player, player), damage, false)) {
+                    hitXp += prayerHitXp(player, victim, ability, level, effectiveXpCooldown, hitShare);
                     applyEffect(victim, "minecraft:slowness", 40, 1);
                     Vec3 knock = PrayerTargeting.bodyPoint(victim, 0.5).subtract(impactPos);
                     if (knock.lengthSqr() > 1.0E-4) {
@@ -504,6 +557,7 @@ public final class PrayerManager {
                     }
                 }
             }
+            awardPrayerXp(player, hitXp);
             PrayerVisualEffects.spawnImpactParticles(serverLevel, impactPos, ability);
             return;
         }
@@ -511,12 +565,14 @@ public final class PrayerManager {
         if (isAreaSpell(ability)) {
             double radius = PrayerScaling.areaRadius(ability);
             float damage = (3.0f + level * 0.15f) * scaling * hitShare;
+            double hitXp = 0.0;
             // Área com vários golpes (raios, pulsos): o mob fica no lugar, sem ser empurrado a cada golpe
             boolean keepVelocity = hitShare < 1.0f;
             for (LivingEntity victim : serverLevel.getEntitiesOfClass(LivingEntity.class,
                     new AABB(BlockPos.containing(impactPos)).inflate(radius),
                     entity -> canPrayerDamage(entity, player, friendlyFire))) {
                 if (hurtPrayer(serverLevel, victim, player.damageSources().indirectMagic(player, player), damage, keepVelocity)) {
+                    hitXp += prayerHitXp(player, victim, ability, level, effectiveXpCooldown, hitShare);
                     if (ability.element() == PrayerElement.FIRE)
                         victim.igniteForSeconds(3.0f);
                     if (ability.element() == PrayerElement.ICE || ability.id().equals("radiant_nova"))
@@ -525,6 +581,7 @@ public final class PrayerManager {
                         player.heal(Math.max(0.5f, damage * 0.12f));
                 }
             }
+            awardPrayerXp(player, hitXp);
             if (ability.id().equals("absolute_zero")) {
                 for (LivingEntity victim : serverLevel.getEntitiesOfClass(LivingEntity.class,
                         new AABB(BlockPos.containing(impactPos)).inflate(5.0),
@@ -549,6 +606,7 @@ public final class PrayerManager {
                 boolean hit = hurtPrayerAt(serverLevel, target, player.damageSources().indirectMagic(player, player),
                         damage, false, impactPos);
                 if (hit) {
+                    double hitXp = prayerHitXp(player, target, ability, level, effectiveXpCooldown, hitShare);
                     if (ability.specialization() == PrayerSpecialization.UNHOLY && ability.id().equals("life_drain")) {
                         player.heal(Math.max(1.0f, damage * 0.35f));
                     }
@@ -574,10 +632,14 @@ public final class PrayerManager {
                             Vec3 from = PrayerTargeting.bodyPoint(source, 0.55);
                             Vec3 to = PrayerTargeting.bodyPoint(chained, 0.55);
                             PrayerVisualEffects.playConnection(serverLevel, from, to, ability);
-                            hurtPrayer(serverLevel, chained, player.damageSources().indirectMagic(player, player), damage * 0.65f, false);
+                            if (hurtPrayer(serverLevel, chained, player.damageSources().indirectMagic(player, player),
+                                    damage * 0.65f, false)) {
+                                hitXp += prayerHitXp(player, chained, ability, level, effectiveXpCooldown, hitShare * 0.65f);
+                            }
                             source = chained;
                         }
                     }
+                    awardPrayerXp(player, hitXp);
                 }
             }
         }
