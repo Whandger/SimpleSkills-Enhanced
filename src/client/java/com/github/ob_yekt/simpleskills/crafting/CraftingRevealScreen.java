@@ -927,7 +927,7 @@ public final class CraftingRevealScreen extends Screen {
     private static List<String> getOrderedStatFields(JsonObject details) {
         List<String> fallback = List.of("damage", "durability", "breakSpeed", "excavationTime", "critical",
                 "attackSpeed", "armor", "toughness", "armorPenetration", "combatFrenzy", "firstStrike",
-                "rhythmicDischarge", "tenacity", "mobility", "attackReach", "elementalResistance");
+                "rhythmicDischarge", "tenacity", "mobility", "attackReach", "elementalResistance", "magicDefense");
         List<String> ordered = new ArrayList<>();
         if (details.has("attributeOrder") && details.get("attributeOrder").isJsonArray()) {
             JsonArray stored = details.getAsJsonArray("attributeOrder");
@@ -963,6 +963,7 @@ public final class CraftingRevealScreen extends Screen {
             case "firstStrike" -> addStat(lines, details, field, "item.simpleskills.crafting_stat.first_strike");
             case "rhythmicDischarge" -> addStat(lines, details, field, "item.simpleskills.crafting_stat.rhythmic_discharge");
             case "tenacity" -> addStat(lines, details, field, "item.simpleskills.crafting_stat.tenacity");
+            case "magicDefense" -> addStat(lines, details, field, "item.simpleskills.crafting_stat.magic_defense");
             case "mobility" -> addStat(lines, details, field,
                     "item.simpleskills.crafting_stat.mobility_" + stringValue(details, "mobilityType", "walk"));
             case "attackReach" -> addBlockStat(lines, details, field, "item.simpleskills.crafting_stat.attack_reach");
@@ -1062,6 +1063,7 @@ public final class CraftingRevealScreen extends Screen {
         if (doubleStat(entry.details(), "mobility") > 0.0) count++;
         if (doubleStat(entry.details(), "attackReach") > 0.0) count++;
         if (doubleStat(entry.details(), "elementalResistance") > 0.0) count++;
+        if (doubleStat(entry.details(), "magicDefense") > 0.0) count++;
         return count;
     }
 

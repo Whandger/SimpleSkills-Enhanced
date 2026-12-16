@@ -5,8 +5,6 @@ import com.github.ob_yekt.simpleskills.abyss.AbyssalFallenKingEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.AetherialHarpyEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.AetherialWispEntity;
 import com.github.ob_yekt.simpleskills.aetherial.entity.LightSpearEntity;
-import com.github.ob_yekt.simpleskills.aetherial.item.AngelicRuneItem;
-import com.github.ob_yekt.simpleskills.abyss.item.CrimsonRuneItem;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -60,6 +58,8 @@ public final class PrayerVfxEntity extends Entity {
     private static final EntityDataAccessor<Float> FLIGHT_NOMINAL = SynchedEntityData.defineId(PrayerVfxEntity.class, EntityDataSerializers.FLOAT);
     /** Alcance de um projétil lançado com mira livre: segue reto até bater em algo ou chegar aqui. */
     private static final double PROJECTILE_RANGE = 64.0;
+    /** Current player barrage schedule spawns and launches 46 Spears of Light per cast. */
+    private static final int PLAYER_SPEARS_OF_LIGHT_COUNT = 46;
 
     private int life;
     private int maxLife = 24;
@@ -70,6 +70,8 @@ public final class PrayerVfxEntity extends Entity {
     private Vec3 impactPos;
     private PrayerAbility payloadAbility;
     private int prayerLevel;
+    /** Effective cooldown captured when the player cast the spell; used for hit-based Prayer XP. */
+    private int prayerXpCooldownTicks = -1;
     private int impactTick = -1;
     private boolean impactFired = false;
     /** True when this carrier is resolving a Prayer spell cast by the Abyssal Fallen King. */
@@ -194,6 +196,10 @@ public final class PrayerVfxEntity extends Entity {
 
     public void setFriendlyFire(boolean friendlyFire) {
         this.friendlyFire = friendlyFire;
+    }
+
+    public void setPrayerXpCooldownTicks(int cooldownTicks) {
+        this.prayerXpCooldownTicks = Math.max(20, cooldownTicks);
     }
 
     public void setTargetId(int targetId) {
@@ -355,7 +361,8 @@ public final class PrayerVfxEntity extends Entity {
                         executeMobSpellImpact(server, 1.0f / impactTicks.length);
                     } else {
                         PrayerManager.executeDelayedImpact(server, casterUuid, targetUuid, impactPos,
-                                payloadAbility, prayerLevel, 1.0f / impactTicks.length, freeAim, friendlyFire);
+                                payloadAbility, prayerLevel, 1.0f / impactTicks.length, freeAim, friendlyFire,
+                                prayerXpCooldownTicks);
                     }
                 }
                 if (nextImpact >= impactTicks.length) impactFired = true;
@@ -530,12 +537,17 @@ public final class PrayerVfxEntity extends Entity {
         double range = 80.0;
         Vec3 beamEnd = origin.add(dir.scale(range));
 
-        float runeBonus = AngelicRuneItem.isHeldBy(player) ? 0.25F
-                : (CrimsonRuneItem.isHeldBy(player) ? 0.20F : 0.0F);
+        float runeBonus = com.github.ob_yekt.simpleskills.prayer.grimoire.GrimoireRunes.damageBonus(player,
+                PrayerAbility.HOLY_CONVERGENCE);
         float scaling = PrayerScaling.damageScale(prayerLevel) + runeBonus;
         float fullTickDamage = (3.4F + prayerLevel * 0.085F) * scaling;
+        // Five 38%-strength cone pulses and seven full-strength beam pulses make one spell budget.
+        float totalDamageWeight = 5.0F * 0.38F + 7.0F;
+        float smallPulseXpShare = 0.38F / totalDamageWeight;
+        float fullPulseXpShare = 1.0F / totalDamageWeight;
 
         if (life >= 4 && life < 24 && (life % 4 == 0)) {
+            double hitXpThisPulse = 0.0;
             // 6 small spinning cone beams: partial damage (~38% of concentrated beam)
             double converge = Math.min(1.0, life / 24.0);
             double openFactor = Math.pow(1.0 - converge, 1.45);
@@ -564,14 +576,19 @@ public final class PrayerVfxEntity extends Entity {
                     double a = spinAngle + i * (Math.PI * 2.0 / 6.0);
                     Vec3 rayPt = axisPt.add(right.scale(Math.cos(a) * rAt)).add(up.scale(Math.sin(a) * rAt));
                     if (vc.distanceToSqr(rayPt) <= hitRSq) {
-                        PrayerManager.hurtPrayerDirect(server, victim,
-                                player.damageSources().indirectMagic(player, player), smallDmg, true);
+                        if (PrayerManager.hurtPrayerDirect(server, victim,
+                                player.damageSources().indirectMagic(player, player), smallDmg, true)) {
+                            hitXpThisPulse += PrayerManager.prayerHitXp(player, victim, PrayerAbility.HOLY_CONVERGENCE,
+                                    prayerLevel, prayerXpCooldownTicks, smallPulseXpShare);
+                        }
                         server.sendParticles(ParticleTypes.END_ROD, vc.x, vc.y, vc.z, 2, 0.2, 0.2, 0.2, 0.04);
                         break;
                     }
                 }
             }
+            PrayerManager.awardPrayerXp(player, hitXpThisPulse);
         } else if (life >= 24 && life <= 58 && ((life - 24) % 5 == 0)) {
+            double hitXpThisPulse = 0.0;
             // Concentrated central 80-block holy laser: full damage to everything along the beam!
             AABB sweep = new AABB(origin, beamEnd).inflate(1.85);
             for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class, sweep,
@@ -582,11 +599,15 @@ public final class PrayerVfxEntity extends Entity {
                 Vec3 closest = origin.add(dir.scale(proj));
                 double hitR = 1.25 + victim.getBbWidth() * 0.45;
                 if (vc.distanceToSqr(closest) <= hitR * hitR) {
-                    PrayerManager.hurtPrayerDirect(server, victim,
-                            player.damageSources().indirectMagic(player, player), fullTickDamage, true);
+                    if (PrayerManager.hurtPrayerDirect(server, victim,
+                            player.damageSources().indirectMagic(player, player), fullTickDamage, true)) {
+                        hitXpThisPulse += PrayerManager.prayerHitXp(player, victim, PrayerAbility.HOLY_CONVERGENCE,
+                                prayerLevel, prayerXpCooldownTicks, fullPulseXpShare);
+                    }
                     server.sendParticles(ParticleTypes.END_ROD, vc.x, vc.y, vc.z, 5, 0.25, 0.25, 0.25, 0.08);
                 }
             }
+            PrayerManager.awardPrayerXp(player, hitXpThisPulse);
         }
     }
 
@@ -629,12 +650,14 @@ public final class PrayerVfxEntity extends Entity {
                     player.getZ() + localOffset.x * sin + localOffset.z * cos
             );
             float scaling = PrayerScaling.damageScale(prayerLevel)
-                    + (AngelicRuneItem.isHeldBy(player) ? 0.25F : (CrimsonRuneItem.isHeldBy(player) ? 0.20F : 0.0F));
+                    + com.github.ob_yekt.simpleskills.prayer.grimoire.GrimoireRunes.damageBonus(player,
+                            PrayerAbility.SPEARS_OF_LIGHT);
             float spearDamage = (2.6F + prayerLevel * 0.06F) * scaling;
             PrayerTargeting.Aim aim = PrayerTargeting.aim(player, 42.0, friendlyFire);
             LivingEntity aimTarget = freeAim ? null : aim.entity();
             LightSpearEntity spear = new LightSpearEntity(
-                    server, player, aimTarget, spawnPos, localOffset, slot, spearDamage, true, friendlyFire);
+                    server, player, aimTarget, spawnPos, localOffset, slot, spearDamage, true, friendlyFire,
+                    prayerLevel, prayerXpCooldownTicks, 1.0F / PLAYER_SPEARS_OF_LIGHT_COUNT);
             server.addFreshEntity(spear);
             hoveringSpears.add(spear);
         }

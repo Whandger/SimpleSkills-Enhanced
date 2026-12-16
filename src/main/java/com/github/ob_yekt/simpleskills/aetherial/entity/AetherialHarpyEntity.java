@@ -83,8 +83,27 @@ public class AetherialHarpyEntity extends Monster {
             SynchedEntityData.defineId(AetherialHarpyEntity.class, EntityDataSerializers.VECTOR3);
 
     private Vec3 laserDir = new Vec3(0.0D, 0.0D, 1.0D);
-    private int attackCooldown = 30;
+    /**
+     * Ponto que o laser está mirando. Ele persegue o jogador com velocidade LINEAR limitada (blocos/tick),
+     * independente da distância — assim andar de lado sempre tira o jogador do feixe. Girar com limite
+     * angular não funcionava: perto da harpia, poucos graus por tick já acompanham qualquer corrida.
+     */
+    private Vec3 laserAim;
+    /** Velocidade do ponto de mira: no aquecimento (6 feixes) e com o laser cheio. Andar = 0,216 b/t. */
+    private static final double LASER_AIM_SPEED_CHARGE = 0.13D;
+    private static final double LASER_AIM_SPEED_FIRE = 0.10D;
+
+    /** Intervalo mínimo entre dois ataques quaisquer, contado só depois que o ataque anterior TERMINA. */
+    private int attackCooldown = 40;
     private int nextAttackCycle = 0;
+    /** Recarga própria de cada skill (ticks), também contada só depois que a skill termina. */
+    private int boltCooldown = 0;
+    private int laserCooldown = 120;
+    private int spearsCooldown = 160;
+    private static final int GLOBAL_GAP = 50;      // 2,5 s entre ataques
+    private static final int BOLT_RECHARGE = 100;  // 5 s
+    private static final int LASER_RECHARGE = 300; // 15 s
+    private static final int SPEARS_RECHARGE = 360; // 18 s
     private final Deque<LightSpearEntity> activeSpears = new ArrayDeque<>();
     private int spearSlotCounter = 0;
     private Vec3 patrolAnchor;
@@ -182,7 +201,14 @@ public class AetherialHarpyEntity extends Monster {
 
         if (!(level() instanceof ServerLevel server)) return;
         this.fallDistance = 0.0F;
-        if (attackCooldown > 0) attackCooldown--;
+        // As recargas só correm com a harpia livre: antes elas corriam durante o próprio ataque e o
+        // próximo saía assim que o laser (66 ticks) ou as lanças (124 ticks) terminavam.
+        if (attackType() == ATTACK_NONE) {
+            if (attackCooldown > 0) attackCooldown--;
+            if (boltCooldown > 0) boltCooldown--;
+            if (laserCooldown > 0) laserCooldown--;
+            if (spearsCooldown > 0) spearsCooldown--;
+        }
         if (getTarget() != null && isPlayerProtectedInColosseum(getTarget())) {
             setTarget(null);
             if (attackType() != ATTACK_NONE) {
@@ -213,34 +239,37 @@ public class AetherialHarpyEntity extends Monster {
         Vec3 impact = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
         PrayerVisualEffects.play(server, origin, impact, PrayerAbility.HOLY_BOLT, 45, this, visual ->
                 visual.setMobSpellPayload(getUUID(), target.getUUID(), impact, PrayerAbility.HOLY_BOLT, 26.0F));
-        attackCooldown = 44;
+        boltCooldown = BOLT_RECHARGE;
     }
 
     private void startConvergingLaser(ServerLevel server, LivingEntity target) {
         entityData.set(DATA_ATTACK_TYPE, ATTACK_CONVERGING_LASER);
         entityData.set(DATA_ATTACK_TICK, 0);
         Vec3 origin = position().add(chestOriginOffset());
-        Vec3 toTarget = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D).subtract(origin);
+        this.laserAim = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+        Vec3 toTarget = this.laserAim.subtract(origin);
         this.laserDir = toTarget.lengthSqr() > 1.0E-4 ? toTarget.normalize() : getLookAngle().normalize();
         syncLaserTarget(origin);
         server.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 1.15F, 1.45F);
         server.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 1.1F, 1.65F);
-        attackCooldown = 62;
+        laserCooldown = LASER_RECHARGE;
     }
 
     private void tickConvergingLaser(ServerLevel server, int t) {
         LivingEntity target = getTarget();
         Vec3 origin = position().add(chestOriginOffset());
 
-        // Faster angular sweep toward the target (capped rad/tick so it sweeps briskly sideways yet remains dodgeable!)
+        // O ponto de mira (laserAim) persegue o jogador mais devagar do que ele anda; o feixe aponta para ele.
         if (t <= LASER_FIRE_END_TICK && target != null && target.isAlive()) {
             Vec3 desiredPos = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
             Vec3 toDesired = desiredPos.subtract(origin);
-            if (toDesired.lengthSqr() > 1.0E-4) {
-                Vec3 desiredDir = toDesired.normalize();
-                double maxTurnRad = t < LASER_CONVERGE_TICK ? 0.044D : 0.036D;
-                this.laserDir = rotateToward(this.laserDir, desiredDir, maxTurnRad);
-            }
+            if (this.laserAim == null) this.laserAim = origin.add(this.laserDir.scale(Math.max(4.0D, toDesired.length())));
+            double step = t < LASER_CONVERGE_TICK ? LASER_AIM_SPEED_CHARGE : LASER_AIM_SPEED_FIRE;
+            Vec3 chase = desiredPos.subtract(this.laserAim);
+            double chaseLen = chase.length();
+            this.laserAim = chaseLen <= step ? desiredPos : this.laserAim.add(chase.scale(step / chaseLen));
+            Vec3 toAim = this.laserAim.subtract(origin);
+            if (toAim.lengthSqr() > 1.0E-4) this.laserDir = toAim.normalize();
             Vec3 lookPt = origin.add(this.laserDir.scale(16.0D));
             getLookControl().setLookAt(lookPt.x, lookPt.y, lookPt.z, 35.0F, 35.0F);
         }
@@ -328,23 +357,14 @@ public class AetherialHarpyEntity extends Monster {
         }
     }
 
-    private static Vec3 rotateToward(Vec3 current, Vec3 target, double maxAngleRad) {
-        double dot = Mth.clamp(current.dot(target), -1.0D, 1.0D);
-        double angle = Math.acos(dot);
-        if (angle <= maxAngleRad || angle < 1.0E-5) return target;
-        double frac = maxAngleRad / angle;
-        Vec3 blended = current.lerp(target, frac);
-        return blended.lengthSqr() > 1.0E-6 ? blended.normalize() : target;
-    }
-
     private void startSpearsOfLight(ServerLevel server, LivingEntity target) {
         entityData.set(DATA_ATTACK_TYPE, ATTACK_SPEARS_OF_LIGHT);
         entityData.set(DATA_ATTACK_TICK, 0);
+        spearsCooldown = SPEARS_RECHARGE;
         this.spearSlotCounter = 0;
         clearHoveringSpears();
         server.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 1.1F, 1.75F);
         server.playSound(null, blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.HOSTILE, 1.0F, 1.55F);
-        attackCooldown = 72;
     }
 
     /**
@@ -432,6 +452,8 @@ public class AetherialHarpyEntity extends Monster {
     }
 
     private void finishAttack() {
+        if (attackType() != ATTACK_NONE) attackCooldown = GLOBAL_GAP + random.nextInt(20);
+        this.laserAim = null;
         entityData.set(DATA_ATTACK_TYPE, ATTACK_NONE);
         entityData.set(DATA_ATTACK_TICK, 0);
     }
@@ -548,13 +570,19 @@ public class AetherialHarpyEntity extends Monster {
             if (currentAtk == ATTACK_NONE && harpy.attackCooldown <= 0
                     && distSq <= 34.0D * 34.0D && harpy.hasLineOfSight(target)
                     && harpy.level() instanceof ServerLevel server) {
-                int pick = harpy.nextAttackCycle++ % 3;
-                if (pick == 0) {
-                    harpy.startHolyBolt(server, target);
-                } else if (pick == 1) {
-                    harpy.startConvergingLaser(server, target);
-                } else {
-                    harpy.startSpearsOfLight(server, target);
+                // Rodízio entre as skills, pulando as que ainda estão recarregando.
+                for (int i = 0; i < 3; i++) {
+                    int pick = harpy.nextAttackCycle++ % 3;
+                    if (pick == 0 && harpy.boltCooldown <= 0) {
+                        harpy.startHolyBolt(server, target);
+                        break;
+                    } else if (pick == 1 && harpy.laserCooldown <= 0) {
+                        harpy.startConvergingLaser(server, target);
+                        break;
+                    } else if (pick == 2 && harpy.spearsCooldown <= 0) {
+                        harpy.startSpearsOfLight(server, target);
+                        break;
+                    }
                 }
             }
         }

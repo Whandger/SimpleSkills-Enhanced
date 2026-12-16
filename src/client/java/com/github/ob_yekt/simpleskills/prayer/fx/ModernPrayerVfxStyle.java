@@ -7,6 +7,7 @@ import com.github.ob_yekt.simpleskills.prayer.fx.school.DivineFx;
 import com.github.ob_yekt.simpleskills.prayer.fx.school.FireFx;
 import com.github.ob_yekt.simpleskills.prayer.fx.school.IceFx;
 import com.github.ob_yekt.simpleskills.prayer.fx.school.StormFx;
+import com.github.ob_yekt.simpleskills.prayer.fx.school.SummonFx;
 import com.github.ob_yekt.simpleskills.prayer.fx.school.UnholyFx;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -33,6 +34,7 @@ final class ModernPrayerVfxStyle implements PrayerVfxStyle {
         switch (f.ability.specialization()) {
             case DIVINE -> DivineFx.draw(f, glow, matter);
             case UNHOLY -> UnholyFx.draw(f, glow, matter);
+            case SUMMONER -> SummonFx.draw(f, glow, matter);
             case ELEMENTALIST -> {
                 switch (f.ability.element()) {
                     case FIRE -> FireFx.draw(f, glow, matter);
@@ -51,6 +53,7 @@ final class ModernPrayerVfxStyle implements PrayerVfxStyle {
             switch (ability.specialization()) {
                 case DIVINE -> DivineFx.tick(emit, tick);
                 case UNHOLY -> UnholyFx.tick(emit, tick);
+                case SUMMONER -> SummonFx.tick(emit, tick);
                 case ELEMENTALIST -> {
                     switch (ability.element()) {
                         case FIRE -> FireFx.tick(emit, tick);

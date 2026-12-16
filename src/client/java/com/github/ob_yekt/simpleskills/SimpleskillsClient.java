@@ -57,6 +57,7 @@ import com.github.ob_yekt.simpleskills.prayer.PrayerVfxEntity;
 import com.github.ob_yekt.simpleskills.prayer.PrayerVfxRenderer;
 import com.github.ob_yekt.simpleskills.shields.GlowstoneShieldLayers;
 import com.github.ob_yekt.simpleskills.shields.GlowstoneShieldSpecialRenderer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.special.SpecialModelRenderers;
@@ -101,6 +102,7 @@ public class SimpleskillsClient implements ClientModInitializer {
         AbyssThemeMusic.register();
         AbyssAmbience.register();
         CrimsonBlightClient.register();
+        com.github.ob_yekt.simpleskills.summoning.SummoningClient.register();
         MenuScreens.register(CelestialAltarContent.MENU_TYPE, CelestialAltarScreen::new);
         MenuScreens.register(OreGrinderContent.MENU_TYPE, OreGrinderScreen::new);
         MenuScreens.register(AbyssContent.ABYSSAL_CHEST_MENU_TYPE, AbyssalChestScreen::new);
@@ -109,6 +111,9 @@ public class SimpleskillsClient implements ClientModInitializer {
         BlockEntityRenderers.register(OreGrinderContent.BLOCK_ENTITY_TYPE, OreGrinderRenderer::new);
         BlockEntityRenderers.register(FryingPanContent.BLOCK_ENTITY_TYPE, FryingPanRenderer::new);
         FryingPanContent.setClientSpatulaActionListener(SpatulaClientAnimation::trigger);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (!client.options.keyAttack.isDown()) FryingPanContent.releaseClientFlipLatch();
+        });
         EntityRendererRegistry.register(PrayerVfxEntity.TYPE, PrayerVfxRenderer::new);
         EntityRendererRegistry.register(com.github.ob_yekt.simpleskills.abyss.AbyssalKingVfxEntity.TYPE,
                 com.github.ob_yekt.simpleskills.abyss.client.AbyssalKingVfxRenderer::new);
@@ -121,6 +126,7 @@ public class SimpleskillsClient implements ClientModInitializer {
         EquipmentLevelTooltip.register();
         KatanaClientRendering.register();
         SkillHudRenderer.register();
+        WorldThreatHud.register();
         ClientConfig.load();
         MinigameSettingsSync.register();
         InvestigationHud.register();
@@ -155,6 +161,16 @@ public class SimpleskillsClient implements ClientModInitializer {
                 context.client().execute(() -> AgilityClientState.set(payload)));
         ClientPlayNetworking.registerGlobalReceiver(AgilityDashCooldownPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> AgilityDashHud.onCooldown(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.github.ob_yekt.simpleskills.summoning.WorldThreatPayload.TYPE,
+                (payload, context) -> context.client().execute(() -> WorldThreatHud.accept(payload)));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(WorldThreatHud::clear));
+        com.github.ob_yekt.simpleskills.summoning.LootBagRevealHud.register();
+        ClientPlayNetworking.registerGlobalReceiver(com.github.ob_yekt.simpleskills.summoning.LootBagOpenPayload.TYPE,
+                (payload, context) -> context.client().execute(
+                        () -> com.github.ob_yekt.simpleskills.summoning.LootBagRevealHud.accept(payload)));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+                client.execute(com.github.ob_yekt.simpleskills.summoning.LootBagRevealHud::clear));
         ClientPlayNetworking.registerGlobalReceiver(RankTitleMenuDataPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> RankTitleMenuScreen.showOrUpdate(payload)));
         ClientPlayNetworking.registerGlobalReceiver(SkillOverviewDataPayload.TYPE, (payload, context) ->
@@ -164,7 +180,10 @@ public class SimpleskillsClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(PrayerMenuDataPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> PrayerClientState.accept(payload)));
         ClientPlayNetworking.registerGlobalReceiver(PrayerCooldownPayload.TYPE, (payload, context) ->
-                context.client().execute(() -> PrayerCooldownHud.accept(payload)));
+                context.client().execute(() -> {
+                    PrayerCooldownHud.accept(payload);
+                    com.github.ob_yekt.simpleskills.prayer.GrimoireClient.acceptCooldown(payload);
+                }));
 
         // Gathering Speed: levels pushed by the server (applied in GatheringSpeedMixin)
         ClientPlayNetworking.registerGlobalReceiver(GatheringSpeed.LevelsPayload.TYPE, (payload, context) ->

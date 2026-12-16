@@ -340,6 +340,15 @@ public final class PrayerSoundtrack {
                 l.add(frac(.9).snd(GLASS_BREAK, 1.6f, .5f).snd(GLASS_BREAK, 1.4f, .8f).snd(GENERIC_EXPLODE, 1f, .8f)
                         .snd(AMETHYST_CLUSTER_BREAK, 1.4f, .5f).impact(4.0f, 640, 180).frame(6.5));
             }
+            case SHADOW_LEGION -> {
+                // selo abrindo; cada sombra que chega já toca o próprio som no servidor
+                l.add(ticks(0).snd(ENCHANTMENT_TABLE_USE, 1f, .5f).snd(SCULK_SHRIEKER_SHRIEK, .35f, 1.4f));
+                l.add(ticks(5).repeat(1.6, d -> 21).snd(SOUL_ESCAPE, .5f, .6f, .15f));
+            }
+            case SHADOW_MEND -> {
+                l.add(ticks(0).where(At.HAND).snd(SOUL_ESCAPE, .8f, 1.3f).snd(ALLAY_ITEM_GIVEN, .5f, .7f));
+                l.add(ticks(7).where(At.TARGET).snd(AMETHYST_BLOCK_CHIME, .9f, .8f).snd(BEACON_ACTIVATE, .4f, 1.8f));
+            }
             default -> { }
         }
         return l;

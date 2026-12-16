@@ -10,7 +10,7 @@ public enum Skills {
     SLAYING,
     RANGED,
     ENCHANTING,
-    ALCHEMY,
+    SUMMONING,
     SMITHING,
     COOKING,
     CRAFTING,

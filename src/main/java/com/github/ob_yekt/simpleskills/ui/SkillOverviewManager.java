@@ -81,7 +81,8 @@ public final class SkillOverviewManager {
         config.add("cooking", table(ConfigManager::getCookingMultiplier));
         config.add("crafting_durability", table(ConfigManager::getCraftingDurabilityMultiplier));
         config.add("crafting_recovery", table(ConfigManager::getCraftingRecoveryChance));
-        config.add("alchemy", table(ConfigManager::getAlchemyMultiplier));
+        int summoningLevel = skills.getOrDefault(Skills.SUMMONING.getId(), new DatabaseManager.SkillData(0, 1)).level();
+        config.add("summoning", com.github.ob_yekt.simpleskills.summoning.SummoningManager.overviewJson(summoningLevel));
         root.add("config", config);
 
         return root.toString();

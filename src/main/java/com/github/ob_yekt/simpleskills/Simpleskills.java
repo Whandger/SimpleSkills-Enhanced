@@ -90,9 +90,11 @@ public class Simpleskills implements ModInitializer {
 		com.github.ob_yekt.simpleskills.abyss.entity.CrimsonExecutionSlashEntity.register();
 		AbyssPredatorMobs.register();
 		AetherialMobs.register();
+		com.github.ob_yekt.simpleskills.summoning.SummoningManager.registerEntities();
 		FishingItems.register();
 		FishingSpeciesRegistration.register();
 		FryingPanContent.register();
+		com.github.ob_yekt.simpleskills.utils.FurnaceCommon.registerFurnaceBreakCredit();
 
 		// Blocks must be registered during initialization, before the registries freeze.
 		ModBlocks.register();
@@ -101,6 +103,10 @@ public class Simpleskills implements ModInitializer {
 		AbyssContent.register();
 		AetherialContent.register();
 		CrimsonCrystalItems.register();
+		com.github.ob_yekt.simpleskills.crafting.MagicDefense.register();
+		com.github.ob_yekt.simpleskills.prayer.grimoire.GrimoireItems.register();
+		com.github.ob_yekt.simpleskills.summoning.ShadowStaffItem.register();
+		com.github.ob_yekt.simpleskills.summoning.LootBags.register();
 		CrimsonBlightEffect.register();
 		AbyssalKingItems.register();
 		AbyssalKatanaItems.register();
@@ -136,6 +142,9 @@ public class Simpleskills implements ModInitializer {
 		CrimsonBlightSync.registerPayloads();
 		PrayerManager.registerPayloads();
 		SeraphicElytraBoostPayload.registerPayloads();
+		com.github.ob_yekt.simpleskills.summoning.SummoningManager.registerPayloads();
+		com.github.ob_yekt.simpleskills.summoning.WorldMobScaling.register();
+		com.github.ob_yekt.simpleskills.summoning.WildMobPowers.register();
 		PrayerVfxEntity.register();
 		SimpleskillsCommands.registerCommands();
 		IronmanManager.init();
@@ -161,6 +170,7 @@ public class Simpleskills implements ModInitializer {
 		PrayerManager.registerReceivers();
 		SeraphicElytraBoostPayload.registerReceivers();
 		PrayerVisualEffects.register();
+		com.github.ob_yekt.simpleskills.summoning.SummoningManager.register();
 		GlowstoneShieldLight.register();
 		BoneMealMastery.register();
 		TreeFeller.register();

@@ -1,0 +1,23 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:bat",
+    "minecraft:bee",
+    "minecraft:parrot",
+    "minecraft:phantom",
+    "minecraft:ghast",
+    {
+      "id": "minecraft:happy_ghast",
+      "required": false
+    },
+    "minecraft:blaze",
+    "minecraft:vex",
+    "minecraft:allay",
+    "minecraft:wither",
+    "minecraft:ender_dragon",
+    "minecraft:breeze",
+    "simpleskills:aetherial_harpy",
+    "simpleskills:aetherial_wisp",
+    "simpleskills:celestial_seraphim"
+  ]
+}

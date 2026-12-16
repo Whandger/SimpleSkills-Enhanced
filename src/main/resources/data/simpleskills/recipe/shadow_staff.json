@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "DAD",
+    " S ",
+    " S "
+  ],
+  "key": {
+    "D": "minecraft:black_dye",
+    "A": "minecraft:amethyst_shard",
+    "S": "minecraft:stick"
+  },
+  "result": {
+    "id": "simpleskills:shadow_staff",
+    "count": 1
+  }
+}

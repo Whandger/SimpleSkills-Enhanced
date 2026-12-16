@@ -739,6 +739,21 @@ public final class AbyssLoreScreen extends Screen {
                 inside(mouseX, mouseY, x, skillsY, 28, 32), false);
         drawNavigationButton(g, x, loreY, new ItemStack(Items.BOOK),
                 inside(mouseX, mouseY, x, loreY, 28, 32), true);
+        int ranksY = top + SkillOverviewScreen.RANK_TITLES_Y;
+        boolean ranksHover = inside(mouseX, mouseY, x, ranksY, 28, 32);
+        SkillOverviewScreen.drawIconButton(g, SkillOverviewScreen.RANK_TITLES_MEDAL, x, ranksY, ranksHover,
+                GOLD_DARK, LEATHER_OUTER, 0xFF3C2E20);
+        if (ranksHover) {
+            String label = SkillOverviewText.get("gui.simpleskills.lore.nav_rank_titles");
+            drawTooltip(g, label, x - 12 - font.width(label), ranksY + 6);
+        }
+        int settingsY = top + SkillOverviewScreen.SETTINGS_Y;
+        boolean settingsHover = inside(mouseX, mouseY, x, settingsY, 28, 32);
+        SkillOverviewScreen.drawSettingsButton(g, x, settingsY, settingsHover, GOLD_DARK, LEATHER_OUTER, 0xFF3C2E20);
+        if (settingsHover) {
+            String label = SkillOverviewText.get("gui.simpleskills.lore.nav_settings");
+            drawTooltip(g, label, x - 12 - font.width(label), settingsY + 6);
+        }
         if (inside(mouseX, mouseY, x, skillsY, 28, 32)) {
             drawTooltip(g, SkillOverviewText.get("gui.simpleskills.lore.nav_skills"), x - 116, skillsY + 6);
         } else if (inside(mouseX, mouseY, x, loreY, 28, 32)) {
@@ -820,6 +835,14 @@ public final class AbyssLoreScreen extends Screen {
             return true;
         }
         if (inside(event.x(), event.y(), navX, loreY, 28, 32)) return true;
+        if (inside(event.x(), event.y(), navX, top + SkillOverviewScreen.RANK_TITLES_Y, 28, 32)) {
+            SkillOverviewScreen.openRankTitles(this);
+            return true;
+        }
+        if (inside(event.x(), event.y(), navX, top + SkillOverviewScreen.SETTINGS_Y, 28, 32)) {
+            minecraft.gui.setScreen(new ClientSettingsScreen(this));
+            return true;
+        }
 
         int pageLeft = left + 18;
         int pageRight = left + WIDTH - 18;

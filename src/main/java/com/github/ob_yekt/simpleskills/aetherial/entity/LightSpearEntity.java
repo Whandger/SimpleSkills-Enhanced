@@ -4,6 +4,7 @@ import com.github.ob_yekt.simpleskills.Simpleskills;
 import com.github.ob_yekt.simpleskills.prayer.PrayerLighting;
 import com.github.ob_yekt.simpleskills.prayer.PrayerLightingBlocks;
 import com.github.ob_yekt.simpleskills.prayer.PrayerManager;
+import com.github.ob_yekt.simpleskills.prayer.PrayerAbility;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -75,6 +76,10 @@ public final class LightSpearEntity extends Entity {
     private float damage = 14.0F;
     private boolean fromPlayer;
     private boolean friendlyFire;
+    /** Player Prayer XP metadata; hostile Harpy spears leave these at their defaults. */
+    private int prayerLevel;
+    private int prayerXpCooldownTicks;
+    private float prayerXpShare;
     private int age;
     private int stateAge;
     private int maxHoverTicks = 140;
@@ -88,6 +93,15 @@ public final class LightSpearEntity extends Entity {
     public LightSpearEntity(ServerLevel level, LivingEntity owner, @Nullable LivingEntity target,
                             Vec3 spawnPos, Vec3 hoverLocalOffset, int slotIndex,
                             float damage, boolean fromPlayer, boolean friendlyFire) {
+        this(level, owner, target, spawnPos, hoverLocalOffset, slotIndex, damage, fromPlayer, friendlyFire,
+                0, 0, 0.0F);
+    }
+
+    /** Player-created spear constructor with per-projectile Prayer XP share. */
+    public LightSpearEntity(ServerLevel level, LivingEntity owner, @Nullable LivingEntity target,
+                            Vec3 spawnPos, Vec3 hoverLocalOffset, int slotIndex,
+                            float damage, boolean fromPlayer, boolean friendlyFire,
+                            int prayerLevel, int prayerXpCooldownTicks, float prayerXpShare) {
         this(TYPE, level);
         this.ownerUuid = owner.getUUID();
         this.targetUuid = target != null ? target.getUUID() : null;
@@ -95,6 +109,9 @@ public final class LightSpearEntity extends Entity {
         this.damage = damage;
         this.fromPlayer = fromPlayer;
         this.friendlyFire = friendlyFire;
+        this.prayerLevel = prayerLevel;
+        this.prayerXpCooldownTicks = prayerXpCooldownTicks;
+        this.prayerXpShare = prayerXpShare;
         setPos(spawnPos);
         entityData.set(DATA_OWNER, owner.getId());
         entityData.set(DATA_STATE, STATE_HOVERING);
@@ -311,7 +328,10 @@ public final class LightSpearEntity extends Entity {
     private void applyHit(ServerLevel server, LivingEntity victim, @Nullable Entity ownerEnt, Vec3 hitPos) {
         if (fromPlayer && ownerEnt instanceof ServerPlayer sp) {
             DamageSource src = sp.damageSources().indirectMagic(sp, sp);
-            PrayerManager.hurtPrayerAt(server, victim, src, damage, false, hitPos);
+            if (PrayerManager.hurtPrayerAt(server, victim, src, damage, false, hitPos)) {
+                PrayerManager.awardPrayerHitXp(sp, victim, PrayerAbility.SPEARS_OF_LIGHT,
+                        prayerLevel, prayerXpCooldownTicks, prayerXpShare);
+            }
         } else if (ownerEnt instanceof LivingEntity mobOwner) {
             victim.damageCooldownTime = 0;
             DamageSource src = mobOwner.damageSources().indirectMagic(this, mobOwner);

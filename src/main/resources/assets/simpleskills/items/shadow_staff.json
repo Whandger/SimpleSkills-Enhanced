@@ -1,0 +1,174 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:display_context",
+    "cases": [
+      {
+        "when": [
+          "gui"
+        ],
+        "model": {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 0,
+          "cases": [
+            {
+              "when": "blue",
+              "model": {
+                "type": "minecraft:model",
+                "model": "simpleskills:item/shadow_staff_blue"
+              }
+            },
+            {
+              "when": "white",
+              "model": {
+                "type": "minecraft:model",
+                "model": "simpleskills:item/shadow_staff_white"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "simpleskills:item/shadow_staff_red"
+          }
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:composite",
+      "models": [
+        {
+          "type": "minecraft:model",
+          "model": "simpleskills:item/shadow_staff_body"
+        },
+        {
+          "type": "minecraft:select",
+          "property": "minecraft:custom_model_data",
+          "index": 0,
+          "cases": [
+            {
+              "when": "blue",
+              "model": {
+                "type": "minecraft:range_dispatch",
+                "property": "simpleskills:staff_gem_change",
+                "entries": [
+                  {
+                    "threshold": 0.0,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "simpleskills:item/shadow_staff_gem_flash"
+                    }
+                  },
+                  {
+                    "threshold": 0.22,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "simpleskills:item/shadow_staff_gem_blue_small"
+                    }
+                  },
+                  {
+                    "threshold": 0.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "simpleskills:item/shadow_staff_gem_blue_big"
+                    }
+                  },
+                  {
+                    "threshold": 0.78,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "simpleskills:item/shadow_staff_gem_blue"
+                    }
+                  }
+                ],
+                "fallback": {
+                  "type": "minecraft:model",
+                  "model": "simpleskills:item/shadow_staff_gem_blue"
+                }
+              }
+            },
+            {
+              "when": "white",
+              "model": {
+                "type": "minecraft:range_dispatch",
+                "property": "simpleskills:staff_gem_change",
+                "entries": [
+                  {
+                    "threshold": 0.0,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "simpleskills:item/shadow_staff_gem_flash"
+                    }
+                  },
+                  {
+                    "threshold": 0.22,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "simpleskills:item/shadow_staff_gem_white_small"
+                    }
+                  },
+                  {
+                    "threshold": 0.5,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "simpleskills:item/shadow_staff_gem_white_big"
+                    }
+                  },
+                  {
+                    "threshold": 0.78,
+                    "model": {
+                      "type": "minecraft:model",
+                      "model": "simpleskills:item/shadow_staff_gem_white"
+                    }
+                  }
+                ],
+                "fallback": {
+                  "type": "minecraft:model",
+                  "model": "simpleskills:item/shadow_staff_gem_white"
+                }
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:range_dispatch",
+            "property": "simpleskills:staff_gem_change",
+            "entries": [
+              {
+                "threshold": 0.0,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "simpleskills:item/shadow_staff_gem_flash"
+                }
+              },
+              {
+                "threshold": 0.22,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "simpleskills:item/shadow_staff_gem_red_small"
+                }
+              },
+              {
+                "threshold": 0.5,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "simpleskills:item/shadow_staff_gem_red_big"
+                }
+              },
+              {
+                "threshold": 0.78,
+                "model": {
+                  "type": "minecraft:model",
+                  "model": "simpleskills:item/shadow_staff_gem_red"
+                }
+              }
+            ],
+            "fallback": {
+              "type": "minecraft:model",
+              "model": "simpleskills:item/shadow_staff_gem_red"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

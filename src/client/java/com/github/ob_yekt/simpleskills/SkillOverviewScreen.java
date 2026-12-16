@@ -64,7 +64,7 @@ public final class SkillOverviewScreen extends Screen {
 
     private record Config(boolean fishingFight, boolean fishingSpeedBonus, int dashUnlockedAt,
                           int doubleJumpUnlockedAt, double[] smithing, double[] cooking,
-                          double[] craftingDurability, double[] craftingRecovery, double[] alchemy) {}
+                          double[] craftingDurability, double[] craftingRecovery, JsonObject summoning) {}
 
     private record Entry(String id, String name, int level, boolean max, double progress,
                          String xpText, String rank, List<String> buffs, ItemStack icon) {}
@@ -182,7 +182,8 @@ public final class SkillOverviewScreen extends Screen {
                 table(c, "cooking", 1.0),
                 table(c, "crafting_durability", 1.0),
                 table(c, "crafting_recovery", 0.0),
-                table(c, "alchemy", 1.0));
+                c != null && c.has("summoning") && c.get("summoning").isJsonObject()
+                        ? c.getAsJsonObject("summoning") : new JsonObject());
     }
 
     private static double[] table(JsonObject c, String key, double fallback) {
@@ -532,19 +533,34 @@ public final class SkillOverviewScreen extends Screen {
                             SkillOverviewText.get("gui.simpleskills.tab.food_nutrition_saturation"), food));
                 }
             }
-            case "alchemy" -> {
-                double current = cfg.alchemy()[safe];
-                int next = nextStep(cfg.alchemy(), safe);
-                String label = SkillOverviewText.get("gui.simpleskills.tab.alchemy_potion_duration");
-                if (current > 1.0) {
-                    out.append(String.format(Locale.US, "   §8↳ §7%s: §a+%.0f%%\n", label, (current - 1.0) * 100.0));
-                } else {
-                    out.append(String.format("   §8↳ §7%s: %s\n", label, lockedAt(next < 0 ? 25 : next)));
+            case "summoning" -> {
+                JsonObject sum = cfg.summoning();
+                double aura = sum.has("aura_bonus") ? sum.get("aura_bonus").getAsDouble() : 0.0;
+                double extraction = sum.has("extraction_bonus") ? sum.get("extraction_bonus").getAsDouble() : 0.0;
+                double statScale = sum.has("stat_scale") ? sum.get("stat_scale").getAsDouble() : 1.0;
+                double cooldown = sum.has("cooldown_seconds") ? sum.get("cooldown_seconds").getAsDouble() : 0.0;
+                out.append(String.format(Locale.US, "   §8↳ §7%s: §a+%.2f%%\n",
+                        SkillOverviewText.get("gui.simpleskills.tab.summoning_aura_bonus"), aura * 100.0));
+                out.append(String.format(Locale.US, "   §8↳ §7%s: §a+%.1f%%\n",
+                        SkillOverviewText.get("gui.simpleskills.tab.summoning_extraction_bonus"), extraction * 100.0));
+                out.append(String.format(Locale.US, "   §8↳ §7%s: §ax%.2f\n",
+                        SkillOverviewText.get("gui.simpleskills.tab.summoning_stat_scale"), statScale));
+                out.append(String.format(Locale.US, "   §8↳ §7%s: §a%.0fs\n",
+                        SkillOverviewText.get("gui.simpleskills.tab.summoning_cooldown"), cooldown));
+                if (sum.has("milestones") && sum.get("milestones").isJsonArray()) {
+                    for (JsonElement element : sum.getAsJsonArray("milestones")) {
+                        JsonObject milestone = element.getAsJsonObject();
+                        int at = milestone.get("level").getAsInt();
+                        if (at > safe) {
+                            out.append("   §8↳ §7").append(SkillOverviewText.get("gui.simpleskills.tab.next_unlock"))
+                               .append(": ").append(rankColor(at))
+                               .append(SkillOverviewText.get(milestone.get("key").getAsString()))
+                               .append(" ").append(lockedAt(at)).append("\n");
+                            break;
+                        }
+                    }
                 }
-                if (next >= 0) {
-                    out.append("   §8↳ §7").append(SkillOverviewText.format("gui.simpleskills.tab.next_bonus",
-                            next, (cfg.alchemy()[next] - 1.0) * 100.0)).append("\n");
-                }
+                out.append("   §8↳ §7").append(SkillOverviewText.get("gui.simpleskills.tab.summoning_grimoire_hint")).append("\n");
             }
             case "prayer" -> {
                 out.append(String.format(Locale.US, "   §8↳ §7%s: §a+%.1f%%\n",
@@ -553,17 +569,19 @@ public final class SkillOverviewScreen extends Screen {
                 out.append(String.format(Locale.US, "   §8↳ §7%s: §a-%.1f%%\n",
                         SkillOverviewText.get("gui.simpleskills.tab.prayer_cooldown"),
                         (1.0 - PrayerScaling.cooldownMultiplier(safe)) * 100.0));
-                out.append(String.format(Locale.US, "   §8↳ §7%s: §a%.2fx\n",
-                        SkillOverviewText.get("gui.simpleskills.tab.prayer_xp_per_cast"),
-                        PrayerScaling.xpMultiplier(safe)));
+                out.append("   §8↳ §7").append(
+                        SkillOverviewText.get("gui.simpleskills.tab.prayer_xp_per_cast")).append("\n");
                 out.append(String.format(Locale.US, "   §8↳ §7%s: §a%s\n",
                         SkillOverviewText.get("gui.simpleskills.tab.prayer_buff_power"),
                         toRoman(PrayerScaling.buffPower(safe) + 1)));
+                // Magias do Invocador dependem do nível de Summoning: ficam fora da contagem do Prayer.
                 long unlocked = java.util.Arrays.stream(PrayerAbility.values())
-                        .filter(a -> a.isUnlocked(safe)).count();
+                        .filter(a -> !a.usesSummoningLevel() && a.isUnlocked(safe)).count();
+                long prayerSpells = java.util.Arrays.stream(PrayerAbility.values())
+                        .filter(a -> !a.usesSummoningLevel()).count();
                 out.append(String.format(Locale.US, "   §8↳ §7%s: §a%d§7/%d\n",
                         SkillOverviewText.get("gui.simpleskills.tab.prayer_unlocked"),
-                        unlocked, PrayerAbility.values().length));
+                        unlocked, prayerSpells));
             }
             case "crafting" -> {
                 float durability = (float) ((cfg.craftingDurability()[safe] - 1.0) * 100.0);
@@ -720,11 +738,49 @@ public final class SkillOverviewScreen extends Screen {
                 inside(mouseX, mouseY, x, skillsY, 28, 32), true);
         drawNavigationButton(g, x, loreY, new ItemStack(Items.BOOK),
                 inside(mouseX, mouseY, x, loreY, 28, 32), false);
-        if (inside(mouseX, mouseY, x, skillsY, 28, 32)) {
+        int ranksY = top + RANK_TITLES_Y;
+        int settingsY = top + SETTINGS_Y;
+        drawIconButton(g, RANK_TITLES_MEDAL, x, ranksY, inside(mouseX, mouseY, x, ranksY, 28, 32), GOLD_DARK, FRAME_BG, CARD_HOVER);
+        drawSettingsButton(g, x, settingsY, inside(mouseX, mouseY, x, settingsY, 28, 32), GOLD_DARK, FRAME_BG, CARD_HOVER);
+        if (inside(mouseX, mouseY, x, ranksY, 28, 32)) {
+            String label = SkillOverviewText.get("gui.simpleskills.lore.nav_rank_titles");
+            drawNavigationTooltip(g, label, x - 12 - font.width(label), ranksY + 6);
+        } else if (inside(mouseX, mouseY, x, skillsY, 28, 32)) {
             drawNavigationTooltip(g, SkillOverviewText.get("gui.simpleskills.lore.nav_skills"), x - 116, skillsY + 6);
         } else if (inside(mouseX, mouseY, x, loreY, 28, 32)) {
             drawNavigationTooltip(g, SkillOverviewText.get("gui.simpleskills.lore.nav_book"), x - 116, loreY + 6);
+        } else if (inside(mouseX, mouseY, x, settingsY, 28, 32)) {
+            String label = SkillOverviewText.get("gui.simpleskills.lore.nav_settings");
+            drawNavigationTooltip(g, label, x - 12 - font.width(label), settingsY + 6);
         }
+    }
+
+    static final net.minecraft.resources.Identifier SETTINGS_GEAR =
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("simpleskills", "textures/gui/settings_gear.png");
+    static final net.minecraft.resources.Identifier RANK_TITLES_MEDAL =
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("simpleskills", "textures/gui/rank_titles_medal.png");
+    /** Navigation column, shared by the K menu and the Chronicle: Rank Titles sits right above the gear. */
+    static final int RANK_TITLES_Y = 144;
+    static final int SETTINGS_Y = 184;
+
+    /** Gear button: opens the Rune Legacy settings, returning here on close. */
+    static void drawSettingsButton(GuiGraphicsExtractor g, int x, int y, boolean hovered, int border, int fill, int hover) {
+        drawIconButton(g, SETTINGS_GEAR, x, y, hovered, border, fill, hover);
+    }
+
+    static void drawIconButton(GuiGraphicsExtractor g, net.minecraft.resources.Identifier icon, int x, int y,
+                               boolean hovered, int border, int fill, int hover) {
+        g.fill(x - 1, y - 1, x + 29, y + 33, border);
+        g.fill(x, y, x + 28, y + 32, hovered ? hover : fill);
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, icon, x + 6, y + 8, 0, 0, 16, 16, 16, 16);
+    }
+
+    /** Opens the Rank Titles menu from a navigation column; closing it comes back to {@code from}. */
+    static void openRankTitles(net.minecraft.client.gui.screens.Screen from) {
+        if (!ClientPlayNetworking.canSend(com.github.ob_yekt.simpleskills.ui.RankTitleMenuActionPayload.TYPE)) return;
+        RankTitleMenuScreen.returnTo(from);
+        ClientPlayNetworking.send(new com.github.ob_yekt.simpleskills.ui.RankTitleMenuActionPayload(
+                com.github.ob_yekt.simpleskills.ui.RankTitleMenuActionPayload.OPEN, ""));
     }
 
     private void drawNavigationButton(GuiGraphicsExtractor g, int x, int y, ItemStack icon,
@@ -834,7 +890,7 @@ public final class SkillOverviewScreen extends Screen {
             case "slaying" -> Items.DIAMOND_SWORD;
             case "ranged" -> Items.BOW;
             case "enchanting" -> Items.ENCHANTING_TABLE;
-            case "alchemy" -> Items.BREWING_STAND;
+            case "summoning" -> Items.ECHO_SHARD;
             case "smithing" -> Items.ANVIL;
             case "cooking" -> Items.SMOKER;
             case "crafting" -> Items.CRAFTING_TABLE;
@@ -851,6 +907,14 @@ public final class SkillOverviewScreen extends Screen {
         int skillsY = top + 64;
         int loreY = top + 104;
         if (inside(event.x(), event.y(), navX, skillsY, 28, 32)) return true;
+        if (inside(event.x(), event.y(), navX, top + RANK_TITLES_Y, 28, 32)) {
+            openRankTitles(this);
+            return true;
+        }
+        if (inside(event.x(), event.y(), navX, top + SETTINGS_Y, 28, 32)) {
+            minecraft.gui.setScreen(new ClientSettingsScreen(this));
+            return true;
+        }
         if (inside(event.x(), event.y(), navX, loreY, 28, 32)) {
             if (ClientPlayNetworking.canSend(AbyssLoreProgressRequestPayload.TYPE)) {
                 ClientPlayNetworking.send(new AbyssLoreProgressRequestPayload(AbyssLoreProgressRequestPayload.REFRESH));

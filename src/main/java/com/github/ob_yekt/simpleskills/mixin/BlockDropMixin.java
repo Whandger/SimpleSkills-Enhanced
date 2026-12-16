@@ -201,7 +201,10 @@ public abstract class BlockDropMixin {
             output = Items.COPPER_INGOT;
         } else if (item == Items.SAND || item == Items.RED_SAND) {
             output = Items.GLASS;
-        } else if (item == Items.COBBLESTONE || item == Items.STONE) {
+        } else if (item == Items.COBBLESTONE) {
+            // One furnace step, like vanilla smelting: cobblestone -> stone -> smooth stone.
+            output = Items.STONE;
+        } else if (item == Items.STONE) {
             output = Items.SMOOTH_STONE;
         } else if (item == Items.ANCIENT_DEBRIS) {
             output = Items.NETHERITE_SCRAP;

@@ -11,16 +11,13 @@ public final class PrayerScaling {
     /** Divine Protection (resistência) para em Resistência IV, para não virar imunidade total. */
     public static final int DIVINE_PROTECTION_MAX_POWER = 3;
 
-    /** Fator sobre o XP base para magias que não contam como ofensivas e têm cooldown curto. */
+    /** Fator sobre a XP ponderada pelo cooldown para magias utilitárias/não ofensivas. */
     public static final double NON_COMBAT_XP_FACTOR = 0.5;
-
-    /** Cooldown (ticks) a partir do qual a magia conta como de cooldown longo (30s). */
-    private static final int LONG_COOLDOWN_TICKS = 600;
 
     /** Magias que não miram mob (buffs, curas, utilidade). */
     private static final Set<String> NON_OFFENSIVE = Set.of(
             "light_orb", "divine_healing", "sacred_healing", "sanctuary", "purification",
-            "divine_protection", "dark_pact", "shadowstep");
+            "divine_protection", "dark_pact", "shadowstep", "shadow_mend");
 
     private PrayerScaling() {}
 
@@ -34,24 +31,55 @@ public final class PrayerScaling {
         return Math.max(0.65, 1.0 - (prayerLevel - 1) * 0.0035);
     }
 
+    /**
+     * Recarga. Nas magias do Invocador o nível passado é o de Summoning; a Legião das Sombras vai de 5 min
+     * no nível 1 até 1 min no nível 99, em linha reta.
+     */
     public static int cooldownTicks(PrayerAbility ability, int prayerLevel) {
+        if (ability == PrayerAbility.SHADOW_LEGION) {
+            int level = Math.max(1, Math.min(99, prayerLevel));
+            return 6000 - Math.round((level - 1) * (6000 - 1200) / 98.0F);
+        }
         return Math.max(20, (int) (ability.baseCooldownTicks() * cooldownMultiplier(prayerLevel)));
     }
 
-    /** Multiplicador de XP por magia: igual ao antigo até o nível 20; depois cresce +0,15x por nível. */
-    public static double xpMultiplier(int prayerLevel) {
-        return prayerLevel <= 20 ? 1.0 : 1.0 + (prayerLevel - 20) * 0.15;
-    }
-
-    /** Só magias ofensivas ou de cooldown longo recebem o bônus de nível no XP. */
-    public static boolean earnsLevelXpBonus(PrayerAbility ability) {
-        return !NON_OFFENSIVE.contains(ability.id()) || ability.baseCooldownTicks() >= LONG_COOLDOWN_TICKS;
-    }
-
+    /**
+     * XP total de uma conjuração, ponderada pela recarga efetivamente aplicada: 60 ticks (3 segundos)
+     * equivalem a 1x da XP-base. Magias utilitárias continuam recebendo metade da recompensa.
+     * Magias ofensivas usam esse valor como orçamento e só o concedem quando acertam criaturas.
+     */
     public static int castXp(PrayerAbility ability, int prayerLevel) {
-        double base = 360 + ability.requiredLevel() * 2 + prayerLevel * 6;
-        if (earnsLevelXpBonus(ability)) return (int) Math.round(base * xpMultiplier(prayerLevel));
-        return (int) Math.round(base * NON_COMBAT_XP_FACTOR);
+        return castXp(ability, prayerLevel, cooldownTicks(ability, prayerLevel));
+    }
+
+    /**
+     * @param effectiveCooldownTicks cooldown final aplicado pelo servidor, já incluindo perks
+     *                               como Arcane Mastery
+     */
+    public static int castXp(PrayerAbility ability, int prayerLevel, int effectiveCooldownTicks) {
+        int level = Math.max(1, Math.min(99, prayerLevel));
+        double base = 360.0 + ability.requiredLevel() * 2.0 + level * 6.0;
+        double cooldownFactor = Math.max(20, effectiveCooldownTicks) / 60.0;
+        double activityFactor = NON_OFFENSIVE.contains(ability.id()) ? NON_COMBAT_XP_FACTOR : 1.0;
+        return Math.max(1, (int) Math.round(base * cooldownFactor * activityFactor));
+    }
+
+    /** Non-offensive abilities earn their smaller reward when a real utility effect is applied. */
+    public static boolean grantsPrayerXpOnCast(PrayerAbility ability) {
+        return ability != null && !ability.usesSummoningLevel() && NON_OFFENSIVE.contains(ability.id());
+    }
+
+    /**
+     * Portion of a spell's XP budget assigned to one successful impact.
+     * Multi-hit spells pass 1 / numberOfImpacts; area spells call this once for each mob hit,
+     * so hitting additional mobs rewards additional XP without rewarding empty casts.
+     */
+    public static double hitXp(PrayerAbility ability, int prayerLevel, int effectiveCooldownTicks, float hitShare) {
+        if (ability == null || ability.usesSummoningLevel() || NON_OFFENSIVE.contains(ability.id())
+                || !Float.isFinite(hitShare) || hitShare <= 0.0F) {
+            return 0.0;
+        }
+        return castXp(ability, prayerLevel, effectiveCooldownTicks) * Math.min(1.0F, hitShare);
     }
 
     /** Duração de qualquer buff do Prayer: +2,31% por nível acima do 1 (≈ +67% no nível 30). */
@@ -62,6 +90,11 @@ public final class PrayerScaling {
     /** Poder de efeito dos buffs: sobe 1 a cada 20 níveis (I de 1 a 19, II de 20 a 39, III de 40 a 59...). */
     public static int buffPower(int prayerLevel) {
         return Math.min(4, Math.max(1, prayerLevel) / 20);
+    }
+
+    /** XP de Summoning por conjuração das magias do Invocador (o XP de combate das sombras vem à parte). */
+    public static int summonerCastXp(PrayerAbility ability, int summoningLevel) {
+        return ability == PrayerAbility.SHADOW_LEGION ? 200 + summoningLevel * 4 : 40 + summoningLevel;
     }
 
     /** Raio das magias de área (mantém os raios de antes; só muda o nível em que aparecem). */

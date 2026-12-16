@@ -55,6 +55,8 @@ public final class FryingPanContent {
     private static BiConsumer<InteractionHand, Boolean> clientSpatulaActionListener;
 
     private static boolean registered;
+    /** Client side: set by a flip, cleared when the attack button is released, so one click flips once. */
+    private static boolean clientFlipLatched;
 
     private FryingPanContent() {}
 
@@ -64,6 +66,11 @@ public final class FryingPanContent {
 
     public static void notifySpatulaFlip(InteractionHand hand) {
         if (clientSpatulaActionListener != null) clientSpatulaActionListener.accept(hand, true);
+    }
+
+    /** Called every client tick while the attack button is up. */
+    public static void releaseClientFlipLatch() {
+        clientFlipLatched = false;
     }
 
     public static void notifySpatulaCollect(InteractionHand hand) {
@@ -127,6 +134,12 @@ public final class FryingPanContent {
             }
 
             if (level.getBlockEntity(pos) instanceof FryingPanBlockEntity pan && pan.hasFood()) {
+                if (level.isClientSide()) {
+                    // A click fires this callback again on the next ticks while the button is held
+                    // (continued "mining"). FAIL still stops block breaking but sends nothing to the server.
+                    if (clientFlipLatched) return net.minecraft.world.InteractionResult.FAIL;
+                    clientFlipLatched = true;
+                }
                 player.swing(hand, player.getItemInHand(hand).getAttackAnimation(), false);
                 if (level.isClientSide()) {
                     notifySpatulaFlip(hand);

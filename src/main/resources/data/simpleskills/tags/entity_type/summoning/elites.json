@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:elder_guardian",
+    "minecraft:warden",
+    "minecraft:ravager",
+    "minecraft:evoker",
+    "minecraft:piglin_brute",
+    "minecraft:breeze",
+    "simpleskills:abyssal_samurai",
+    "simpleskills:crimson_mimic",
+    "simpleskills:the_burrower",
+    "simpleskills:the_watcher"
+  ]
+}

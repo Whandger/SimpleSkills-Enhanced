@@ -183,7 +183,8 @@ public final class PrayerLighting {
         if (ability == PrayerAbility.HOLY_CONVERGENCE || ability == PrayerAbility.ASTRAL_ALIGNMENT) return PrayerLightingBlocks.ANGELIC_LASER;
         if (ability == PrayerAbility.SPEARS_OF_LIGHT) return PrayerLightingBlocks.LIGHT_SPEAR;
         if (ability.specialization() == PrayerSpecialization.DIVINE) return PrayerLightingBlocks.HOLY;
-        if (ability.specialization() == PrayerSpecialization.UNHOLY) return PrayerLightingBlocks.UNHOLY;
+        if (ability.specialization() == PrayerSpecialization.UNHOLY
+                || ability.specialization() == PrayerSpecialization.SUMMONER) return PrayerLightingBlocks.UNHOLY;
 
         PrayerElement element = ability.element();
         if (element == null) return PrayerLightingBlocks.HOLY;

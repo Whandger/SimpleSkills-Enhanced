@@ -239,12 +239,14 @@ public class AetherialWispEntity extends Monster {
                 visual.setMobSpellPayload(getUUID(), target.getUUID(), impact, spell, dmg));
 
         entityData.set(DATA_CAST_TICKS, 16);
+        // Recarga da magia de cada wisp (antes ~2 s). Um pouco de variação para várias wisps não
+        // dispararem todas no mesmo tick.
         castCooldown = switch (variant()) {
-            case VARIANT_STORM -> 36;
-            case VARIANT_ICE -> 42;
-            case VARIANT_FIRE -> 48;
-            default -> 44;
-        };
+            case VARIANT_STORM -> 90;  // 4,5 s
+            case VARIANT_ICE -> 100;   // 5 s
+            case VARIANT_FIRE -> 110;  // 5,5 s
+            default -> 100;            // 5 s
+        } + random.nextInt(30);
     }
 
     @Override

@@ -264,7 +264,7 @@ public class AttributeManager {
 
             case FARMING, PRAYER -> GatheringSpeed.setServerLevel(player, skill, skillLevel);
 
-            case FISHING, SMITHING, ALCHEMY, COOKING, CRAFTING, ENCHANTING -> {
+            case FISHING, SMITHING, SUMMONING, COOKING, CRAFTING, ENCHANTING -> {
                 // No direct attribute modifiers for these skills.
             }
         }

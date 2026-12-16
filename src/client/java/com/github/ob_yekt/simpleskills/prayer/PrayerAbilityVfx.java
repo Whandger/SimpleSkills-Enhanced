@@ -4,6 +4,7 @@ import com.github.ob_yekt.simpleskills.prayer.divine.*;
 import com.github.ob_yekt.simpleskills.prayer.eletro.*;
 import com.github.ob_yekt.simpleskills.prayer.fire.*;
 import com.github.ob_yekt.simpleskills.prayer.ice.*;
+import com.github.ob_yekt.simpleskills.prayer.summon.*;
 import com.github.ob_yekt.simpleskills.prayer.unholy.*;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -55,6 +56,8 @@ public final class PrayerAbilityVfx {
             case ICE_PRISON -> PrayerIcePrisonVfx.draw(m, out, destination, age, duration);
             case BLIZZARD -> PrayerBlizzardVfx.draw(m, out, age, duration);
             case ABSOLUTE_ZERO -> PrayerAbsoluteZeroVfx.draw(m, out, age, duration);
+            case SHADOW_LEGION -> PrayerShadowLegionVfx.draw(m, out, age, duration);
+            case SHADOW_MEND -> PrayerShadowMendVfx.draw(m, out, hand, destination, age, duration);
             default -> { }
         }
     }

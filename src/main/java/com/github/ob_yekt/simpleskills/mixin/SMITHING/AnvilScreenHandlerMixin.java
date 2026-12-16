@@ -8,6 +8,7 @@ import com.github.ob_yekt.simpleskills.managers.ConfigManager;
 import com.github.ob_yekt.simpleskills.managers.XPManager;
 import com.github.ob_yekt.simpleskills.requirements.SkillRequirement;
 import com.github.ob_yekt.simpleskills.utils.AnvilScreenHandlerAccessor;
+import com.github.ob_yekt.simpleskills.utils.ClientLanguageNames;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -150,8 +151,10 @@ public abstract class AnvilScreenHandlerMixin extends ItemCombinerMenu implement
             this.repairItemCountCost = 1; // Always uses 1 item
         }
 
-        // If no durability was repaired and no name was set, clear output
-        boolean hasNameChange = this.itemName != null && !StringUtil.isBlank(this.itemName) && !this.itemName.equals(input1.getHoverName().getString());
+        // A name the player left untouched must survive the repair (rarity prefix and colour included);
+        // only an emptied name box removes it, and only a different text renames it.
+        boolean nameCleared = this.itemName != null && StringUtil.isBlank(this.itemName);
+        boolean hasNameChange = !nameCleared && !simpleskills$isUnchangedName(input1);
 
         if (this.durabilityRepaired <= 0 && !hasNameChange) {
             this.resultSlots.setItem(0, ItemStack.EMPTY);
@@ -165,9 +168,8 @@ public abstract class AnvilScreenHandlerMixin extends ItemCombinerMenu implement
 
         if (hasNameChange) {
             resultStack.set(DataComponents.CUSTOM_NAME, Component.literal(this.itemName));
-        } else if (input1.has(DataComponents.CUSTOM_NAME)) {
-            // If the user cleared the name, apply it (cost logic for this is handled by vanilla fallthrough)
-            // However, since we are canceling CI, we must explicitly remove it if the original item had one
+        } else if (nameCleared && input1.has(DataComponents.CUSTOM_NAME)) {
+            // The player emptied the name box: drop the custom name, like vanilla does.
             resultStack.remove(DataComponents.CUSTOM_NAME);
         }
 
@@ -206,6 +208,46 @@ public abstract class AnvilScreenHandlerMixin extends ItemCombinerMenu implement
         int configuredMaximum = EnchantmentLimits.getMaxLevel(enchantmentId.toString(), vanillaMaximum);
         int progressionMaximum = EnchantProgression.getUnlockedEnchantmentLevel(professionLevel);
         return Math.max(1, Math.min(configuredMaximum, progressionMaximum));
+    }
+
+    /**
+     * True when the anvil's name box still holds the item's own name. The client fills that box with the name in
+     * its own language, so a crafted "Unique Sword" comes back as "Único Sword" from a Portuguese client.
+     */
+    @Unique
+    private boolean simpleskills$isUnchangedName(ItemStack input) {
+        if (this.itemName == null) return true;
+        if (StringUtil.isBlank(this.itemName)) return false;
+        if (this.itemName.equals(input.getHoverName().getString())) return true;
+        Component customName = input.get(DataComponents.CUSTOM_NAME);
+        if (customName == null || !(this.player instanceof ServerPlayer serverPlayer)) return false;
+        return this.itemName.equals(ClientLanguageNames.render(customName, serverPlayer.clientInformation().language()));
+    }
+
+    /**
+     * Vanilla's own anvil path (enchanting, combining) has the same two problems: a name box left untouched by a
+     * player in another language counts as a rename, and an unset box removes the name. Put the original name
+     * (rarity prefix, colour and the loot beam that follows it) back and refund the level vanilla charged for it.
+     */
+    @Inject(method = "createResult", at = @At("TAIL"))
+    private void simpleskills_keepUntouchedName(CallbackInfo ci) {
+        if (this.simpleskills$isPureRepair) return;
+        ItemStack input = this.inputSlots.getItem(0);
+        ItemStack output = this.resultSlots.getItem(0);
+        if (input.isEmpty() || output.isEmpty()) return;
+        Component originalName = input.get(DataComponents.CUSTOM_NAME);
+        if (originalName == null || originalName.equals(output.get(DataComponents.CUSTOM_NAME))) return;
+        if (!simpleskills$isUnchangedName(input)) return;
+
+        output.set(DataComponents.CUSTOM_NAME, originalName);
+        if (ItemStack.matches(output, input)) {
+            // The "rename" was the only change: there is nothing to make.
+            this.resultSlots.setItem(0, ItemStack.EMPTY);
+            this.cost.set(0);
+        } else {
+            this.cost.set(Math.max(1, this.cost.get() - 1));
+        }
+        this.broadcastChanges();
     }
 
     @Inject(method = "createResult", at = @At("TAIL"))

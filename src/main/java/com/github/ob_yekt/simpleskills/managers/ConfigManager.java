@@ -40,8 +40,6 @@ public class ConfigManager {
     private static final Map<String, Integer> SMELTING_CRAFTING_XP_MAP = new HashMap<>();
     private static JsonObject craftingMultipliersConfig = new JsonObject();
     private static final Set<String> CRAFTING_RECOVERY_BLACKLIST = new HashSet<>();
-    private static final Map<String, Integer> ALCHEMY_XP_MAP = new HashMap<>();
-    private static final Map<String, Float> ALCHEMY_MULTIPLIER_MAP = new HashMap<>();
     private static final Map<String, Integer> AGILITY_XP_MAP = new HashMap<>();
     private static final Map<String, Float> SMITHING_XP_MAP = new HashMap<>();
     private static final Map<String, Integer> FARMING_ACTION_XP_MAP = new HashMap<>();
@@ -73,8 +71,6 @@ public class ConfigManager {
             loadCraftingMultipliersConfig();
             loadCraftingRecoveryBlacklist();
             loadSmeltingCraftingXPConfig();
-            loadAlchemyXPConfig();
-            loadAlchemyMultiplierConfig();
             loadSmithingXPConfig();
             loadSmithingMultiplierConfig();
             loadFishingXPConfig();
@@ -95,17 +91,26 @@ public class ConfigManager {
         Path filePath = CONFIG_DIR.resolve("base_xp.json");
         try {
             JsonObject json = loadJsonFile(filePath, getDefaultBaseXPConfig());
+            JsonObject defaults = getDefaultBaseXPConfig();
+            boolean added = false;
             for (Skills skill : Skills.values()) {
                 String skillId = skill.getId();
-                if (json.has(skillId)) {
-                    int xp = json.get(skillId).getAsInt();
-                    if (xp >= 0) {
-                        BASE_XP_MAP.put(skill, xp);
-                    } else {
-                        Simpleskills.LOGGER.warn("Invalid XP value for skill {} in base_xp.json, using default", skillId);
-                    }
+                if (!json.has(skillId)) {
+                    // Skills added after the file was written (e.g. Summoning) get the default and are saved back.
+                    json.add(skillId, defaults.get(skillId).deepCopy());
+                    added = true;
+                    Simpleskills.LOGGER.info("Added missing skill {} to base_xp.json with the default XP", skillId);
+                }
+                int xp = json.get(skillId).getAsInt();
+                if (xp >= 0) {
+                    BASE_XP_MAP.put(skill, xp);
                 } else {
-                    Simpleskills.LOGGER.warn("Skill {} missing in base_xp.json, using default XP", skillId);
+                    Simpleskills.LOGGER.warn("Invalid XP value for skill {} in base_xp.json, using default", skillId);
+                }
+            }
+            if (added) {
+                try (FileWriter writer = new FileWriter(filePath.toFile())) {
+                    GSON.toJson(json, writer);
                 }
             }
         } catch (JsonSyntaxException e) {
@@ -216,6 +221,16 @@ public class ConfigManager {
         woodcutting.addProperty("count_all_tree_blocks", true);
         json.add("woodcutting", woodcutting);
 
+        // Summoning (shadow extraction, summons and Summoner spells), toggled in the O menu Summons tab.
+        JsonObject summons = new JsonObject();
+        summons.addProperty("enabled", true);
+        json.add("summons", summons);
+
+        // World Danger: rarity/level variants, mob powers and the danger HUD, toggled in the O menu Game tab.
+        JsonObject worldDanger = new JsonObject();
+        worldDanger.addProperty("enabled", true);
+        json.add("world_danger", worldDanger);
+
         // Global equipment level requirements. These values replace scattered per-item
         // defaults for vanilla and SimpleSkills equipment tiers, while legacy JSON files
         // remain available as fallbacks for third-party/custom items.
@@ -260,6 +275,8 @@ public class ConfigManager {
         specialWeapons.addProperty("trident", 30);
         specialWeapons.addProperty("abyssal_bow", 40);
         specialWeapons.addProperty("katana_ultimo_juramento", 40);
+        specialWeapons.addProperty("abyssal_king_sword", 45);
+        specialWeapons.addProperty("seraphic_blade", 50);
         level.add("special_weapons", specialWeapons);
 
         JsonObject specialArmor = new JsonObject();
@@ -1407,221 +1424,6 @@ public class ConfigManager {
         return json;
     }
 
-    /**
-     * Loads alchemy multiplier mappings from alchemy_multipliers.json.
-     */
-    private static void loadAlchemyMultiplierConfig() {
-        Path filePath = CONFIG_DIR.resolve("alchemy_multipliers.json");
-        try {
-            JsonObject json = loadJsonFile(filePath, getDefaultAlchemyMultiplierConfig());
-            var mappings = json.getAsJsonArray("multiplier_mappings");
-            ALCHEMY_MULTIPLIER_MAP.clear();
-            for (var element : mappings) {
-                JsonObject mapping = element.getAsJsonObject();
-                String levelRange = mapping.get("level_range").getAsString();
-                float multiplier = mapping.get("multiplier").getAsFloat();
-                if (multiplier < 0) {
-                    Simpleskills.LOGGER.warn("Invalid multiplier value {} for level range {} in alchemy_multipliers.json, skipping", multiplier, levelRange);
-                    continue;
-                }
-                ALCHEMY_MULTIPLIER_MAP.put(levelRange, multiplier);
-            }
-            Simpleskills.LOGGER.info("Loaded alchemy_multipliers.json");
-        } catch (JsonSyntaxException e) {
-            Simpleskills.LOGGER.error("JSON syntax error in alchemy_multipliers.json: {}", e.getMessage());
-        } catch (IOException e) {
-            Simpleskills.LOGGER.error("Error loading alchemy_multipliers.json: {}", e.getMessage());
-        }
-    }
-
-    /**
-     * Default alchemy multiplier configuration.
-     */
-    private static JsonObject getDefaultAlchemyMultiplierConfig() {
-        JsonObject json = new JsonObject();
-        JsonArray mappings = new JsonArray();
-        record AlchemyMultiplierMapping(String levelRange, float multiplier) {}
-        AlchemyMultiplierMapping[] defaults = {
-                new AlchemyMultiplierMapping("1-24", 1.00f),
-                new AlchemyMultiplierMapping("25-49", 1.25f),
-                new AlchemyMultiplierMapping("50-74", 1.50f),
-                new AlchemyMultiplierMapping("75-98", 1.75f),
-                new AlchemyMultiplierMapping("99-99", 3.00f)
-        };
-        for (AlchemyMultiplierMapping mapping : defaults) {
-            JsonObject entry = new JsonObject();
-            entry.addProperty("level_range", mapping.levelRange);
-            entry.addProperty("multiplier", mapping.multiplier);
-            mappings.add(entry);
-        }
-        json.add("multiplier_mappings", mappings);
-        return json;
-    }
-
-    /**
-     * Gets the multiplier for an alchemy level.
-     */
-    public static float getAlchemyMultiplier(int level) {
-        if (level >= 99) return ALCHEMY_MULTIPLIER_MAP.getOrDefault("99-99", 2.00f);
-        else if (level >= 75) return ALCHEMY_MULTIPLIER_MAP.getOrDefault("75-98", 1.75f);
-        else if (level >= 50) return ALCHEMY_MULTIPLIER_MAP.getOrDefault("50-74", 1.50f);
-        else if (level >= 25) return ALCHEMY_MULTIPLIER_MAP.getOrDefault("25-49", 1.25f);
-        else return ALCHEMY_MULTIPLIER_MAP.getOrDefault("1-24", 1.00f);
-    }
-
-    // Existing methods (unchanged, included for context)
-    private static void loadAlchemyXPConfig() {
-        Path filePath = CONFIG_DIR.resolve("alchemy_xp.json");
-        try {
-            JsonObject json = loadJsonFile(filePath, getDefaultAlchemyXPConfig());
-            var mappings = json.getAsJsonArray("alchemy_mappings");
-            ALCHEMY_XP_MAP.clear();
-            for (var element : mappings) {
-                JsonObject mapping = element.getAsJsonObject();
-                String potion = mapping.get("potion").getAsString();
-                int xp = mapping.get("xp").getAsInt();
-                if (xp < 0) {
-                    Simpleskills.LOGGER.warn("Invalid XP value {} for potion {} in alchemy_xp.json, skipping", xp, potion);
-                    continue;
-                }
-                ALCHEMY_XP_MAP.put(potion, xp);
-            }
-            Simpleskills.LOGGER.info("Loaded alchemy_xp.json");
-        } catch (JsonSyntaxException e) {
-            Simpleskills.LOGGER.error("JSON syntax error in alchemy_xp.json: {}", e.getMessage());
-        } catch (IOException e) {
-            Simpleskills.LOGGER.error("Error loading alchemy_xp.json: {}", e.getMessage());
-        }
-    }
-
-    public static int getAlchemyXP(String potionTranslationKey, Skills skill) {
-        return ALCHEMY_XP_MAP.getOrDefault(potionTranslationKey, getBaseXP(skill));
-    }
-
-    private static JsonObject getDefaultAlchemyXPConfig() {
-        JsonObject json = new JsonObject();
-        JsonArray mappings = new JsonArray();
-        record AlchemyMapping(String potion, int xp) {}
-        AlchemyMapping[] defaults = {
-                new AlchemyMapping("potion.minecraft.turtle_master", 2500),
-                new AlchemyMapping("potion.minecraft.long_turtle_master", 2600),
-                new AlchemyMapping("potion.minecraft.strong_turtle_master", 2900),
-                new AlchemyMapping("potion.minecraft.oozing", 2400),
-                new AlchemyMapping("potion.minecraft.wind_charged", 2250),
-                new AlchemyMapping("potion.minecraft.weaving", 2150),
-                new AlchemyMapping("potion.minecraft.slow_falling", 2000),
-                new AlchemyMapping("potion.minecraft.long_slow_falling", 2150),
-                new AlchemyMapping("potion.minecraft.invisibility", 1850),
-                new AlchemyMapping("potion.minecraft.long_invisibility", 2000),
-                new AlchemyMapping("potion.minecraft.regeneration", 1750),
-                new AlchemyMapping("potion.minecraft.long_regeneration", 1850),
-                new AlchemyMapping("potion.minecraft.strong_regeneration", 2150),
-                new AlchemyMapping("potion.minecraft.fire_resistance", 1600),
-                new AlchemyMapping("potion.minecraft.long_fire_resistance", 1750),
-                new AlchemyMapping("potion.minecraft.leaping", 1500),
-                new AlchemyMapping("potion.minecraft.long_leaping", 1600),
-                new AlchemyMapping("potion.minecraft.strong_leaping", 1900),
-                new AlchemyMapping("potion.minecraft.night_vision", 1400),
-                new AlchemyMapping("potion.minecraft.long_night_vision", 1500),
-                new AlchemyMapping("potion.minecraft.slowness", 1250),
-                new AlchemyMapping("potion.minecraft.long_slowness", 1400),
-                new AlchemyMapping("potion.minecraft.strong_slowness", 1600),
-                new AlchemyMapping("potion.minecraft.healing", 1150),
-                new AlchemyMapping("potion.minecraft.strong_healing", 1500),
-                new AlchemyMapping("potion.minecraft.harming", 1150),
-                new AlchemyMapping("potion.minecraft.strong_harming", 1500),
-                new AlchemyMapping("potion.minecraft.swiftness", 1150),
-                new AlchemyMapping("potion.minecraft.long_swiftness", 1250),
-                new AlchemyMapping("potion.minecraft.strong_swiftness", 1500),
-                new AlchemyMapping("potion.minecraft.poison", 1150),
-                new AlchemyMapping("potion.minecraft.long_poison", 1250),
-                new AlchemyMapping("potion.minecraft.strong_poison", 1500),
-                new AlchemyMapping("potion.minecraft.strength", 1150),
-                new AlchemyMapping("potion.minecraft.long_strength", 1250),
-                new AlchemyMapping("potion.minecraft.strong_strength", 1500),
-                new AlchemyMapping("splash_potion.minecraft.turtle_master", 2750),
-                new AlchemyMapping("splash_potion.minecraft.long_turtle_master", 2900),
-                new AlchemyMapping("splash_potion.minecraft.strong_turtle_master", 3150),
-                new AlchemyMapping("splash_potion.minecraft.oozing", 2600),
-                new AlchemyMapping("splash_potion.minecraft.wind_charged", 2500),
-                new AlchemyMapping("splash_potion.minecraft.weaving", 2400),
-                new AlchemyMapping("splash_potion.minecraft.slow_falling", 2250),
-                new AlchemyMapping("splash_potion.minecraft.long_slow_falling", 2400),
-                new AlchemyMapping("splash_potion.minecraft.invisibility", 2150),
-                new AlchemyMapping("splash_potion.minecraft.long_invisibility", 2250),
-                new AlchemyMapping("splash_potion.minecraft.regeneration", 2000),
-                new AlchemyMapping("splash_potion.minecraft.long_regeneration", 2150),
-                new AlchemyMapping("splash_potion.minecraft.strong_regeneration", 2400),
-                new AlchemyMapping("splash_potion.minecraft.fire_resistance", 1900),
-                new AlchemyMapping("splash_potion.minecraft.long_fire_resistance", 2000),
-                new AlchemyMapping("splash_potion.minecraft.leaping", 1750),
-                new AlchemyMapping("splash_potion.minecraft.long_leaping", 1900),
-                new AlchemyMapping("splash_potion.minecraft.strong_leaping", 2150),
-                new AlchemyMapping("splash_potion.minecraft.night_vision", 1600),
-                new AlchemyMapping("splash_potion.minecraft.long_night_vision", 1750),
-                new AlchemyMapping("splash_potion.minecraft.slowness", 1500),
-                new AlchemyMapping("splash_potion.minecraft.long_slowness", 1600),
-                new AlchemyMapping("splash_potion.minecraft.strong_slowness", 1900),
-                new AlchemyMapping("splash_potion.minecraft.healing", 1450),
-                new AlchemyMapping("splash_potion.minecraft.strong_healing", 1750),
-                new AlchemyMapping("splash_potion.minecraft.harming", 1450),
-                new AlchemyMapping("splash_potion.minecraft.strong_harming", 1750),
-                new AlchemyMapping("splash_potion.minecraft.swiftness", 1450),
-                new AlchemyMapping("splash_potion.minecraft.long_swiftness", 1500),
-                new AlchemyMapping("splash_potion.minecraft.strong_swiftness", 1750),
-                new AlchemyMapping("splash_potion.minecraft.poison", 1450),
-                new AlchemyMapping("splash_potion.minecraft.long_poison", 1500),
-                new AlchemyMapping("splash_potion.minecraft.strong_poison", 1750),
-                new AlchemyMapping("splash_potion.minecraft.strength", 1450),
-                new AlchemyMapping("splash_potion.minecraft.long_strength", 1500),
-                new AlchemyMapping("splash_potion.minecraft.strong_strength", 1750),
-                new AlchemyMapping("lingering_potion.minecraft.turtle_master", 3150),
-                new AlchemyMapping("lingering_potion.minecraft.long_turtle_master", 3250),
-                new AlchemyMapping("lingering_potion.minecraft.strong_turtle_master", 3500),
-                new AlchemyMapping("lingering_potion.minecraft.oozing", 3000),
-                new AlchemyMapping("lingering_potion.minecraft.wind_charged", 2900),
-                new AlchemyMapping("lingering_potion.minecraft.weaving", 2750),
-                new AlchemyMapping("lingering_potion.minecraft.slow_falling", 2600),
-                new AlchemyMapping("lingering_potion.minecraft.long_slow_falling", 2750),
-                new AlchemyMapping("lingering_potion.minecraft.invisibility", 2500),
-                new AlchemyMapping("lingering_potion.minecraft.long_invisibility", 2600),
-                new AlchemyMapping("lingering_potion.minecraft.regeneration", 2400),
-                new AlchemyMapping("lingering_potion.minecraft.long_regeneration", 2500),
-                new AlchemyMapping("lingering_potion.minecraft.strong_regeneration", 2750),
-                new AlchemyMapping("lingering_potion.minecraft.fire_resistance", 2250),
-                new AlchemyMapping("lingering_potion.minecraft.long_fire_resistance", 2400),
-                new AlchemyMapping("lingering_potion.minecraft.leaping", 2150),
-                new AlchemyMapping("lingering_potion.minecraft.long_leaping", 2250),
-                new AlchemyMapping("lingering_potion.minecraft.strong_leaping", 2500),
-                new AlchemyMapping("lingering_potion.minecraft.night_vision", 2000),
-                new AlchemyMapping("lingering_potion.minecraft.long_night_vision", 2150),
-                new AlchemyMapping("lingering_potion.minecraft.slowness", 1900),
-                new AlchemyMapping("lingering_potion.minecraft.long_slowness", 2000),
-                new AlchemyMapping("lingering_potion.minecraft.strong_slowness", 2250),
-                new AlchemyMapping("lingering_potion.minecraft.healing", 1750),
-                new AlchemyMapping("lingering_potion.minecraft.strong_healing", 2150),
-                new AlchemyMapping("lingering_potion.minecraft.harming", 1750),
-                new AlchemyMapping("lingering_potion.minecraft.strong_harming", 2150),
-                new AlchemyMapping("lingering_potion.minecraft.swiftness", 1750),
-                new AlchemyMapping("lingering_potion.minecraft.long_swiftness", 1850),
-                new AlchemyMapping("lingering_potion.minecraft.strong_swiftness", 2150),
-                new AlchemyMapping("lingering_potion.minecraft.poison", 1750),
-                new AlchemyMapping("lingering_potion.minecraft.long_poison", 1850),
-                new AlchemyMapping("lingering_potion.minecraft.strong_poison", 2150),
-                new AlchemyMapping("lingering_potion.minecraft.strength", 1750),
-                new AlchemyMapping("lingering_potion.minecraft.long_strength", 1850),
-                new AlchemyMapping("lingering_potion.minecraft.strong_strength", 2150)
-        };
-        for (AlchemyMapping mapping : defaults) {
-            JsonObject entry = new JsonObject();
-            entry.addProperty("potion", mapping.potion);
-            entry.addProperty("xp", mapping.xp);
-            mappings.add(entry);
-        }
-        json.add("alchemy_mappings", mappings);
-        return json;
-    }
-
 /**
  * Default tool requirements configuration.
  */
@@ -1797,6 +1599,8 @@ private static JsonObject getDefaultArmorRequirements() {
                 new WeaponRequirement("simpleskills:crimson_crystal_sword", "SLAYING", 40),
 
                 // Unique / Misc Weapons
+                new WeaponRequirement("simpleskills:abyssal_king_sword", "SLAYING", 45),
+                new WeaponRequirement("simpleskills:seraphic_blade", "SLAYING", 50),
 
                 // Ranged Weapons (grouped separately)
                 new WeaponRequirement("minecraft:bow", "RANGED", 0),
@@ -2254,7 +2058,7 @@ private static JsonObject getDefaultArmorRequirements() {
     }
 
     private static boolean isSlayingWeaponPath(String path) {
-        return path.equals("sword") || path.endsWith("_sword") || path.contains("katana");
+        return path.equals("sword") || path.endsWith("_sword") || path.endsWith("_blade") || path.contains("katana");
     }
 
     private static boolean isRangedWeaponPath(String path) {
@@ -2439,6 +2243,25 @@ private static JsonObject getDefaultArmorRequirements() {
         }
     }
 
+    /** Whether shadow extraction, summons and Summoner spells are available (O menu > Summons). */
+    public static boolean isSummonsEnabled() {
+        return sectionFlag("summons", "enabled");
+    }
+
+    /** Whether natural mobs roll rarity, level and powers near players (O menu > Game). */
+    public static boolean isWorldDangerEnabled() {
+        return sectionFlag("world_danger", "enabled");
+    }
+
+    private static boolean sectionFlag(String section, String key) {
+        try {
+            JsonObject object = featureConfig == null ? null : featureConfig.getAsJsonObject(section);
+            return object == null || !object.has(key) || object.get(key).getAsBoolean();
+        } catch (RuntimeException ignored) {
+            return true;
+        }
+    }
+
     /** Global passive Defense XP earned for each armor piece per 100 blocks walked. */
     public static double getDefenseWalkingXpPer100BlocksPerArmorPiece() {
         try {
@@ -2491,7 +2314,7 @@ private static JsonObject getDefaultArmorRequirements() {
             if (featureConfig == null || featureConfig.size() == 0) {
                 featureConfig = getDefaultFeatureConfig();
             }
-            for (String section : List.of("woodcutting", "level", "game", "defense")) {
+            for (String section : List.of("woodcutting", "level", "game", "defense", "summons", "world_danger")) {
                 if (incoming.has(section) && incoming.get(section).isJsonObject()) {
                     featureConfig.add(section, incoming.getAsJsonObject(section).deepCopy());
                 }
@@ -2504,7 +2327,7 @@ private static JsonObject getDefaultArmorRequirements() {
     /** Returns the server-wide Woodcutting, Level, Game and Defense settings for the O menu. */
     public static JsonObject getEquipmentSettingsSnapshot() {
         JsonObject snapshot = new JsonObject();
-        for (String section : List.of("woodcutting", "level", "game", "defense")) {
+        for (String section : List.of("woodcutting", "level", "game", "defense", "summons", "world_danger")) {
             JsonObject value = featureConfig != null && featureConfig.has(section)
                     && featureConfig.get(section).isJsonObject()
                     ? featureConfig.getAsJsonObject(section) : new JsonObject();
@@ -2531,6 +2354,17 @@ private static JsonObject getDefaultArmorRequirements() {
                     && incomingWoodcutting.getAsJsonPrimitive("count_all_tree_blocks").isBoolean()) {
                 targetWoodcutting.addProperty("count_all_tree_blocks",
                         incomingWoodcutting.get("count_all_tree_blocks").getAsBoolean());
+            }
+
+            for (String section : List.of("summons", "world_danger")) {
+                JsonObject target = featureConfig.has(section) && featureConfig.get(section).isJsonObject()
+                        ? featureConfig.getAsJsonObject(section) : null;
+                JsonObject source = incoming.has(section) && incoming.get(section).isJsonObject()
+                        ? incoming.getAsJsonObject(section) : null;
+                if (target != null && source != null && source.has("enabled") && source.get("enabled").isJsonPrimitive()
+                        && source.getAsJsonPrimitive("enabled").isBoolean()) {
+                    target.addProperty("enabled", source.get("enabled").getAsBoolean());
+                }
             }
 
             JsonObject targetDefense = featureConfig.getAsJsonObject("defense");
