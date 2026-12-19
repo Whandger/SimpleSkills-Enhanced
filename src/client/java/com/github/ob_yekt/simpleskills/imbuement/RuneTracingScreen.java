@@ -24,9 +24,9 @@ import net.minecraft.world.item.Items;
 public final class RuneTracingScreen extends Screen {
     private static final int CANVAS_W = 340;
     private static final int CANVAS_H = 206;
-    private static final float SWORD_SCALE = 20.0F;
-    private static final double GLYPH_HX = 44.0;
-    private static final double GLYPH_HY = 64.0;
+    private static final float SWORD_SCALE = 30.0F;
+    private static final double GLYPH_HX = 34.0;
+    private static final double GLYPH_HY = 46.0;
     private static final double SAMPLE_STEP = 2.0;
     private static final double GRAB_RADIUS = 13.0;
     private static final double FOLLOW_RADIUS = 13.0;
@@ -80,14 +80,23 @@ public final class RuneTracingScreen extends Screen {
         this.runeInvSlot = runeInvSlot;
         this.rune = rune;
         this.color = rune.family().color();
+        // The glyph lies along the blade: x towards the tip, y across the blade (upper edge).
+        double ax = RunicGui.BLADE_TIP_X - RunicGui.BLADE_START_X;
+        double ay = RunicGui.BLADE_TIP_Y - RunicGui.BLADE_START_Y;
+        double alen = Math.sqrt(ax * ax + ay * ay);
+        ax /= alen;
+        ay /= alen;
+        double bx = ay;
+        double by = -ax;
+        if (by > 0) { bx = -bx; by = -by; }
         for (double[] stroke : RuneGlyphs.strokes(rune.family())) {
             List<Double> pts = new ArrayList<>();
             double length = 0.0;
             for (int i = 0; i + 3 < stroke.length; i += 2) {
-                double x0 = stroke[i] * GLYPH_HX;
-                double y0 = -stroke[i + 1] * GLYPH_HY;
-                double x1 = stroke[i + 2] * GLYPH_HX;
-                double y1 = -stroke[i + 3] * GLYPH_HY;
+                double x0 = ax * stroke[i] * GLYPH_HX + bx * stroke[i + 1] * GLYPH_HY;
+                double y0 = ay * stroke[i] * GLYPH_HX + by * stroke[i + 1] * GLYPH_HY;
+                double x1 = ax * stroke[i + 2] * GLYPH_HX + bx * stroke[i + 3] * GLYPH_HY;
+                double y1 = ay * stroke[i + 2] * GLYPH_HX + by * stroke[i + 3] * GLYPH_HY;
                 double seg = Math.hypot(x1 - x0, y1 - y0);
                 int n = Math.max(1, (int) Math.ceil(seg / SAMPLE_STEP));
                 for (int k = (i == 0 ? 0 : 1); k <= n; k++) {
@@ -170,20 +179,15 @@ public final class RuneTracingScreen extends Screen {
         for (int gx = x0 + 10; gx < x1; gx += 20) g.fill(gx, y0, gx + 1, y1, 0x14FFFFFF);
         for (int gy = y0 + 13; gy < y1; gy += 20) g.fill(x0, gy, x1, gy + 1, 0x14FFFFFF);
 
-        // The sword, up close and horizontal, with the chosen place in the middle.
+        // The player's own sword, up close (pixel-sharp, as in the inventory), with the chosen place in the middle.
         g.enableScissor(x0, y0, x1, y1);
         g.pose().pushMatrix();
         g.pose().translate((float) cx(), (float) cy());
-        g.pose().rotate((float) (Math.PI / 4.0));
         g.pose().scale(SWORD_SCALE, SWORD_SCALE);
         double along = SwordEngravingRenderer.positionAlong(position);
         g.pose().translate((float) -RunicGui.bladeX(along), (float) -RunicGui.bladeY(along));
         g.item(sword, 0, 0);
         g.pose().popMatrix();
-
-        // Warm light where the magic touches the steel.
-        float heat = (float) (tracedLength() / Math.max(1.0, totalLength));
-        g.fill(x0, (int) cy() - 34, x1, (int) cy() + 34, RunicGui.argb(color, 0.05F + 0.08F * heat));
 
         drawPath(g, time);
         drawSparks(g, now);
@@ -206,8 +210,9 @@ public final class RuneTracingScreen extends Screen {
                 double x = sampleX(s, i);
                 double y = sampleY(s, i);
                 boolean current = s == strokeIndex;
-                int alpha = current ? 0xC0 : 0x55;
-                g.fill((int) x - 1, (int) y - 1, (int) x + 1, (int) y + 1, (alpha << 24) | 0xE9CF7A);
+                int alpha = current ? 0xE0 : 0x70;
+                g.fill((int) x - 2, (int) y - 2, (int) x + 2, (int) y + 2, ((alpha / 2) << 24) | 0x0A0806);
+                g.fill((int) x - 1, (int) y - 1, (int) x + 1, (int) y + 1, (alpha << 24) | 0xFFE9A0);
             }
             // Traced part: hot rune colour.
             for (int i = 1; i <= doneTo && i < n; i++) {

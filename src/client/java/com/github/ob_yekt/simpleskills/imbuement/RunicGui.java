@@ -5,10 +5,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 /** Small 2D drawing helpers for the Rune Table and the tracing minigame. */
 final class RunicGui {
     /** Blade of a vanilla-shaped sword sprite, in texels: from the hilt to the tip. */
-    static final double BLADE_START_X = 5.4;
-    static final double BLADE_START_Y = 10.6;
-    static final double BLADE_TIP_X = 15.0;
-    static final double BLADE_TIP_Y = 0.9;
+    static final double BLADE_START_X = 7.2;
+    static final double BLADE_START_Y = 8.8;
+    static final double BLADE_TIP_X = 15.3;
+    static final double BLADE_TIP_Y = 0.7;
 
     private RunicGui() {}
 
