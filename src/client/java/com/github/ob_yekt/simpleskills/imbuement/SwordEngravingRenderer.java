@@ -365,9 +365,9 @@ public final class SwordEngravingRenderer {
                     double life = frac(k * 1.3 + hash(i, 32));
                     Vec3 p = point(center, axis, across, (hash(i, 33) - 0.5) * hx * 3.0 - life * hx * 0.8,
                             hy * (0.3 + life * 3.2), z);
-                    float k = (float) life;
-                    square(m, out, p, stroke * (1.0 - life * 0.5), mix(0.976F, 0.835F, k), mix(0.835F, 0.443F, k),
-                            mix(0.267F, 0.204F, k), (float) ((1.0 - life) * strength));
+                    float age = (float) life;
+                    square(m, out, p, stroke * (1.0 - life * 0.5), mix(0.976F, 0.835F, age), mix(0.835F, 0.443F, age),
+                            mix(0.267F, 0.204F, age), (float) ((1.0 - life) * strength));
                 }
             }
             case FROST -> {
