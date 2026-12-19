@@ -17,12 +17,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Draws the sword a player is engraving lying on the Rune Table. While the rune is being drawn, the sword
+ * Draws the sword resting on the Rune Table. While the rune is being drawn, the sword
  * rises a little, a magic circle turns on the table and the new rune glows above the chosen place.
  */
 public final class RunicTableRenderer implements BlockEntityRenderer<RunicTableBlockEntity, RunicTableRenderer.TableRenderState> {
@@ -43,18 +44,25 @@ public final class RunicTableRenderer implements BlockEntityRenderer<RunicTableB
                                    Vec3 cameraPosition, @Nullable ModelFeatureRenderer.CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(blockEntity, state, partialTick, cameraPosition, breakProgress);
         BlockPos pos = blockEntity.getBlockPos();
+        ItemStack sword = blockEntity.sword();
+        long now = Util.getMillis();
+        if (!ItemStack.isSameItemSameComponents(sword, blockEntity.renderedSword)) {
+            // A sword was just laid down (or engraved): let it settle onto the table again only when it is new.
+            if (!ItemStack.isSameItem(sword, blockEntity.renderedSword)) blockEntity.renderedSince = now;
+            blockEntity.renderedSword = sword.copy();
+        }
         RunicTableDisplays.Display display = RunicTableDisplays.get(pos);
-        state.visible = display != null;
-        if (display == null) {
+        state.visible = !sword.isEmpty();
+        if (sword.isEmpty()) {
             state.item.clear();
             return;
         }
-        state.mode = display.mode();
-        state.rune = display.rune();
-        state.position = display.position();
-        state.sinceChange = (Util.getMillis() - display.changedAt()) / 1000.0F;
-        state.sincePlaced = (Util.getMillis() - display.placedAt()) / 1000.0F;
-        state.time = Util.getMillis() / 1000.0F;
+        state.mode = display == null ? RunicTablePayload.MODE_RESTING : display.mode();
+        state.rune = display == null ? null : display.rune();
+        state.position = display == null ? -1 : display.position();
+        state.sinceChange = display == null ? 10.0F : (now - display.changedAt()) / 1000.0F;
+        state.sincePlaced = (now - blockEntity.renderedSince) / 1000.0F;
+        state.time = now / 1000.0F;
         if (blockEntity.getLevel() != null) {
             BlockPos above = pos.above();
             state.topLight = LightCoordsUtil.pack(
@@ -63,7 +71,7 @@ public final class RunicTableRenderer implements BlockEntityRenderer<RunicTableB
         } else {
             state.topLight = FULL_BRIGHT;
         }
-        itemModelResolver.updateForTopItem(state.item, display.sword(), ItemDisplayContext.FIXED,
+        itemModelResolver.updateForTopItem(state.item, sword, ItemDisplayContext.FIXED,
                 blockEntity.getLevel(), null, (int) pos.asLong());
     }
 
