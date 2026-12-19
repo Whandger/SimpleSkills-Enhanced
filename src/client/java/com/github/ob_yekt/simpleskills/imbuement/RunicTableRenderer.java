@@ -52,9 +52,9 @@ public final class RunicTableRenderer implements BlockEntityRenderer<RunicTableB
         state.mode = display.mode();
         state.rune = display.rune();
         state.position = display.position();
-        state.sinceChange = (Util.getMillis() - display.changedAt()) / 1000.0F;
-        state.sincePlaced = (Util.getMillis() - display.placedAt()) / 1000.0F;
-        state.time = Util.getMillis() / 1000.0F;
+        state.sinceChange = (RunicTime.millis() - display.changedAt()) / 1000.0F;
+        state.sincePlaced = (RunicTime.millis() - display.placedAt()) / 1000.0F;
+        state.time = RunicTime.millis() / 1000.0F;
         if (blockEntity.getLevel() != null) {
             BlockPos above = pos.above();
             state.topLight = LightCoordsUtil.pack(

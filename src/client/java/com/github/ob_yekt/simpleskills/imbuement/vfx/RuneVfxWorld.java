@@ -1,6 +1,7 @@
 package com.github.ob_yekt.simpleskills.imbuement.vfx;
 
 import com.github.ob_yekt.simpleskills.imbuement.RuneType;
+import com.github.ob_yekt.simpleskills.imbuement.RunicTime;
 import com.github.ob_yekt.simpleskills.imbuement.RunicVfxPayload;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -42,18 +43,18 @@ public final class RuneVfxWorld {
         for (int i = 0; i < points.length; i++) {
             points[i] = new Vec3(raw[i * 3], raw[i * 3 + 1], raw[i * 3 + 2]);
         }
-        long seed = Util.getMillis() * 31L + payload.rune() * 7919L + points.length;
+        long seed = RunicTime.millis() * 31L + payload.rune() * 7919L + points.length;
         RuneFx probe = new RuneFx(payload.kind(), type, payload.stage(), payload.follow(), points, payload.params(),
-                Util.getMillis(), 1, seed);
+                RunicTime.millis(), 1, seed);
         int life = RuneVfxEffects.life(probe);
         RuneFx fx = new RuneFx(payload.kind(), type, payload.stage(), payload.follow(), points, payload.params(),
-                Util.getMillis(), life, seed);
+                RunicTime.millis(), life, seed);
         if (ACTIVE.size() >= MAX_ACTIVE) ACTIVE.remove(0);
         ACTIVE.add(fx);
     }
 
     static double age(RuneFx fx) {
-        return (Util.getMillis() - fx.startMs) / MS_PER_TICK;
+        return (RunicTime.millis() - fx.startMs) / MS_PER_TICK;
     }
 
     static Vec3 followPosition(RuneFx fx, float partialTick) {

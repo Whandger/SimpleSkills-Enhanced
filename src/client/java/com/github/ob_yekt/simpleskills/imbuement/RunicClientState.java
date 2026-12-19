@@ -27,7 +27,7 @@ public final class RunicClientState {
         if (payload == null || payload.json() == null) return;
         try {
             JsonObject root = JsonParser.parseString(payload.json()).getAsJsonObject();
-            long now = Util.getMillis();
+            long now = RunicTime.millis();
             if (root.has("slots") && root.get("slots").isJsonArray()) {
                 JsonArray array = root.getAsJsonArray("slots");
                 int[] table = new int[array.size()];
@@ -85,7 +85,7 @@ public final class RunicClientState {
 
     public static long remainingMs(RuneType type) {
         long[] cooldown = type == null ? null : COOLDOWNS.get(type.id());
-        return cooldown == null ? 0L : Math.max(0L, cooldown[0] - Util.getMillis());
+        return cooldown == null ? 0L : Math.max(0L, cooldown[0] - RunicTime.millis());
     }
 
     public static long totalMs(RuneType type) {
@@ -97,7 +97,7 @@ public final class RunicClientState {
     public static long msSinceReady(RuneType type) {
         long[] cooldown = type == null ? null : COOLDOWNS.get(type.id());
         if (cooldown == null) return -1L;
-        long since = Util.getMillis() - cooldown[0];
+        long since = RunicTime.millis() - cooldown[0];
         return since >= 0L ? since : -1L;
     }
 
@@ -121,6 +121,6 @@ public final class RunicClientState {
     /** Milliseconds since this rune was activated, or -1. */
     public static long msSinceActivated(RuneType type) {
         if (type == null || !type.id().equals(activatedId)) return -1L;
-        return Util.getMillis() - activatedAt;
+        return RunicTime.millis() - activatedAt;
     }
 }

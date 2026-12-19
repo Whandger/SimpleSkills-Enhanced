@@ -30,6 +30,17 @@ loom {
     }
 }
 
+fabricApi {
+    // Recording run only (branch rune-legacy-video): plays the Runic Imbuement in a real client and saves frames.
+    configureTests {
+        createSourceSet = true
+        modId = "simpleskills-gametest"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}
+
 dependencies {
     // Minecraft
     minecraft "com.mojang:minecraft:${project.minecraft_version}"

@@ -263,7 +263,7 @@ public final class RunicImbuementScreen extends Screen {
         g.fill(x0 - 1, y0 - 1, x1 + 1, y1 + 1, GOLD_DARK);
         RunicGui.stone(g, RunicGui.STAGE_STONE, x0, y0, x1, y1, 0xC0080706);
         RunicGui.brackets(g, x0 - 3, y0 - 3, x1 + 3, y1 + 3, 12, GOLD);
-        double time = Util.getMillis() / 1000.0;
+        double time = RunicTime.millis() / 1000.0;
         // Faint rotating circle behind the sword.
         int cx = (x0 + x1) / 2;
         int cy = (y0 + y1) / 2;

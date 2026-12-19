@@ -31,7 +31,7 @@ public final class RunicTableDisplays {
         RuneType[] types = RuneType.values();
         RuneType rune = payload.rune() >= 0 && payload.rune() < types.length ? types[payload.rune()] : null;
         Display previous = DISPLAYS.get(pos);
-        long now = Util.getMillis();
+        long now = RunicTime.millis();
         long placedAt = previous != null && ItemStack.isSameItem(previous.sword(), payload.sword()) ? previous.placedAt() : now;
         long changedAt = previous != null && previous.mode() == payload.mode() ? previous.changedAt() : now;
         DISPLAYS.put(pos, new Display(payload.sword(), payload.position(), rune, payload.mode(), changedAt, placedAt));

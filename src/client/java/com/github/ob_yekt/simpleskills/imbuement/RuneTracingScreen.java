@@ -123,7 +123,7 @@ public final class RuneTracingScreen extends Screen {
         left = (width - CANVAS_W) / 2;
         top = (height - CANVAS_H) / 2 - 10;
         if (openedAt == 0L) {
-            openedAt = Util.getMillis();
+            openedAt = RunicTime.millis();
             if (ClientPlayNetworking.canSend(RunicActionPayload.TYPE)) {
                 ClientPlayNetworking.send(new RunicActionPayload(RunicActionPayload.TABLE_TRACE, swordSlot, position, runeInvSlot));
             }
@@ -162,7 +162,7 @@ public final class RuneTracingScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(g, mouseX, mouseY, partialTick);
-        long now = Util.getMillis();
+        long now = RunicTime.millis();
         double time = (now - openedAt) / 1000.0;
 
         // Frame.
@@ -207,7 +207,7 @@ public final class RuneTracingScreen extends Screen {
 
     private void drawPath(GuiGraphicsExtractor g, double time) {
         boolean done = finished();
-        float flash = done && finishedAt > 0 ? (float) Math.max(0.0, 1.0 - (Util.getMillis() - finishedAt) / 900.0) : 0.0F;
+        float flash = done && finishedAt > 0 ? (float) Math.max(0.0, 1.0 - (RunicTime.millis() - finishedAt) / 900.0) : 0.0F;
         for (int s = 0; s < strokes.size(); s++) {
             int n = sampleCount(s);
             boolean complete = done || s < strokeIndex;
@@ -295,7 +295,7 @@ public final class RuneTracingScreen extends Screen {
 
     /** The finish: radial golden rays and a flash from the centre of the rune, as in the reference. */
     private void drawBurst(GuiGraphicsExtractor g, float flash, double time) {
-        double age = finishedAt > 0 ? (Util.getMillis() - finishedAt) / 1000.0 : 1.0;
+        double age = finishedAt > 0 ? (RunicTime.millis() - finishedAt) / 1000.0 : 1.0;
         float fade = (float) Math.max(0.0, 1.0 - age / 1.1);
         if (fade <= 0.0F) return;
         double cx = cx(), cy = cy();
@@ -320,6 +320,20 @@ public final class RuneTracingScreen extends Screen {
     }
 
     private void drawWand(GuiGraphicsExtractor g, int mouseX, int mouseY, long now) {
+        if (RunicTime.override >= 0L) {
+            // Recording only: screenshots do not include the system cursor, so draw an arrow like it.
+            int[][] rows = {{0, 1}, {0, 2}, {0, 3}, {0, 4}, {0, 5}, {0, 6}, {0, 7}, {0, 8}, {0, 9}, {0, 10}, {0, 7}, {3, 2}, {4, 2}, {5, 2}};
+            for (int i = 0; i < 11; i++) {
+                int w = Math.min(i + 1, 7);
+                if (i >= 8) w = 3;
+                g.fill(mouseX - 1, mouseY + i - 1, mouseX + w + 1, mouseY + i + 2, 0xFF000000);
+            }
+            for (int i = 0; i < 11; i++) {
+                int w = Math.min(i, 6);
+                if (i >= 8) w = 2;
+                g.fill(mouseX, mouseY + i, mouseX + w, mouseY + i + 1, 0xFFFFFFFF);
+            }
+        }
         // The cursor itself is the pen, as in the reference: only a golden glow at its tip while tracing.
         if (!tracing) return;
         float pulse = (float) (0.75 + 0.25 * Math.sin(now / 60.0));
@@ -430,7 +444,7 @@ public final class RuneTracingScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        tickState(Util.getMillis());
+        tickState(RunicTime.millis());
     }
 
     private void tickState(long now) {
@@ -448,7 +462,7 @@ public final class RuneTracingScreen extends Screen {
     }
 
     private void addSparks(double x, double y, int count, int rgb, double speed) {
-        long now = Util.getMillis();
+        long now = RunicTime.millis();
         for (int i = 0; i < count && sparks.size() < 220; i++) {
             double ang = random.nextDouble() * Math.PI * 2;
             double v = speed * (0.3 + random.nextDouble());
@@ -495,7 +509,7 @@ public final class RuneTracingScreen extends Screen {
         progress = 0.0;
         tracing = false;
         if (finished()) {
-            finishedAt = Util.getMillis();
+            finishedAt = RunicTime.millis();
             play(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.1F, 1.0F);
             play(SoundEvents.ENCHANTMENT_TABLE_USE, 1.0F, 1.0F);
             for (int s = 0; s < strokes.size(); s++) {
@@ -508,12 +522,12 @@ public final class RuneTracingScreen extends Screen {
 
     private void falter(double mx, double my) {
         tracing = false;
-        falterAt = Util.getMillis();
+        falterAt = RunicTime.millis();
         stability = Math.max(0.0F, stability - 0.25F);
         addSparks(mx, my, 16, 0xFF5040, 1.3);
         play(SoundEvents.AMETHYST_BLOCK_BREAK, 0.7F, 0.9F);
         if (stability <= 0.001F) {
-            failedAt = Util.getMillis();
+            failedAt = RunicTime.millis();
             play(SoundEvents.GLASS_BREAK, 0.8F, 0.8F);
         }
     }

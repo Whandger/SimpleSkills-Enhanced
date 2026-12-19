@@ -93,7 +93,7 @@ public final class SwordEngravingRenderer {
         double halfWide = Math.min(0.050, length * 0.07);
         double halfTall = halfWide * 1.09;
         double stroke = Math.max(0.008, halfWide * 0.25);
-        double time = Util.getMillis() / 1000.0;
+        double time = RunicTime.millis() / 1000.0;
 
         for (int i = 0; i < SwordRunes.MAX_SLOTS && i < pending.slots().size(); i++) {
             RuneType type = pending.slots().get(i);

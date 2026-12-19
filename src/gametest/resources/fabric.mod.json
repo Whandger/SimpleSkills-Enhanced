@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "simpleskills-gametest",
+  "version": "1.0.0",
+  "name": "Rune Legacy recording test",
+  "environment": "client",
+  "license": "Apache-2.0",
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "com.github.ob_yekt.simpleskills.gametest.RuneRecordingTest"
+    ]
+  },
+  "depends": {
+    "simpleskills": "*"
+  }
+}
