@@ -50,7 +50,7 @@ jobs:
             fi
           done
           code=0; wait $pid || code=$?
-          tail -120 /tmp/gradle.log
+          grep -E -A3 "error:|What went wrong" /tmp/gradle.log | head -80; tail -30 /tmp/gradle.log
           exit $code
       - name: make the video
         if: always()
