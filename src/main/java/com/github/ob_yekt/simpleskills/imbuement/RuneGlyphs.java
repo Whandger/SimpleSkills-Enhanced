@@ -15,11 +15,11 @@ public final class RuneGlyphs {
                 {-0.45, -1.0, -0.45, 1.0},
                 {-0.45, 0.30, 0.55, 0.95},
                 {-0.45, -0.30, 0.55, 0.35}};
-        // Frost: Haegl, two stems joined by one slanted bar.
+        // Frost: Haegl, two stems joined by one bar, as in the reference GIF.
         GLYPHS[RuneFamily.FROST.ordinal()] = new double[][]{
                 {-0.6, 1.0, -0.6, -1.0},
                 {0.6, 1.0, 0.6, -1.0},
-                {-0.6, 0.18, 0.6, -0.18}};
+                {-0.6, 0.0, 0.6, 0.0}};
         // Arcane: Othala, a diamond whose legs cross at the bottom.
         GLYPHS[RuneFamily.ARCANE.ordinal()] = new double[][]{
                 {-0.6, -1.0, 0.5, 0.15, 0.0, 1.0, -0.5, 0.15, 0.6, -1.0}};
@@ -27,9 +27,9 @@ public final class RuneGlyphs {
         GLYPHS[RuneFamily.NATURE.ordinal()] = new double[][]{
                 {-0.5, -1.0, -0.5, 1.0},
                 {-0.5, 1.0, 0.5, 0.5, -0.5, 0.0, 0.5, -0.5, -0.5, -1.0}};
-        // Lightning: Sowilo, the bolt.
+        // Lightning: Sowilo, a sharp S of three slanted strokes, as in the reference GIF.
         GLYPHS[RuneFamily.LIGHTNING.ordinal()] = new double[][]{
-                {0.45, 1.0, -0.4, 0.1, 0.4, 0.1, -0.45, -1.0}};
+                {0.5, 1.0, -0.5, 0.35, 0.5, -0.35, -0.5, -1.0}};
         // Blood: Thurisaz, a stem with a thorn.
         GLYPHS[RuneFamily.BLOOD.ordinal()] = new double[][]{
                 {-0.4, 1.0, -0.4, -1.0},

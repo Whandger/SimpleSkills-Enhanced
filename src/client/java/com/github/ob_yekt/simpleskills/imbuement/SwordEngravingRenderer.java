@@ -88,10 +88,11 @@ public final class SwordEngravingRenderer {
         double centerZ = (info.bounds().minZ() + info.bounds().maxZ()) * 0.5;
         double face = Math.max(0.02, info.halfDepth() - 0.0025);
 
-        // Measured on the reference GIF: bold letters about 1.65 texels long on the blade and 1.3 texels wide.
-        double halfWide = Math.min(0.040, length * 0.056);
-        double halfTall = halfWide * 1.3;
-        double stroke = Math.max(0.009, halfWide * 0.5);
+        // Measured letter by letter on the reference GIF: about 1.75 texels long on the blade, 0.9 wide, with
+        // strokes about a sixth of a texel thick.
+        double halfWide = Math.min(0.050, length * 0.07);
+        double halfTall = halfWide * 1.09;
+        double stroke = Math.max(0.008, halfWide * 0.25);
         double time = Util.getMillis() / 1000.0;
 
         for (int i = 0; i < SwordRunes.MAX_SLOTS && i < pending.slots().size(); i++) {
@@ -129,11 +130,14 @@ public final class SwordEngravingRenderer {
                             continue;
                         }
                         // Thin dark rim (so the letter reads on light blades), the colour, then the hot core.
-                        strip(matrix, out, a0, b0, stroke * 1.4, 0.05F, 0.04F, 0.06F, 0.35F * look.alpha);
+                        if (look.glow <= 0.0F) {
+                            // Only the grey engraving gets a faint groove; lit letters are pure light, as in the GIF.
+                            strip(matrix, out, a0, b0, stroke * 1.5, 0.05F, 0.04F, 0.06F, 0.3F * look.alpha);
+                        }
                         strip(matrix, out, a1, b1, stroke, look.r, look.g, look.b, look.alpha);
                         if (look.heat > 0.0F) {
-                            strip(matrix, out, a2, b2, stroke * 0.42,
-                                    mix(look.r, 1.0F, 0.35F), mix(look.g, 1.0F, 0.35F), mix(look.b, 1.0F, 0.35F),
+                            strip(matrix, out, a2, b2, stroke * 0.6,
+                                    mix(look.r, 1.0F, 0.22F), mix(look.g, 1.0F, 0.22F), mix(look.b, 1.0F, 0.22F),
                                     look.alpha * look.heat);
                         }
                     }
@@ -251,7 +255,7 @@ public final class SwordEngravingRenderer {
                 long tick = (long) Math.floor(time * 12.0);
                 for (int arc = 0; arc < 3; arc++) {
                     int seed = (int) (tick * 7 + arc * 131);
-                    if (hash(seed, 6) < 0.35) continue; // the crackle comes and goes
+                    if (hash(seed, 6) < 0.7) continue; // the crackle comes and goes
                     double ang = hash(seed, 7) * Math.PI * 2;
                     Vec3 prev = point(center, axis, across, Math.cos(ang) * hx * 0.6, Math.sin(ang) * hy * 0.6, z);
                     double reach = hy * (0.9 + hash(seed, 8) * 0.8);
