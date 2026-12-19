@@ -74,11 +74,16 @@ public final class SwordEngravingRenderer {
         if (pending == null) return;
         ItemGeometryInfo info = RuneEquipmentVfxRenderer.swordGeometry(state);
         if (info == null) return;
+        // Matter pass (normal blending) keeps the rune's own colour readable on light blades;
+        // the glow pass (additive) only adds the halo around it.
+        collector.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, vertices) ->
+                draw(pose.pose(), vertices, info, pending, false));
         collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vertices) ->
-                draw(pose.pose(), vertices, info, pending));
+                draw(pose.pose(), vertices, info, pending, true));
     }
 
-    private static void draw(Matrix4fc matrix, VertexConsumer out, ItemGeometryInfo info, Pending pending) {
+    private static void draw(Matrix4fc matrix, VertexConsumer out, ItemGeometryInfo info, Pending pending,
+                             boolean glowPass) {
         Vec3 start = info.bladeStart();
         Vec3 tip = info.bladeTip();
         Vec3 axis = new Vec3(tip.x - start.x, tip.y - start.y, 0.0);
@@ -102,19 +107,30 @@ public final class SwordEngravingRenderer {
             Vec3 center = new Vec3(start.x + axis.x * length * t, start.y + axis.y * length * t, centerZ);
             RuneType type = i < pending.slots().size() ? pending.slots().get(i) : null;
             if (type == null) {
-                drawEmptySocket(matrix, out, center, axis, across, halfLong * 0.35, face);
+                if (!glowPass) drawEmptySocket(matrix, out, center, axis, across, halfLong * 0.35, face);
                 continue;
             }
             Appearance look = appearance(type, time);
             double hl = halfLong * look.scale;
             double hw = halfWide * look.scale;
             for (double side : new double[]{face, -face}) {
+                double out1 = side + Math.copySign(0.0008, side);
                 for (double[] seg : GLYPHS[type.family().ordinal()]) {
-                    Vec3 a = point(center, axis, across, seg[0] * hl, seg[1] * hw, side);
-                    Vec3 b = point(center, axis, across, seg[2] * hl, seg[3] * hw, side);
-                    if (look.glow > 0.0F) {
-                        strip(matrix, out, a, b, stroke * 2.6, look.r, look.g, look.b, look.alpha * look.glow);
+                    if (glowPass) {
+                        if (look.glow > 0.0F) {
+                            Vec3 a = point(center, axis, across, seg[0] * hl, seg[1] * hw, out1);
+                            Vec3 b = point(center, axis, across, seg[2] * hl, seg[3] * hw, out1);
+                            strip(matrix, out, a, b, stroke * 2.6, look.r, look.g, look.b,
+                                    look.alpha * look.glow * 0.6F);
+                        }
+                        continue;
                     }
+                    // Dark carved groove, then the coloured core slightly above it.
+                    Vec3 ga = point(center, axis, across, seg[0] * hl, seg[1] * hw, side);
+                    Vec3 gb = point(center, axis, across, seg[2] * hl, seg[3] * hw, side);
+                    strip(matrix, out, ga, gb, stroke * 1.9, 0.07F, 0.06F, 0.09F, 0.55F + 0.35F * look.alpha);
+                    Vec3 a = point(center, axis, across, seg[0] * hl, seg[1] * hw, out1);
+                    Vec3 b = point(center, axis, across, seg[2] * hl, seg[3] * hw, out1);
                     strip(matrix, out, a, b, stroke, look.r, look.g, look.b, look.alpha);
                 }
             }
