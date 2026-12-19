@@ -18,9 +18,9 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
 
 /**
- * Draws engraved runes along the blade of a sword, on both faces, following the blade's direction.
- * Each family has its own glyph and colour. The glyph glows when ready, flashes on activation,
- * turns grey on cooldown and fades back to its colour as the cooldown runs out.
+ * Draws engraved runes on the five places along the blade of a sword, on both faces. Each family has
+ * its own runic script and colour. A ready rune glows as if hot, flashes on activation, turns cold grey
+ * on cooldown and warms back to its colour as the cooldown runs out.
  */
 public final class SwordEngravingRenderer {
     private static final Map<ItemStackRenderState, Pending> PENDING =
@@ -28,43 +28,17 @@ public final class SwordEngravingRenderer {
 
     private record Pending(List<RuneType> slots, int count) {}
 
-    /** Glyph strokes per family in blade-local units: u along the blade, v across it, both in [-1, 1]. */
-    private static final double[][][] GLYPHS = new double[RuneFamily.values().length][][];
-
-    static {
-        GLYPHS[RuneFamily.FIRE.ordinal()] = new double[][]{
-                {-0.8, -0.7, 0.8, 0.0}, {0.8, 0.0, -0.8, 0.7}, {-0.3, 0.0, 0.25, 0.0}};
-        GLYPHS[RuneFamily.FROST.ordinal()] = new double[][]{
-                {-1.0, 0.0, 1.0, 0.0}, {-0.5, -0.85, 0.5, 0.85}, {-0.5, 0.85, 0.5, -0.85}};
-        GLYPHS[RuneFamily.ARCANE.ordinal()] = new double[][]{
-                {-1.0, 0.0, 0.0, 0.8}, {0.0, 0.8, 1.0, 0.0}, {1.0, 0.0, 0.0, -0.8}, {0.0, -0.8, -1.0, 0.0},
-                {-0.25, 0.0, 0.25, 0.0}};
-        GLYPHS[RuneFamily.NATURE.ordinal()] = new double[][]{
-                {-1.0, 0.0, 1.0, 0.0}, {0.05, 0.0, 0.9, 0.75}, {0.05, 0.0, 0.9, -0.75}};
-        GLYPHS[RuneFamily.LIGHTNING.ordinal()] = new double[][]{
-                {-1.0, 0.55, -0.15, -0.4}, {-0.15, -0.4, 0.15, 0.4}, {0.15, 0.4, 1.0, -0.55}};
-        GLYPHS[RuneFamily.BLOOD.ordinal()] = new double[][]{
-                {-1.0, 0.0, 1.0, 0.0}, {0.35, -0.8, 0.35, 0.8}, {-0.45, -0.5, -0.45, 0.5}};
-        GLYPHS[RuneFamily.DIVINE.ordinal()] = new double[][]{
-                {-1.0, 0.0, 1.0, 0.0}, {0.0, -0.9, 0.0, 0.9}, {-0.55, -0.55, 0.55, 0.55}, {-0.55, 0.55, 0.55, -0.55}};
-        GLYPHS[RuneFamily.VOID.ordinal()] = new double[][]{
-                {-0.9, 0.0, -0.45, 0.75}, {-0.45, 0.75, 0.45, 0.75}, {0.45, 0.75, 0.9, 0.0},
-                {0.9, 0.0, 0.45, -0.75}, {0.45, -0.75, -0.45, -0.75}, {-0.45, -0.75, -0.9, 0.0},
-                {-0.15, 0.0, 0.15, 0.0}};
-        GLYPHS[RuneFamily.SOUL.ordinal()] = new double[][]{
-                {-1.0, 0.0, -0.5, 0.6}, {-0.5, 0.6, 0.0, 0.0}, {0.0, 0.0, 0.5, -0.6}, {0.5, -0.6, 1.0, 0.0}};
-    }
-
     private SwordEngravingRenderer() {}
 
     /** Called when the item model is resolved: remembers the runes of this sword for its render state. */
     public static void capture(ItemStackRenderState state, ItemStack stack) {
         if (state == null) return;
         PENDING.remove(state);
-        if (!SwordRunes.isEligibleSword(stack)) return;
-        int count = SwordRunes.slotCount(stack);
-        if (count <= 0) return;
-        PENDING.put(state, new Pending(SwordRunes.slots(stack), count));
+        if (!SwordRunes.isEligibleSword(stack) || SwordRunes.engravedCount(stack) <= 0) return;
+        List<RuneType> usable = new java.util.ArrayList<>(Collections.nCopies(SwordRunes.MAX_SLOTS, (RuneType) null));
+        List<RuneType> all = SwordRunes.slots(stack);
+        for (int index : SwordRunes.filledSlots(stack)) usable.set(index, all.get(index));
+        PENDING.put(state, new Pending(usable, SwordRunes.MAX_SLOTS));
     }
 
     /** Called after the sword model is submitted, with the item's display transform active. */
@@ -82,6 +56,11 @@ public final class SwordEngravingRenderer {
                 draw(pose.pose(), vertices, info, pending, true));
     }
 
+    /** Fraction of the blade (from the hilt) at the middle of each of the five places. */
+    public static double positionAlong(int index) {
+        return 0.16 + index * 0.165;
+    }
+
     private static void draw(Matrix4fc matrix, VertexConsumer out, ItemGeometryInfo info, Pending pending,
                              boolean glowPass) {
         Vec3 start = info.bladeStart();
@@ -94,79 +73,90 @@ public final class SwordEngravingRenderer {
         double centerZ = (info.bounds().minZ() + info.bounds().maxZ()) * 0.5;
         double face = Math.max(0.02, info.halfDepth() - 0.0025);
 
-        int count = pending.count();
-        double span = 0.80;
-        double slotLength = length * span / count;
-        double halfLong = Math.min(0.058, slotLength * 0.40);
-        double halfWide = halfLong * 0.78;
-        double stroke = Math.max(0.006, halfLong * 0.20);
+        double halfAlong = Math.min(0.042, length * 0.055);
+        double halfAcross = halfAlong * 1.45;
+        double stroke = Math.max(0.0055, halfAlong * 0.24);
         double time = Util.getMillis() / 1000.0;
 
-        for (int i = 0; i < count; i++) {
-            double t = 0.10 + (i + 0.5) * (span / count);
+        for (int i = 0; i < pending.count() && i < pending.slots().size(); i++) {
+            RuneType type = pending.slots().get(i);
+            if (type == null) continue; // Only the rune itself is drawn: no sockets, no circles.
+            double t = positionAlong(i);
             Vec3 center = new Vec3(start.x + axis.x * length * t, start.y + axis.y * length * t, centerZ);
-            RuneType type = i < pending.slots().size() ? pending.slots().get(i) : null;
-            if (type == null) {
-                if (!glowPass) drawEmptySocket(matrix, out, center, axis, across, halfLong * 0.35, face);
-                continue;
-            }
-            Appearance look = appearance(type, time);
-            double hl = halfLong * look.scale;
-            double hw = halfWide * look.scale;
+            Appearance look = appearance(type, time, i);
+            double hx = halfAlong * look.scale;
+            double hy = halfAcross * look.scale;
             for (double side : new double[]{face, -face}) {
-                double out1 = side + Math.copySign(0.0008, side);
-                for (double[] seg : GLYPHS[type.family().ordinal()]) {
-                    if (glowPass) {
-                        if (look.glow > 0.0F) {
-                            Vec3 a = point(center, axis, across, seg[0] * hl, seg[1] * hw, out1);
-                            Vec3 b = point(center, axis, across, seg[2] * hl, seg[3] * hw, out1);
-                            strip(matrix, out, a, b, stroke * 2.6, look.r, look.g, look.b,
-                                    look.alpha * look.glow * 0.6F);
+                double lift = side + Math.copySign(0.0008, side);
+                double lift2 = side + Math.copySign(0.0016, side);
+                for (double[] seg : RuneGlyphs.strokes(type.family())) {
+                    for (int k = 0; k + 3 < seg.length; k += 2) {
+                        Vec3 a0 = point(center, axis, across, seg[k] * hx, seg[k + 1] * hy, side);
+                        Vec3 b0 = point(center, axis, across, seg[k + 2] * hx, seg[k + 3] * hy, side);
+                        Vec3 a1 = point(center, axis, across, seg[k] * hx, seg[k + 1] * hy, lift);
+                        Vec3 b1 = point(center, axis, across, seg[k + 2] * hx, seg[k + 3] * hy, lift);
+                        Vec3 a2 = point(center, axis, across, seg[k] * hx, seg[k + 1] * hy, lift2);
+                        Vec3 b2 = point(center, axis, across, seg[k + 2] * hx, seg[k + 3] * hy, lift2);
+                        if (glowPass) {
+                            if (look.glow > 0.0F) {
+                                strip(matrix, out, a1, b1, stroke * 3.4, look.r, look.g, look.b, look.alpha * look.glow * 0.45F);
+                                strip(matrix, out, a2, b2, stroke * 1.7, look.r, look.g, look.b, look.alpha * look.glow * 0.6F);
+                            }
+                            continue;
                         }
-                        continue;
+                        // Carved groove, the rune's colour, then a white-hot core when the rune is lit.
+                        strip(matrix, out, a0, b0, stroke * 1.9, 0.06F, 0.05F, 0.08F, 0.6F + 0.3F * look.alpha);
+                        strip(matrix, out, a1, b1, stroke, look.r, look.g, look.b, look.alpha);
+                        if (look.heat > 0.0F) {
+                            strip(matrix, out, a2, b2, stroke * 0.45,
+                                    mix(look.r, 1.0F, 0.75F), mix(look.g, 1.0F, 0.75F), mix(look.b, 1.0F, 0.75F),
+                                    look.alpha * look.heat);
+                        }
                     }
-                    // Dark carved groove, then the coloured core slightly above it.
-                    Vec3 ga = point(center, axis, across, seg[0] * hl, seg[1] * hw, side);
-                    Vec3 gb = point(center, axis, across, seg[2] * hl, seg[3] * hw, side);
-                    strip(matrix, out, ga, gb, stroke * 1.9, 0.07F, 0.06F, 0.09F, 0.55F + 0.35F * look.alpha);
-                    Vec3 a = point(center, axis, across, seg[0] * hl, seg[1] * hw, out1);
-                    Vec3 b = point(center, axis, across, seg[2] * hl, seg[3] * hw, out1);
-                    strip(matrix, out, a, b, stroke, look.r, look.g, look.b, look.alpha);
                 }
             }
         }
     }
 
-    private record Appearance(float r, float g, float b, float alpha, float glow, double scale) {}
+    /**
+     * colour, opacity, halo strength, white-hot core strength and size. Ready runes glow as if hot,
+     * runes on cooldown are cold grey and warm back to their colour as the cooldown runs out.
+     */
+    private record Appearance(float r, float g, float b, float alpha, float glow, float heat, double scale) {}
 
-    private static Appearance appearance(RuneType type, double time) {
+    private static Appearance appearance(RuneType type, double time, int index) {
         int rgb = type.family().color();
         float r = ((rgb >> 16) & 0xFF) / 255.0F;
         float g = ((rgb >> 8) & 0xFF) / 255.0F;
         float b = (rgb & 0xFF) / 255.0F;
 
         long activated = RunicClientState.msSinceActivated(type);
-        if (activated >= 0L && activated < 450L) {
-            float f = 1.0F - activated / 450.0F;
-            return new Appearance(mix(r, 1.0F, 0.55F * f), mix(g, 1.0F, 0.55F * f), mix(b, 1.0F, 0.55F * f),
-                    1.0F, 0.7F, 1.0 + 0.25 * f);
+        if (activated >= 0L && activated < 520L) {
+            float f = 1.0F - activated / 520.0F;
+            return new Appearance(mix(r, 1.0F, 0.6F * f), mix(g, 1.0F, 0.6F * f), mix(b, 1.0F, 0.6F * f),
+                    1.0F, 0.9F + 0.6F * f, 1.0F, 1.0 + 0.3 * f);
         }
         long remaining = RunicClientState.remainingMs(type);
         if (remaining > 0L) {
             float progress = 1.0F - (float) remaining / (float) Math.max(1L, RunicClientState.totalMs(type));
-            float k = progress * progress;
-            float grey = 0.52F;
-            return new Appearance(mix(grey, r, k), mix(grey, g, k), mix(grey + 0.04F, b, k),
-                    0.28F + 0.34F * progress, 0.0F, 1.0);
+            float k = progress * progress * progress;
+            float grey = 0.46F;
+            // A faint ember creeps back into the groove during the last third of the cooldown.
+            float ember = Math.max(0.0F, (progress - 0.66F) / 0.34F);
+            return new Appearance(mix(grey, r, k), mix(grey, g, k), mix(grey + 0.03F, b, k),
+                    0.5F + 0.35F * progress, 0.25F * ember, 0.0F, 1.0);
         }
         long ready = RunicClientState.msSinceReady(type);
-        if (ready >= 0L && ready < 700L) {
-            float f = 1.0F - ready / 700.0F;
-            return new Appearance(mix(r, 1.0F, 0.35F * f), mix(g, 1.0F, 0.35F * f), mix(b, 1.0F, 0.35F * f),
-                    1.0F, 0.45F + 0.4F * f, 1.0 + 0.35 * f);
+        if (ready >= 0L && ready < 800L) {
+            float f = 1.0F - ready / 800.0F;
+            return new Appearance(mix(r, 1.0F, 0.45F * f), mix(g, 1.0F, 0.45F * f), mix(b, 1.0F, 0.45F * f),
+                    1.0F, 0.8F + 0.7F * f, 1.0F, 1.0 + 0.4 * f);
         }
-        float pulse = (float) (0.5 + 0.5 * Math.sin(time * 2.4 + type.ordinal()));
-        return new Appearance(r, g, b, 0.78F + 0.14F * pulse, 0.18F + 0.14F * pulse, 1.0);
+        // Hot and alive: a slow breath plus a quick heat flicker, different for each place on the blade.
+        float breath = (float) (0.5 + 0.5 * Math.sin(time * 2.1 + index * 1.7));
+        float flicker = (float) (0.5 + 0.5 * Math.sin(time * 11.0 + index * 3.1) * Math.sin(time * 7.3 + index));
+        return new Appearance(mix(r, 1.0F, 0.12F * flicker), mix(g, 1.0F, 0.12F * flicker), mix(b, 1.0F, 0.12F * flicker),
+                0.95F, 0.55F + 0.3F * breath + 0.15F * flicker, 0.55F + 0.35F * flicker, 1.0);
     }
 
     private static float mix(float a, float b, float t) {
@@ -175,18 +165,6 @@ public final class SwordEngravingRenderer {
 
     private static Vec3 point(Vec3 center, Vec3 axis, Vec3 across, double u, double v, double z) {
         return new Vec3(center.x + axis.x * u + across.x * v, center.y + axis.y * u + across.y * v, center.z + z);
-    }
-
-    private static void drawEmptySocket(Matrix4fc matrix, VertexConsumer out, Vec3 center, Vec3 axis, Vec3 across,
-                                        double size, double face) {
-        for (double side : new double[]{face, -face}) {
-            Vec3 a = point(center, axis, across, -size, 0.0, side);
-            Vec3 b = point(center, axis, across, 0.0, size, side);
-            Vec3 c = point(center, axis, across, size, 0.0, side);
-            Vec3 d = point(center, axis, across, 0.0, -size, side);
-            PrayerVfxGeometry.quad(matrix, out, a, b, c, d, 0.55F, 0.55F, 0.6F, 0.22F);
-            PrayerVfxGeometry.quad(matrix, out, d, c, b, a, 0.55F, 0.55F, 0.6F, 0.22F);
-        }
     }
 
     /** A flat stroke on the blade face, drawn with both windings so it shows from either side. */

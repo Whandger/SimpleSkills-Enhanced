@@ -13,10 +13,9 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-/** Registers the 25 runes and the Rune Scroll. */
+/** Registers the 25 runes. */
 public final class ImbuementItems {
     private static final Map<RuneType, Item> RUNES = new EnumMap<>(RuneType.class);
-    public static Item RUNE_SCROLL;
     private static boolean registered;
 
     private ImbuementItems() {}
@@ -29,9 +28,6 @@ public final class ImbuementItems {
             RUNES.put(type, Registry.register(BuiltInRegistries.ITEM, key,
                     new RuneItem(new Item.Properties().setId(key), type)));
         }
-        ResourceKey<Item> scrollKey = key("rune_scroll");
-        RUNE_SCROLL = Registry.register(BuiltInRegistries.ITEM, scrollKey,
-                new RuneScrollItem(new Item.Properties().setId(scrollKey)));
     }
 
     public static Item rune(RuneType type) {
@@ -46,7 +42,7 @@ public final class ImbuementItems {
 
     public static List<Item> creativeItems() {
         List<Item> items = new ArrayList<>();
-        if (RUNE_SCROLL != null) items.add(RUNE_SCROLL);
+        if (RunicTableContent.RUNIC_TABLE_ITEM != null) items.add(RunicTableContent.RUNIC_TABLE_ITEM);
         for (RuneType type : RuneType.values()) {
             Item item = RUNES.get(type);
             if (item != null) items.add(item);

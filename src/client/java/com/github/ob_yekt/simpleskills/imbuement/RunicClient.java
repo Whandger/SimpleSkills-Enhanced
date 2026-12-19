@@ -23,6 +23,7 @@ public final class RunicClient {
     public static void register() {
         KeyMappingHelper.registerKeyMapping(CYCLE_RUNE_KEY);
         RunicHud.register();
+        com.github.ob_yekt.simpleskills.imbuement.vfx.RuneVfxWorld.register();
 
         ClientPlayNetworking.registerGlobalReceiver(RunicStatePayload.TYPE, (payload, context) ->
                 context.client().execute(() -> RunicClientState.accept(payload)));
@@ -43,22 +44,19 @@ public final class RunicClient {
 
         ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
             if (!SwordRunes.isEligibleSword(stack)) return;
-            int count = SwordRunes.slotCount(stack);
-            if (count <= 0) return;
+            int capacity = SwordRunes.slotCount(stack);
+            int used = SwordRunes.engravedCount(stack);
+            if (capacity <= 0 && used <= 0) return;
             List<RuneType> slots = SwordRunes.slots(stack);
-            int used = 0;
-            for (int i = 0; i < count; i++) if (slots.get(i) != null) used++;
-            lines.add(Component.translatable("tooltip.simpleskills.runic.slots", used, count)
+            List<Integer> usable = SwordRunes.filledSlots(stack);
+            lines.add(Component.translatable("tooltip.simpleskills.runic.slots", used, capacity)
                     .withStyle(ChatFormatting.DARK_PURPLE));
-            for (int i = 0; i < count; i++) {
+            for (int i = 0; i < SwordRunes.MAX_SLOTS; i++) {
                 RuneType rune = slots.get(i);
-                if (rune == null) {
-                    lines.add(Component.translatable("tooltip.simpleskills.runic.empty_slot")
-                            .withStyle(ChatFormatting.DARK_GRAY));
-                } else {
-                    lines.add(Component.literal(" ◆ ").append(Component.translatable(rune.translationKey()))
-                            .withStyle(style -> style.withColor(rune.family().color())));
-                }
+                if (rune == null) continue;
+                boolean active = usable.contains(i);
+                lines.add(Component.literal(" " + (i + 1) + " ◆ ").append(Component.translatable(rune.translationKey()))
+                        .withStyle(style -> active ? style.withColor(rune.family().color()) : style.withColor(ChatFormatting.DARK_GRAY)));
             }
             if (used > 0) {
                 lines.add(Component.translatable("tooltip.simpleskills.runic.controls",

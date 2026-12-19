@@ -57,7 +57,7 @@ public final class SwordRunes {
         return CraftingRarity.byId(tag(stack).getStringOr(DATA_RARITY, ""));
     }
 
-    /** Number of rune slots granted by the sword's existing equipment rarity. */
+    /** How many runes the sword can hold at once, from its existing equipment rarity. */
     public static int slotCount(ItemStack stack) {
         if (!isEligibleSword(stack)) return 0;
         CraftingRarity rarity = rarity(stack);
@@ -78,31 +78,47 @@ public final class SwordRunes {
         return slots;
     }
 
-    /** True when at least one rune is engraved in a slot the sword can still use. */
-    public static boolean hasRunes(ItemStack stack) {
-        int count = slotCount(stack);
-        if (count <= 0) return false;
-        List<RuneType> slots = slots(stack);
-        for (int i = 0; i < count; i++) if (slots.get(i) != null) return true;
-        return false;
+    /** How many of the {@link #MAX_SLOTS} places on the blade hold a rune. */
+    public static int engravedCount(ItemStack stack) {
+        int used = 0;
+        for (RuneType type : slots(stack)) if (type != null) used++;
+        return used;
     }
 
-    /** Slot indexes (inside the sword's current slot count) that hold a rune, in order. */
+    /** True when at least one rune is engraved and the sword can still use it. */
+    public static boolean hasRunes(ItemStack stack) {
+        return !filledSlots(stack).isEmpty();
+    }
+
+    /**
+     * Places on the blade that hold a usable rune, from the hilt to the tip. Every sword has five places;
+     * its rarity says how many runes it can hold at once. If the rarity ever drops, only the first runes
+     * (from the hilt) stay usable.
+     */
     public static List<Integer> filledSlots(ItemStack stack) {
         List<Integer> filled = new ArrayList<>();
-        int count = slotCount(stack);
+        int capacity = slotCount(stack);
+        if (capacity <= 0) return filled;
         List<RuneType> slots = slots(stack);
-        for (int i = 0; i < count; i++) if (slots.get(i) != null) filled.add(i);
+        for (int i = 0; i < MAX_SLOTS && filled.size() < capacity; i++) if (slots.get(i) != null) filled.add(i);
         return filled;
     }
 
-    /** Number of engraved runes per family among the usable slots (for Rune Resonance). */
+    /** True when a rune can be engraved at {@code position}: replacing one, or a free place within capacity. */
+    public static boolean canEngraveAt(ItemStack stack, int position) {
+        if (!isEligibleSword(stack) || position < 0 || position >= MAX_SLOTS) return false;
+        int capacity = slotCount(stack);
+        if (capacity <= 0) return false;
+        if (slots(stack).get(position) != null) return true;
+        return engravedCount(stack) < capacity;
+    }
+
+    /** Number of engraved runes per family among the usable ones (for Rune Resonance). */
     public static Map<RuneFamily, Integer> familyCounts(ItemStack stack) {
         Map<RuneFamily, Integer> counts = new EnumMap<>(RuneFamily.class);
-        int count = slotCount(stack);
         List<RuneType> slots = slots(stack);
-        for (int i = 0; i < count; i++) {
-            RuneType type = slots.get(i);
+        for (int index : filledSlots(stack)) {
+            RuneType type = slots.get(index);
             if (type != null) counts.merge(type.family(), 1, Integer::sum);
         }
         return counts;

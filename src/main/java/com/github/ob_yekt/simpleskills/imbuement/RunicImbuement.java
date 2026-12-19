@@ -17,6 +17,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -28,6 +29,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ShieldItem;
 
 /**
@@ -39,6 +41,8 @@ public final class RunicImbuement {
     private static final Map<UUID, Map<String, long[]>> COOLDOWNS = new ConcurrentHashMap<>();
     /** Selected slot per player and sword id. */
     private static final Map<UUID, Map<String, Integer>> SELECTION = new ConcurrentHashMap<>();
+    /** Rune Table each player opened last; engraving is only accepted next to it. */
+    private static final Map<UUID, BlockPos> TABLES = new ConcurrentHashMap<>();
     /** The 36 main inventory slots (hotbar included). */
     private static final int MAIN_INVENTORY_SLOTS = 36;
 
@@ -48,6 +52,7 @@ public final class RunicImbuement {
         PayloadTypeRegistry.serverboundPlay().register(RunicActionPayload.TYPE, RunicActionPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(RunicStatePayload.TYPE, RunicStatePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(RunicScreenPayload.TYPE, RunicScreenPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(RunicVfxPayload.TYPE, RunicVfxPayload.CODEC);
     }
 
     public static void register() {
@@ -58,6 +63,7 @@ public final class RunicImbuement {
             applySlotTable();
             COOLDOWNS.clear();
             SELECTION.clear();
+            TABLES.clear();
             RunicAbilities.clear();
         });
 
@@ -77,6 +83,7 @@ public final class RunicImbuement {
             if (player == null) return;
             COOLDOWNS.remove(player.getUUID());
             SELECTION.remove(player.getUUID());
+            TABLES.remove(player.getUUID());
         });
 
         // Right click with an engraved sword in the main hand activates the selected rune.
@@ -185,8 +192,26 @@ public final class RunicImbuement {
         sendState(player, type);
     }
 
-    private static void engrave(ServerPlayer player, int swordSlot, int runeSlot, int runeInvSlot) {
+    /** Opens the Rune Table interface and remembers which table the player is using. */
+    public static void openTable(ServerPlayer player, BlockPos pos) {
+        if (player == null || pos == null) return;
+        TABLES.put(player.getUUID(), pos.immutable());
+        openScreen(player, RunicScreenPayload.STATUS_NONE);
+    }
+
+    private static boolean nearTable(ServerPlayer player) {
+        BlockPos pos = TABLES.get(player.getUUID());
+        if (pos == null || RunicTableContent.RUNIC_TABLE == null) return false;
+        if (!player.level().getBlockState(pos).is(RunicTableContent.RUNIC_TABLE)) return false;
+        return player.position().distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+    }
+
+    private static void engrave(ServerPlayer player, int swordSlot, int position, int runeInvSlot) {
         Inventory inventory = player.getInventory();
+        if (!nearTable(player)) {
+            openScreen(player, RunicScreenPayload.STATUS_NO_TABLE);
+            return;
+        }
         if (swordSlot < 0 || swordSlot >= MAIN_INVENTORY_SLOTS || runeInvSlot < 0
                 || runeInvSlot >= MAIN_INVENTORY_SLOTS || swordSlot == runeInvSlot) {
             openScreen(player, RunicScreenPayload.STATUS_INVALID);
@@ -197,9 +222,8 @@ public final class RunicImbuement {
             openScreen(player, RunicScreenPayload.STATUS_INVALID);
             return;
         }
-        int slotCount = SwordRunes.slotCount(sword);
-        if (runeSlot < 0 || runeSlot >= slotCount) {
-            openScreen(player, RunicScreenPayload.STATUS_SLOT_LOCKED);
+        if (!SwordRunes.canEngraveAt(sword, position)) {
+            openScreen(player, RunicScreenPayload.STATUS_FULL);
             return;
         }
         ItemStack runeStack = inventory.getItem(runeInvSlot);
@@ -209,44 +233,50 @@ public final class RunicImbuement {
             return;
         }
         boolean creative = player.getAbilities().instabuild;
-        int scrollsNeeded = creative ? 0 : RunicConfig.get().scrollsPerEngraving;
-        if (countScrolls(inventory) < scrollsNeeded) {
-            openScreen(player, RunicScreenPayload.STATUS_NO_SCROLL);
+        int lapisNeeded = creative ? 0 : RunicConfig.get().lapisCost;
+        int levelsNeeded = creative ? 0 : RunicConfig.get().xpLevelCost;
+        if (countLapis(inventory) < lapisNeeded || player.experienceLevel < levelsNeeded) {
+            openScreen(player, RunicScreenPayload.STATUS_NO_COST);
             return;
         }
 
-        boolean replacing = SwordRunes.slots(sword).get(runeSlot) != null;
-        SwordRunes.engrave(sword, runeSlot, type);
+        boolean replacing = SwordRunes.slots(sword).get(position) != null;
+        SwordRunes.engrave(sword, position, type);
         if (!creative) runeStack.shrink(1);
-        consumeScrolls(inventory, scrollsNeeded);
+        consumeLapis(inventory, lapisNeeded);
+        if (levelsNeeded > 0) player.giveExperienceLevels(-levelsNeeded);
         inventory.setChanged();
 
-        if (player.level() instanceof ServerLevel level) {
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.9F, 0.8F);
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.35F, 1.6F);
-            level.sendParticles(ParticleTypes.ENCHANT, player.getX(), player.getY() + 1.2, player.getZ(),
-                    40, 0.4, 0.5, 0.4, 0.6);
+        BlockPos table = TABLES.get(player.getUUID());
+        if (player.level() instanceof ServerLevel level && table != null) {
+            double x = table.getX() + 0.5;
+            double y = table.getY() + 1.1;
+            double z = table.getZ() + 0.5;
+            level.playSound(null, x, y, z, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 1.0F, 0.8F);
+            level.playSound(null, x, y, z, SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 0.6F, 1.3F);
+            level.playSound(null, x, y, z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 1.0F, 0.7F);
+            level.sendParticles(ParticleTypes.ENCHANT, x, y + 0.4, z, 70, 0.5, 0.6, 0.5, 1.0);
+            level.sendParticles(ParticleTypes.END_ROD, x, y + 0.3, z, 18, 0.3, 0.4, 0.3, 0.06);
+            RunicVfx.send(level, x, y, z, RunicVfx.ENGRAVE, type, 0, new double[]{x, y, z}, new double[0]);
         }
         openScreen(player, replacing ? RunicScreenPayload.STATUS_REPLACED : RunicScreenPayload.STATUS_ENGRAVED);
         sendState(player, null);
     }
 
-    private static int countScrolls(Inventory inventory) {
+    private static int countLapis(Inventory inventory) {
         int total = 0;
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack stack = inventory.getItem(i);
-            if (ImbuementItems.RUNE_SCROLL != null && stack.is(ImbuementItems.RUNE_SCROLL)) total += stack.getCount();
+            if (stack.is(Items.LAPIS_LAZULI)) total += stack.getCount();
         }
         return total;
     }
 
-    private static void consumeScrolls(Inventory inventory, int amount) {
+    private static void consumeLapis(Inventory inventory, int amount) {
         int left = amount;
         for (int i = 0; i < inventory.getContainerSize() && left > 0; i++) {
             ItemStack stack = inventory.getItem(i);
-            if (ImbuementItems.RUNE_SCROLL == null || !stack.is(ImbuementItems.RUNE_SCROLL)) continue;
+            if (!stack.is(Items.LAPIS_LAZULI)) continue;
             int take = Math.min(left, stack.getCount());
             stack.shrink(take);
             left -= take;
@@ -301,6 +331,10 @@ public final class RunicImbuement {
         root.add("cd", cooldowns);
         if (activated != null) root.addProperty("act", activated.id());
         root.addProperty("enabled", RunicConfig.get().enabled);
+        JsonArray cost = new JsonArray();
+        cost.add(RunicConfig.get().lapisCost);
+        cost.add(RunicConfig.get().xpLevelCost);
+        root.add("cost", cost);
         ServerPlayNetworking.send(player, new RunicStatePayload(root.toString()));
     }
 }

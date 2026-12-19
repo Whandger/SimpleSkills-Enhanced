@@ -7,14 +7,18 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-/** Opens (or refreshes) the Rune Imbuement screen, with the result of the last engraving. */
+/** Opens (or refreshes) the Rune Table screen, with the result of the last engraving. */
 public record RunicScreenPayload(int status) implements CustomPacketPayload {
     public static final int STATUS_NONE = 0;
     public static final int STATUS_ENGRAVED = 1;
     public static final int STATUS_INVALID = 2;
-    public static final int STATUS_NO_SCROLL = 3;
-    public static final int STATUS_SLOT_LOCKED = 4;
+    /** Not enough lapis lazuli or experience levels. */
+    public static final int STATUS_NO_COST = 3;
+    /** The sword already holds as many runes as its rarity allows. */
+    public static final int STATUS_FULL = 4;
     public static final int STATUS_REPLACED = 5;
+    /** The player is no longer next to the Rune Table. */
+    public static final int STATUS_NO_TABLE = 6;
 
     public static final Type<RunicScreenPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "runic_screen"));

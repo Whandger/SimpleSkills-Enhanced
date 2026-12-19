@@ -186,6 +186,7 @@ public final class RunicAbilities {
         double length = clipLength(c, start.add(0.0, 0.5, 0.0), dir, 11.0);
         Set<UUID> hit = new HashSet<>();
         sound(c, SoundEvents.FLINTANDSTEEL_USE, 1.0F, 0.8F);
+        vfx(c, 0, -1, new double[]{length}, start, start.add(dir.scale(length)));
         schedule(new Task(c, 11) {
             @Override void step(int age) {
                 double from = Math.min(length, age);
@@ -206,6 +207,7 @@ public final class RunicAbilities {
     private static boolean flameburst(Context c) {
         Vec3 center = c.player.position().add(0.0, 0.8, 0.0);
         ring(c.level, ParticleTypes.FLAME, center, 4.5, 48, 0.05);
+        vfx(c, 0, -1, new double[]{5.0}, c.player.position());
         ring(c.level, ParticleTypes.SMALL_FLAME, center, 2.5, 24, 0.05);
         c.level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z, 2, 0.6, 0.3, 0.6, 0.0);
         c.level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(),
@@ -222,6 +224,7 @@ public final class RunicAbilities {
     private static boolean phoenixStrike(Context c) {
         Vec3 origin = c.chest();
         Vec3 look = c.player.getLookAngle();
+        vfx(c, 0, c.player.getId(), new double[]{6.0}, origin, origin.add(look.scale(6.0)));
         float dealt = 0.0F;
         for (LivingEntity e : enemiesInCone(c, origin, look, 6.0, 0.5)) {
             float before = e.getHealth();
@@ -245,6 +248,7 @@ public final class RunicAbilities {
     private static boolean meteorBrand(Context c) {
         Vec3 target = groundBelow(c, aimPoint(c, 24.0));
         Vec3 sky = target.add(0.0, 16.0, 0.0);
+        vfx(c, 0, -1, new double[]{4.0}, target, sky);
         sound(c, SoundEvents.FLINTANDSTEEL_USE, 0.9F, 0.5F);
         schedule(new Task(c, 32) {
             @Override void step(int age) {
@@ -286,10 +290,15 @@ public final class RunicAbilities {
         int slowTicks = (int) Math.round(60 * c.res.durationMultiplier(RuneFamily.FROST));
         List<LivingEntity> targets = enemiesOnSegment(c, start, end, 0.5);
         targets.sort((a, b) -> Double.compare(a.distanceToSqr(c.player), b.distanceToSqr(c.player)));
+        List<Vec3> lancePoints = new ArrayList<>();
+        lancePoints.add(start.add(0.0, -0.25, 0.0));
+        lancePoints.add(end);
         for (int i = 0; i < targets.size() && i < pierce; i++) {
             LivingEntity e = targets.get(i);
             if (damage(c, e, c.damage)) effect(e, MobEffects.SLOWNESS, slowTicks, 1);
+            lancePoints.add(e.getBoundingBox().getCenter());
         }
+        vfx(c, 0, -1, new double[]{length}, lancePoints.toArray(new Vec3[0]));
         sound(c, SoundEvents.GLASS_BREAK, 0.8F, 1.6F);
         schedule(new Task(c, 4) {
             @Override void step(int age) {
@@ -305,6 +314,7 @@ public final class RunicAbilities {
     private static boolean frostNova(Context c) {
         Vec3 center = c.player.position().add(0.0, 0.6, 0.0);
         ring(c.level, ParticleTypes.SNOWFLAKE, center, 4.5, 56, 0.08);
+        vfx(c, 0, -1, new double[]{5.0}, c.player.position());
         c.level.sendParticles(ParticleTypes.CLOUD, center.x, center.y, center.z, 24, 2.0, 0.3, 2.0, 0.02);
         sound(c, SoundEvents.GLASS_BREAK, 1.0F, 0.7F);
         for (LivingEntity e : enemiesAround(c, center, 5.0)) {
@@ -320,6 +330,7 @@ public final class RunicAbilities {
         List<Vec3> trail = new ArrayList<>();
         Set<UUID> hit = new HashSet<>();
         int trailTicks = Math.max(20, c.duration);
+        vfx(c, 0, c.player.getId(), new double[]{trailTicks}, c.player.position());
         schedule(new Task(c, 10 + trailTicks) {
             @Override void step(int age) {
                 if (age < 10) {
@@ -344,7 +355,17 @@ public final class RunicAbilities {
     private static boolean absoluteZero(Context c) {
         Vec3 center = c.player.position().add(0.0, 0.8, 0.0);
         boolean any = false;
+        List<Vec3> frozen = new ArrayList<>();
+        List<Double> extra = new ArrayList<>();
+        extra.add(6.0);
+        extra.add((double) c.duration);
+        frozen.add(c.player.position());
         for (LivingEntity e : enemiesAround(c, center, 6.0)) {
+            if (frozen.size() < 24) {
+                frozen.add(e.position());
+                extra.add((double) e.getBbWidth());
+                extra.add((double) e.getBbHeight());
+            }
             int ticks = resisted(e, c.duration);
             boolean strong = isBoss(e);
             effect(e, MobEffects.SLOWNESS, ticks, strong ? 2 : 9);
@@ -357,6 +378,7 @@ public final class RunicAbilities {
         }
         ring(c.level, ParticleTypes.SNOWFLAKE, center, 6.0, 64, 0.02);
         ring(c.level, dust(0xDFF6FF, 1.6F), center.add(0, -0.6, 0), 5.0, 40, 0.0);
+        vfx(c, 0, -1, toArray(extra), frozen.toArray(new Vec3[0]));
         sound(c, SoundEvents.GLASS_BREAK, 1.2F, 0.5F);
         return any || true;
     }
@@ -369,6 +391,7 @@ public final class RunicAbilities {
         double length = clipLength(c, start, dir, 12.0);
         Set<UUID> hit = new HashSet<>();
         sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 0.6F);
+        vfx(c, 0, -1, new double[]{length}, start, start.add(dir.scale(length)));
         schedule(new Task(c, 6) {
             @Override void step(int age) {
                 double from = length * age / 6.0;
@@ -412,6 +435,7 @@ public final class RunicAbilities {
         }
         c.level.sendParticles(ParticleTypes.PORTAL, c.player.getX(), c.player.getY() + 1.0, c.player.getZ(),
                 30, 0.3, 0.6, 0.3, 0.3);
+        vfx(c, 0, -1, new double[0], c.player.position(), dest);
         c.player.stopRiding();
         c.player.resetFallDistance();
         c.player.teleportTo(dest.x, dest.y, dest.z);
@@ -423,6 +447,7 @@ public final class RunicAbilities {
     private static boolean arcaneNova(Context c) {
         Vec3 center = c.player.position().add(0.0, 0.9, 0.0);
         ring(c.level, ParticleTypes.END_ROD, center, 5.5, 60, 0.04);
+        vfx(c, 0, -1, new double[]{6.0}, c.player.position());
         c.level.sendParticles(ParticleTypes.ENCHANT, center.x, center.y, center.z, 80, 2.5, 1.0, 2.5, 0.8);
         c.level.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFB05CFF), center.x, center.y, center.z,
                 1, 0, 0, 0, 0);
@@ -436,6 +461,7 @@ public final class RunicAbilities {
     private static boolean graviton(Context c) {
         Vec3 center = aimPoint(c, 16.0).add(0.0, 0.8, 0.0);
         sound(c, SoundEvents.EVOKER_PREPARE_ATTACK, 0.9F, 0.6F);
+        vfx(c, 0, -1, new double[]{c.duration, 7.0}, center);
         schedule(new Task(c, c.duration) {
             @Override void step(int age) {
                 spiral(c.level, ParticleTypes.PORTAL, center, 3.0, age, 12);
@@ -453,6 +479,7 @@ public final class RunicAbilities {
     private static boolean rift(Context c) {
         Vec3 center = aimPoint(c, 12.0).add(0.0, 1.0, 0.0);
         sound(c, SoundEvents.END_PORTAL_SPAWN, 0.4F, 1.6F);
+        vfx(c, 0, -1, new double[]{c.duration, 4.0}, center);
         schedule(new Task(c, c.duration) {
             @Override void step(int age) {
                 line(c.level, ParticleTypes.REVERSE_PORTAL, center.add(0, -1.2, 0), center.add(0, 1.2, 0), 8, 0.08, 0.0);
@@ -471,6 +498,7 @@ public final class RunicAbilities {
     private static boolean entangle(Context c) {
         Vec3 center = groundBelow(c, aimPoint(c, 14.0));
         sound(c, SoundEvents.WARDEN_DIG, 1.0F, 0.6F);
+        vfx(c, 0, -1, new double[]{4.5, c.duration}, center);
         schedule(new Task(c, c.duration) {
             @Override void step(int age) {
                 if (age % 5 == 0) {
@@ -491,7 +519,17 @@ public final class RunicAbilities {
     private static boolean thornPrison(Context c) {
         Vec3 center = c.player.position().add(0.0, 0.8, 0.0);
         boolean any = false;
+        List<Vec3> caged = new ArrayList<>();
+        List<Double> extra = new ArrayList<>();
+        extra.add(6.0);
+        extra.add((double) c.duration);
+        caged.add(c.player.position());
         for (LivingEntity e : enemiesAround(c, center, 6.0)) {
+            if (caged.size() < 24) {
+                caged.add(e.position());
+                extra.add((double) e.getBbWidth());
+                extra.add((double) e.getBbHeight());
+            }
             int ticks = resisted(e, c.duration);
             effect(e, MobEffects.SLOWNESS, ticks, isBoss(e) ? 2 : 9);
             if (!isBoss(e)) e.setDeltaMovement(0.0, Math.min(0.0, e.getDeltaMovement().y), 0.0);
@@ -506,6 +544,7 @@ public final class RunicAbilities {
         }
         c.level.sendParticles(ParticleTypes.HAPPY_VILLAGER, center.x, center.y, center.z, 20, 3.0, 0.4, 3.0, 0.0);
         sound(c, SoundEvents.WARDEN_DIG, 1.0F, 0.5F);
+        vfx(c, 0, -1, toArray(extra), caged.toArray(new Vec3[0]));
         return any || true;
     }
 
@@ -516,6 +555,7 @@ public final class RunicAbilities {
         Set<UUID> hit = new HashSet<>();
         BlockParticleOption stone = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE.defaultBlockState());
         sound(c, SoundEvents.STONE_BREAK, 1.2F, 0.6F);
+        vfx(c, 0, -1, new double[]{length}, start, start.add(dir.scale(length)));
         schedule(new Task(c, 13) {
             @Override void step(int age) {
                 double d = age + 1.0;
@@ -539,6 +579,7 @@ public final class RunicAbilities {
         double heal = c.res.healingMultiplier(RuneFamily.NATURE);
         c.player.heal((float) (c.damage <= 0.0F ? 2.0 : Math.min(6.0, c.damage) * heal));
         effect(c.player, MobEffects.REGENERATION, (int) Math.round(c.duration * heal), 1);
+        vfx(c, 0, c.player.getId(), new double[]{60.0}, c.player.position());
         c.level.sendParticles(ParticleTypes.HAPPY_VILLAGER, c.player.getX(), c.player.getY() + 1.0, c.player.getZ(),
                 24, 0.6, 0.8, 0.6, 0.0);
         c.level.sendParticles(ParticleTypes.HEART, c.player.getX(), c.player.getY() + 2.1, c.player.getZ(),
@@ -552,6 +593,7 @@ public final class RunicAbilities {
     private static boolean stormDash(Context c) {
         Vec3 dir = movementDirection(c);
         dash(c.player, dir, 2.4, 0.1);
+        vfx(c, 0, c.player.getId(), new double[]{12.0}, c.player.position());
         sound(c, SoundEvents.LIGHTNING_BOLT_IMPACT, 0.6F, 1.6F);
         Set<UUID> hit = new HashSet<>();
         schedule(new Task(c, 9) {
@@ -570,6 +612,7 @@ public final class RunicAbilities {
     private static boolean thunderclap(Context c) {
         Vec3 center = c.player.position().add(0.0, 0.8, 0.0);
         ring(c.level, ParticleTypes.ELECTRIC_SPARK, center, 4.5, 60, 0.2);
+        vfx(c, 0, -1, new double[]{5.0}, c.player.position());
         c.level.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFE14D), center.x, center.y, center.z,
                 1, 0, 0, 0, 0);
         c.level.playSound(null, center.x, center.y, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS,
@@ -600,12 +643,15 @@ public final class RunicAbilities {
             return false;
         }
         int jumps = 4 + c.res.extraChains(RuneFamily.LIGHTNING);
+        List<Vec3> chain = new ArrayList<>();
+        chain.add(c.chest().add(c.player.getLookAngle().scale(0.6)));
         Set<UUID> hit = new HashSet<>();
         Vec3 from = eye;
         LivingEntity current = first;
         float dmg = c.damage;
         for (int i = 0; i <= jumps && current != null; i++) {
             Vec3 to = current.getBoundingBox().getCenter();
+            chain.add(to);
             zigzag(c.level, from, to);
             damage(c, current, dmg);
             hit.add(current.getUUID());
@@ -620,6 +666,7 @@ public final class RunicAbilities {
             }
             current = next;
         }
+        vfx(c, 0, -1, new double[0], chain.toArray(new Vec3[0]));
         c.level.playSound(null, first.getX(), first.getY(), first.getZ(), SoundEvents.LIGHTNING_BOLT_IMPACT,
                 SoundSource.PLAYERS, 0.8F, 1.3F);
         return true;
@@ -628,6 +675,7 @@ public final class RunicAbilities {
     private static boolean overcharge(Context c) {
         effect(c.player, MobEffects.HASTE, c.duration, 2);
         effect(c.player, MobEffects.SPEED, c.duration, 0);
+        vfx(c, 0, c.player.getId(), new double[]{Math.min(400, c.duration)}, c.player.position());
         c.level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.player.getX(), c.player.getY() + 1.0, c.player.getZ(),
                 30, 0.5, 0.8, 0.5, 0.15);
         sound(c, SoundEvents.BEACON_ACTIVATE, 0.6F, 1.8F);
@@ -640,14 +688,19 @@ public final class RunicAbilities {
         Vec3 origin = c.chest();
         Vec3 look = c.player.getLookAngle();
         float dealt = 0.0F;
+        List<Vec3> harvest = new ArrayList<>();
+        harvest.add(origin);
+        harvest.add(origin.add(look.scale(6.0)));
         for (LivingEntity e : enemiesInCone(c, origin, look, 6.0, 0.25)) {
             float before = e.getHealth();
             if (damage(c, e, c.damage)) {
+                if (harvest.size() < 26) harvest.add(e.getBoundingBox().getCenter());
                 dealt += Math.max(0.0F, before - e.getHealth());
                 line(c.level, dust(RuneFamily.BLOOD.color(), 1.2F), e.getBoundingBox().getCenter(), origin, 10, 0.05, 0.0);
             }
         }
         cone(c.level, dust(RuneFamily.BLOOD.color(), 1.6F), origin, look, 6.0, 50);
+        vfx(c, 0, c.player.getId(), new double[]{6.0}, harvest.toArray(new Vec3[0]));
         c.level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, origin.x, origin.y, origin.z, 10, 0.8, 0.5, 0.8, 0.1);
         sound(c, SoundEvents.WARDEN_HURT, 0.6F, 1.5F);
         float heal = Math.min(10.0F, dealt * 0.35F);
@@ -658,6 +711,7 @@ public final class RunicAbilities {
     private static boolean radiantJudgment(Context c) {
         Vec3 center = c.player.position().add(0.0, 1.0, 0.0);
         ring(c.level, ParticleTypes.END_ROD, center, 6.5, 72, 0.06);
+        vfx(c, 0, -1, new double[]{7.0}, c.player.position());
         c.level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, center.x, center.y, center.z, 60, 2.5, 1.2, 2.5, 0.4);
         c.level.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFE7A0), center.x, center.y, center.z,
                 1, 0, 0, 0, 0);
@@ -676,6 +730,7 @@ public final class RunicAbilities {
         Vec3 center = aimPoint(c, 14.0).add(0.0, 1.2, 0.0);
         sound(c, SoundEvents.WARDEN_SONIC_CHARGE, 0.8F, 0.6F);
         int pullTicks = Math.max(20, c.duration);
+        vfx(c, 0, -1, new double[]{pullTicks, 9.0}, center);
         schedule(new Task(c, pullTicks + 1) {
             @Override void step(int age) {
                 spiral(c.level, ParticleTypes.REVERSE_PORTAL, center, 4.0, age, 16);
@@ -703,6 +758,7 @@ public final class RunicAbilities {
         Vec3 dir = c.player.getLookAngle();
         Set<UUID> hit = new HashSet<>();
         sound(c, SoundEvents.SOUL_ESCAPE.value(), 1.2F, 0.7F);
+        vfx(c, 0, -1, new double[]{20.0}, start, start.add(dir.scale(20.0)));
         schedule(new Task(c, 10) {
             @Override void step(int age) {
                 Vec3 a = start.add(dir.scale(age * 2.0));
@@ -718,6 +774,18 @@ public final class RunicAbilities {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** Sends the rune's visual effect to nearby players. */
+    private static void vfx(Context c, int stage, int follow, double[] params, Vec3... points) {
+        RunicVfx.send(c.level, c.player.getX(), c.player.getY(), c.player.getZ(), RunicVfx.ABILITY, c.type, stage,
+                follow, RunicVfx.points(points), params);
+    }
+
+    private static double[] toArray(List<Double> values) {
+        double[] out = new double[values.size()];
+        for (int i = 0; i < out.length; i++) out[i] = values.get(i);
+        return out;
+    }
 
     private static boolean damage(Context c, LivingEntity victim, float amount) {
         if (amount <= 0.0F || victim == null || !victim.isAlive()) return false;

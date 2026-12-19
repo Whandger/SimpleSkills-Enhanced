@@ -74,8 +74,10 @@ public final class RunicConfig {
         public Map<String, Double> exclusiveDropChance = new LinkedHashMap<>();
         /** Rune slots by crafted equipment rarity. Swords without a rarity count as common. */
         public Map<String, Integer> slotsPerRarity = new LinkedHashMap<>();
-        /** Rune Scrolls consumed per engraving. */
-        public int scrollsPerEngraving = 1;
+        /** Lapis lazuli consumed per engraving at the Rune Table. */
+        public int lapisCost = 3;
+        /** Experience levels consumed per engraving at the Rune Table. */
+        public int xpLevelCost = 3;
         /** Global multiplier for all rune ability damage. */
         public double damageMultiplier = 1.0;
         /** Extra rune damage per Slaying level (0.004 = +39.6% at level 99). */
@@ -157,7 +159,8 @@ public final class RunicConfig {
         defaults.exclusiveDropChance.forEach(loaded.exclusiveDropChance::putIfAbsent);
         defaults.slotsPerRarity.forEach(loaded.slotsPerRarity::putIfAbsent);
         defaults.abilities.forEach(loaded.abilities::putIfAbsent);
-        loaded.scrollsPerEngraving = Math.max(0, loaded.scrollsPerEngraving);
+        loaded.lapisCost = Math.max(0, loaded.lapisCost);
+        loaded.xpLevelCost = Math.max(0, loaded.xpLevelCost);
         return loaded;
     }
 

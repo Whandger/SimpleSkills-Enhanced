@@ -2,25 +2,29 @@ package com.github.ob_yekt.simpleskills.imbuement;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
+import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
- * Rune Imbuement interface opened by a Rune Scroll: pick a sword, a slot and a rune, then confirm.
- * Replacing an engraved rune asks for confirmation first. The server validates and performs the engraving.
+ * Rune Table interface: pick a sword and a rune, choose one of the five places on the blade, then trace
+ * the rune with magic in the minigame. Replacing an engraved rune asks for confirmation first. The server
+ * validates and performs the engraving.
  */
 public final class RunicImbuementScreen extends Screen {
-    private static final int WIDTH = 380;
-    private static final int HEIGHT = 250;
+    private static final int WIDTH = 404;
+    private static final int HEIGHT = 262;
     private static final int ROW = 20;
-    private static final int VISIBLE_ROWS = 7;
+    private static final int VISIBLE_ROWS = 4;
     private static final int MAIN_SLOTS = 36;
+    private static final int LIST_W = 128;
+    /** Client-only status for a failed minigame. */
+    static final int STATUS_TRACE_FAILED = 100;
 
     private static final int GOLD = 0xFFE9CF7A;
     private static final int GOLD_DARK = 0xFF80612A;
@@ -29,11 +33,13 @@ public final class RunicImbuementScreen extends Screen {
     private static final int DIM = 0xFF6F6454;
     private static final int GREEN = 0xFF67D68B;
     private static final int RED = 0xFFE45A4A;
+    private static final int PANEL = 0xFF1B1712;
+    private static final int STAGE = 0xFF0E0C0A;
 
     private int left;
     private int top;
     private int swordSlot = -1;
-    private int runeSlot = -1;
+    private int position = -1;
     private int runeInvSlot = -1;
     private int swordScroll;
     private int runeScroll;
@@ -53,6 +59,13 @@ public final class RunicImbuementScreen extends Screen {
             screen.runeInvSlot = -1;
             return;
         }
+        if (mc.gui.screen() instanceof RuneTracingScreen tracing) {
+            RunicImbuementScreen parent = tracing.parent();
+            parent.status = payload.status();
+            parent.confirming = false;
+            parent.runeInvSlot = -1;
+            return;
+        }
         mc.gui.setScreen(new RunicImbuementScreen(payload.status()));
     }
 
@@ -60,6 +73,10 @@ public final class RunicImbuementScreen extends Screen {
     protected void init() {
         left = (width - WIDTH) / 2;
         top = (height - HEIGHT) / 2;
+    }
+
+    void setStatus(int status) {
+        this.status = status;
     }
 
     // ------------------------------------------------------------------ data
@@ -85,15 +102,20 @@ public final class RunicImbuementScreen extends Screen {
         return list;
     }
 
-    private int scrolls() {
+    private int lapis() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || ImbuementItems.RUNE_SCROLL == null) return 0;
+        if (mc.player == null) return 0;
         int total = 0;
         for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
             ItemStack s = mc.player.getInventory().getItem(i);
-            if (s.is(ImbuementItems.RUNE_SCROLL)) total += s.getCount();
+            if (s.is(Items.LAPIS_LAZULI)) total += s.getCount();
         }
         return total;
+    }
+
+    private int levels() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player == null ? 0 : mc.player.experienceLevel;
     }
 
     private boolean creative() {
@@ -101,15 +123,39 @@ public final class RunicImbuementScreen extends Screen {
         return mc.player != null && mc.player.getAbilities().instabuild;
     }
 
+    private boolean canPay() {
+        return creative() || (lapis() >= RunicClientState.lapisCost() && levels() >= RunicClientState.xpLevelCost());
+    }
+
     private void validateSelection() {
-        if (swordSlot >= 0 && !swords().contains(swordSlot)) { swordSlot = -1; runeSlot = -1; }
-        if (swordSlot < 0) runeSlot = -1;
-        if (runeSlot >= SwordRunes.slotCount(stack(swordSlot))) runeSlot = -1;
+        if (swordSlot >= 0 && !swords().contains(swordSlot)) { swordSlot = -1; position = -1; }
+        if (swordSlot < 0) position = -1;
         if (runeInvSlot >= 0 && ImbuementItems.runeOf(stack(runeInvSlot)) == null) runeInvSlot = -1;
     }
 
     private boolean canEngrave() {
-        return swordSlot >= 0 && runeSlot >= 0 && runeInvSlot >= 0 && (creative() || scrolls() > 0);
+        return swordSlot >= 0 && position >= 0 && runeInvSlot >= 0 && canPay()
+                && SwordRunes.canEngraveAt(stack(swordSlot), position);
+    }
+
+    // ------------------------------------------------------------------ geometry of the sword stage
+
+    private int stageX0() { return left + 12 + LIST_W + 12; }
+    private int stageY0() { return top + 38; }
+    private int stageX1() { return left + WIDTH - 12; }
+    private int stageY1() { return top + 38 + 150; }
+
+    private static final float SWORD_SCALE = 8.0F;
+
+    private int swordX() { return (stageX0() + stageX1()) / 2 - (int) (8 * SWORD_SCALE); }
+    private int swordY() { return (stageY0() + stageY1()) / 2 - (int) (8 * SWORD_SCALE); }
+
+    private double markerX(int index) {
+        return swordX() + RunicGui.bladeX(SwordEngravingRenderer.positionAlong(index)) * SWORD_SCALE;
+    }
+
+    private double markerY(int index) {
+        return swordY() + RunicGui.bladeY(SwordEngravingRenderer.positionAlong(index)) * SWORD_SCALE;
     }
 
     // ------------------------------------------------------------------ drawing
@@ -121,24 +167,24 @@ public final class RunicImbuementScreen extends Screen {
         g.fill(left - 4, top - 4, left + WIDTH + 4, top + HEIGHT + 4, 0xCC080706);
         g.fill(left - 3, top - 3, left + WIDTH + 3, top + HEIGHT + 3, GOLD_DARK);
         g.fill(left - 2, top - 2, left + WIDTH + 2, top + HEIGHT + 2, GOLD);
-        g.fill(left, top, left + WIDTH, top + HEIGHT, 0xF217120E);
-        g.fill(left + 6, top + 6, left + WIDTH - 6, top + HEIGHT - 6, 0xFF292018);
+        g.fill(left, top, left + WIDTH, top + HEIGHT, 0xF2161310);
+        g.fill(left + 4, top + 4, left + WIDTH - 4, top + HEIGHT - 4, 0xFF231D16);
 
-        g.centeredText(font, Component.translatable("gui.simpleskills.runic.title"), width / 2, top + 10, GOLD);
-        g.centeredText(font, Component.translatable("gui.simpleskills.runic.hint"), width / 2, top + 23, MUTED);
+        g.item(new ItemStack(RunicTableContent.RUNIC_TABLE_ITEM), left + 10, top + 8);
+        g.text(font, Component.translatable("gui.simpleskills.runic.title"), left + 30, top + 9, GOLD, false);
+        g.text(font, Component.translatable("gui.simpleskills.runic.hint"), left + 30, top + 21, MUTED, false);
 
-        drawList(g, mouseX, mouseY, left + 12, Component.translatable("gui.simpleskills.runic.swords"),
+        drawList(g, mouseX, mouseY, left + 12, top + 38, Component.translatable("gui.simpleskills.runic.swords"),
                 swords(), swordSlot, swordScroll, false);
-        drawList(g, mouseX, mouseY, left + WIDTH - 12 - 120, Component.translatable("gui.simpleskills.runic.runes"),
-                runes(), runeInvSlot, runeScroll, true);
-        drawSlots(g, mouseX, mouseY);
+        drawList(g, mouseX, mouseY, left + 12, top + 38 + 14 + VISIBLE_ROWS * ROW + 10,
+                Component.translatable("gui.simpleskills.runic.runes"), runes(), runeInvSlot, runeScroll, true);
+        drawStage(g, mouseX, mouseY);
         drawFooter(g, mouseX, mouseY);
     }
 
-    private void drawList(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, Component title, List<Integer> slots,
-                          int selected, int scroll, boolean showCount) {
-        int y = top + 40;
-        g.fill(x - 2, y - 2, x + 122, y + 14 + VISIBLE_ROWS * ROW + 2, 0xFF120F0C);
+    private void drawList(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, Component title,
+                          List<Integer> slots, int selected, int scroll, boolean showCount) {
+        g.fill(x - 2, y - 2, x + LIST_W + 2, y + 14 + VISIBLE_ROWS * ROW + 2, PANEL);
         g.text(font, title, x + 3, y + 2, GOLD, false);
         if (slots.isEmpty()) {
             g.text(font, Component.translatable(showCount ? "gui.simpleskills.runic.no_runes"
@@ -152,95 +198,148 @@ public final class RunicImbuementScreen extends Screen {
             ItemStack s = stack(slot);
             int rowY = y + 14 + i * ROW;
             boolean isSelected = slot == selected;
-            boolean hovered = mouseX >= x && mouseX < x + 120 && mouseY >= rowY && mouseY < rowY + ROW - 1;
-            g.fill(x, rowY, x + 120, rowY + ROW - 1, isSelected ? 0xFF49371F : hovered ? 0xFF33281C : 0xFF211A13);
+            boolean hovered = mouseX >= x && mouseX < x + LIST_W && mouseY >= rowY && mouseY < rowY + ROW - 1;
+            g.fill(x, rowY, x + LIST_W, rowY + ROW - 1, isSelected ? 0xFF49371F : hovered ? 0xFF33281C : 0xFF211A13);
             if (isSelected) g.fill(x, rowY, x + 2, rowY + ROW - 1, GOLD);
             g.item(s, x + 3, rowY + 1);
             String name = s.getHoverName().getString();
-            String shown = font.plainSubstrByWidth(name, showCount ? 76 : 92);
+            String shown = font.plainSubstrByWidth(name, showCount ? 80 : 100);
             if (shown.length() < name.length()) shown += "…";
             RuneType rune = ImbuementItems.runeOf(s);
             int color = rune != null ? 0xFF000000 | rune.family().color() : isSelected ? TEXT : MUTED;
             g.text(font, Component.literal(shown), x + 22, rowY + 6, color, false);
             if (showCount) {
                 String count = "x" + s.getCount();
-                g.text(font, Component.literal(count), x + 118 - font.width(count), rowY + 6, DIM, false);
+                g.text(font, Component.literal(count), x + LIST_W - 2 - font.width(count), rowY + 6, DIM, false);
             }
+        }
+        if (slots.size() > VISIBLE_ROWS) {
+            String more = (scroll + 1) + "-" + Math.min(slots.size(), scroll + VISIBLE_ROWS) + "/" + slots.size();
+            g.text(font, Component.literal(more), x + LIST_W - font.width(more), y + 2, DIM, false);
         }
     }
 
-    private int slotBoxX(int index, int count) {
-        int box = 26;
-        int gap = 6;
-        int total = count * box + (count - 1) * gap;
-        return left + WIDTH / 2 - total / 2 + index * (box + gap);
-    }
+    private void drawStage(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        int x0 = stageX0(), y0 = stageY0(), x1 = stageX1(), y1 = stageY1();
+        g.fill(x0 - 2, y0 - 2, x1 + 2, y1 + 2, GOLD_DARK);
+        g.fill(x0 - 1, y0 - 1, x1 + 1, y1 + 1, 0xFF3A2E1F);
+        g.fill(x0, y0, x1, y1, STAGE);
+        double time = Util.getMillis() / 1000.0;
+        // Faint rotating circle behind the sword.
+        int cx = (x0 + x1) / 2;
+        int cy = (y0 + y1) / 2;
+        for (int i = 0; i < 48; i++) {
+            double a0 = i * Math.PI * 2 / 48 + time * 0.2;
+            double a1 = (i + 1) * Math.PI * 2 / 48 + time * 0.2;
+            RunicGui.line(g, cx + Math.cos(a0) * 66, cy + Math.sin(a0) * 66, cx + Math.cos(a1) * 66,
+                    cy + Math.sin(a1) * 66, 1.0, 0x30E9CF7A);
+        }
 
-    private void drawSlots(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        int centerX = left + WIDTH / 2;
-        int y = top + 46;
         ItemStack sword = stack(swordSlot);
         if (swordSlot < 0 || sword.isEmpty()) {
-            g.centeredText(font, Component.translatable("gui.simpleskills.runic.pick_sword"), centerX, y + 40, DIM);
+            g.centeredText(font, Component.translatable("gui.simpleskills.runic.pick_sword"), cx, cy - 4, DIM);
             return;
         }
-        g.item(sword, centerX - 8, y);
-        g.centeredText(font, sword.getHoverName(), centerX, y + 20, TEXT);
-        int count = SwordRunes.slotCount(sword);
-        g.centeredText(font, Component.translatable("gui.simpleskills.runic.slot_count", count), centerX, y + 32, MUTED);
+        g.pose().pushMatrix();
+        g.pose().translate(swordX(), swordY());
+        g.pose().scale(SWORD_SCALE, SWORD_SCALE);
+        g.item(sword, 0, 0);
+        g.pose().popMatrix();
+
+        double ax = RunicGui.BLADE_TIP_X - RunicGui.BLADE_START_X;
+        double ay = RunicGui.BLADE_TIP_Y - RunicGui.BLADE_START_Y;
+        double len = Math.sqrt(ax * ax + ay * ay);
+        ax /= len;
+        ay /= len;
+        // Across the blade, pointing to the upper side.
+        double bx = ay;
+        double by = -ax;
+        if (by > 0) { bx = -bx; by = -by; }
+
         List<RuneType> slots = SwordRunes.slots(sword);
-        int boxY = y + 48;
-        for (int i = 0; i < count; i++) {
-            int bx = slotBoxX(i, count);
-            boolean isSelected = i == runeSlot;
-            boolean hovered = mouseX >= bx && mouseX < bx + 26 && mouseY >= boxY && mouseY < boxY + 26;
+        List<Integer> usable = SwordRunes.filledSlots(sword);
+        RuneType incoming = ImbuementItems.runeOf(stack(runeInvSlot));
+        for (int i = 0; i < SwordRunes.MAX_SLOTS; i++) {
+            double mx = markerX(i);
+            double my = markerY(i);
             RuneType type = slots.get(i);
-            int border = isSelected ? GOLD : type != null ? 0xFF000000 | type.family().color() : GOLD_DARK;
-            g.fill(bx - 1, boxY - 1, bx + 27, boxY + 27, border);
-            g.fill(bx, boxY, bx + 26, boxY + 26, hovered ? 0xFF33281C : 0xFF17120E);
+            boolean selected = i == position;
+            boolean hovered = Math.abs(mouseX - mx) < 9 && Math.abs(mouseY - my) < 11;
             if (type != null) {
-                Item item = ImbuementItems.rune(type);
-                if (item != null) g.item(new ItemStack(item), bx + 5, boxY + 5);
+                boolean active = usable.contains(i);
+                float pulse = (float) (0.75 + 0.25 * Math.sin(time * 3.0 + i));
+                RunicGui.glyph(g, type.family(), mx, my, ax, ay, bx, by, 5.5, 8.0, 1.6,
+                        active ? type.family().color() : 0x777777, active ? pulse : 0.7F, active);
+            } else if (selected && incoming != null) {
+                float pulse = (float) (0.35 + 0.25 * Math.sin(time * 5.0));
+                RunicGui.glyph(g, incoming.family(), mx, my, ax, ay, bx, by, 5.5, 8.0, 1.4,
+                        incoming.family().color(), pulse, false);
             } else {
-                g.centeredText(font, Component.literal("+"), bx + 13, boxY + 9, DIM);
+                g.fill((int) mx - 1, (int) my - 1, (int) mx + 2, (int) my + 2, hovered ? 0xCCE9CF7A : 0x66E9CF7A);
+            }
+            if (selected || hovered) {
+                int color = selected ? GOLD : 0x99E9CF7A;
+                RunicGui.frame(g, (int) mx - 10, (int) my - 12, (int) mx + 11, (int) my + 13, color);
             }
         }
-        if (runeSlot >= 0) {
-            RuneType current = slots.get(runeSlot);
-            Component line = current == null ? Component.translatable("gui.simpleskills.runic.slot_empty")
-                    : Component.translatable("gui.simpleskills.runic.slot_holds", Component.translatable(current.translationKey()));
-            g.centeredText(font, line, centerX, boxY + 34, current == null ? MUTED : 0xFF000000 | current.family().color());
+
+        int used = SwordRunes.engravedCount(sword);
+        int capacity = SwordRunes.slotCount(sword);
+        g.text(font, Component.translatable("gui.simpleskills.runic.capacity", used, capacity), x0 + 5, y0 + 5,
+                used >= capacity ? 0xFFFFB347 : MUTED, false);
+        g.text(font, Component.literal(font.plainSubstrByWidth(sword.getHoverName().getString(), x1 - x0 - 10)),
+                x0 + 5, y1 - 12, TEXT, false);
+        if (position >= 0) {
+            RuneType current = slots.get(position);
+            Component line = current == null
+                    ? Component.translatable("gui.simpleskills.runic.position_empty", position + 1)
+                    : Component.translatable("gui.simpleskills.runic.position_holds", position + 1,
+                    Component.translatable(current.translationKey()));
+            int lineWidth = font.width(line);
+            g.text(font, line, x1 - 5 - lineWidth, y0 + 5, current == null ? MUTED : 0xFF000000 | current.family().color(), false);
+        } else {
+            Component pick = Component.translatable("gui.simpleskills.runic.pick_position");
+            g.text(font, pick, x1 - 5 - font.width(pick), y0 + 5, DIM, false);
         }
     }
 
     private void drawFooter(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        int y = top + HEIGHT - 44;
-        int centerX = left + WIDTH / 2;
-        Component scrollLine = creative() ? Component.translatable("gui.simpleskills.runic.scrolls_creative")
-                : Component.translatable("gui.simpleskills.runic.scrolls", scrolls());
-        g.text(font, scrollLine, left + 14, y + 28, scrolls() > 0 || creative() ? MUTED : RED, false);
+        int y = stageY1() + 8;
+        int x = stageX0();
+        int lapisCost = RunicClientState.lapisCost();
+        int levelCost = RunicClientState.xpLevelCost();
+        boolean creative = creative();
+        g.item(new ItemStack(Items.LAPIS_LAZULI), x, y);
+        g.text(font, Component.literal("x" + lapisCost), x + 18, y + 5,
+                creative || lapis() >= lapisCost ? TEXT : RED, false);
+        g.item(new ItemStack(Items.EXPERIENCE_BOTTLE), x + 44, y);
+        g.text(font, Component.translatable("gui.simpleskills.runic.levels", levelCost), x + 62, y + 5,
+                creative || levels() >= levelCost ? 0xFF8CFF6A : RED, false);
+        if (creative) g.text(font, Component.translatable("gui.simpleskills.runic.creative_free"), x + 120, y + 5, DIM, false);
 
         Component statusLine = statusText();
         if (statusLine != null) {
-            g.centeredText(font, statusLine, centerX, top + 180,
-                    status == RunicScreenPayload.STATUS_ENGRAVED || status == RunicScreenPayload.STATUS_REPLACED ? GREEN : RED);
+            boolean good = status == RunicScreenPayload.STATUS_ENGRAVED || status == RunicScreenPayload.STATUS_REPLACED;
+            g.text(font, statusLine, x, y + 22, good ? GREEN : RED, false);
         }
 
+        int by = top + HEIGHT - 28;
+        int bx = stageX1() - 236;
         if (confirming) {
-            RuneType old = swordSlot >= 0 && runeSlot >= 0 ? SwordRunes.slots(stack(swordSlot)).get(runeSlot) : null;
+            RuneType old = swordSlot >= 0 && position >= 0 ? SwordRunes.slots(stack(swordSlot)).get(position) : null;
             RuneType incoming = ImbuementItems.runeOf(stack(runeInvSlot));
             if (old != null && incoming != null) {
-                g.centeredText(font, Component.translatable("gui.simpleskills.runic.replace_warning",
-                        Component.translatable(old.translationKey()), Component.translatable(incoming.translationKey())),
-                        centerX, y - 6, RED);
+                Component warning = Component.translatable("gui.simpleskills.runic.replace_warning",
+                        Component.translatable(old.translationKey()), Component.translatable(incoming.translationKey()));
+                g.text(font, Component.literal(font.plainSubstrByWidth(warning.getString(), 236)),
+                        bx, by - 12, RED, false);
             }
-            button(g, mouseX, mouseY, centerX - 100, y + 8, 94, Component.translatable("gui.simpleskills.runic.replace"), true);
-            button(g, mouseX, mouseY, centerX + 6, y + 8, 94, Component.translatable("gui.simpleskills.runic.cancel"), true);
+            button(g, mouseX, mouseY, bx, by, 112, Component.translatable("gui.simpleskills.runic.replace"), true);
+            button(g, mouseX, mouseY, bx + 124, by, 112, Component.translatable("gui.simpleskills.runic.cancel"), true);
             return;
         }
-        button(g, mouseX, mouseY, centerX - 60, y + 8, 120, Component.translatable("gui.simpleskills.runic.engrave"),
-                canEngrave());
-        button(g, mouseX, mouseY, left + WIDTH - 86, y + 22, 72, Component.translatable("gui.simpleskills.runic.close"), true);
+        button(g, mouseX, mouseY, bx, by, 150, Component.translatable("gui.simpleskills.runic.engrave"), canEngrave());
+        button(g, mouseX, mouseY, bx + 162, by, 74, Component.translatable("gui.simpleskills.runic.close"), true);
     }
 
     private Component statusText() {
@@ -248,8 +347,10 @@ public final class RunicImbuementScreen extends Screen {
             case RunicScreenPayload.STATUS_ENGRAVED -> Component.translatable("gui.simpleskills.runic.status.engraved");
             case RunicScreenPayload.STATUS_REPLACED -> Component.translatable("gui.simpleskills.runic.status.replaced");
             case RunicScreenPayload.STATUS_INVALID -> Component.translatable("gui.simpleskills.runic.status.invalid");
-            case RunicScreenPayload.STATUS_NO_SCROLL -> Component.translatable("gui.simpleskills.runic.status.no_scroll");
-            case RunicScreenPayload.STATUS_SLOT_LOCKED -> Component.translatable("gui.simpleskills.runic.status.slot_locked");
+            case RunicScreenPayload.STATUS_NO_COST -> Component.translatable("gui.simpleskills.runic.status.no_cost");
+            case RunicScreenPayload.STATUS_FULL -> Component.translatable("gui.simpleskills.runic.status.full");
+            case RunicScreenPayload.STATUS_NO_TABLE -> Component.translatable("gui.simpleskills.runic.status.no_table");
+            case STATUS_TRACE_FAILED -> Component.translatable("gui.simpleskills.runic.status.trace_failed");
             default -> null;
         };
     }
@@ -272,47 +373,54 @@ public final class RunicImbuementScreen extends Screen {
         if (super.mouseClicked(event, doubleClick)) return true;
         double mx = event.x();
         double my = event.y();
-        int footerY = top + HEIGHT - 44;
-        int centerX = left + WIDTH / 2;
+        int by = top + HEIGHT - 28;
+        int bx = stageX1() - 236;
 
         if (confirming) {
-            if (inside(mx, my, centerX - 100, footerY + 8, 94, 18)) {
-                send();
+            if (inside(mx, my, bx, by, 112, 18)) {
                 confirming = false;
+                startTracing();
                 return true;
             }
-            if (inside(mx, my, centerX + 6, footerY + 8, 94, 18)) {
+            if (inside(mx, my, bx + 124, by, 112, 18)) {
                 confirming = false;
                 return true;
             }
             return true;
         }
 
-        int listY = top + 54;
-        if (clickList(mx, my, left + 12, listY, swords(), swordScroll, true)) return true;
-        if (clickList(mx, my, left + WIDTH - 12 - 120, listY, runes(), runeScroll, false)) return true;
+        if (clickList(mx, my, left + 12, top + 38 + 14, swords(), swordScroll, true)) return true;
+        if (clickList(mx, my, left + 12, top + 38 + 14 + VISIBLE_ROWS * ROW + 10 + 14, runes(), runeScroll, false)) return true;
 
         ItemStack sword = stack(swordSlot);
-        int count = SwordRunes.slotCount(sword);
-        int boxY = top + 46 + 48;
-        for (int i = 0; i < count; i++) {
-            if (inside(mx, my, slotBoxX(i, count), boxY, 26, 26)) {
-                runeSlot = i;
-                status = RunicScreenPayload.STATUS_NONE;
-                return true;
+        if (swordSlot >= 0 && !sword.isEmpty()) {
+            for (int i = 0; i < SwordRunes.MAX_SLOTS; i++) {
+                if (Math.abs(mx - markerX(i)) < 10 && Math.abs(my - markerY(i)) < 12) {
+                    position = i;
+                    status = RunicScreenPayload.STATUS_NONE;
+                    return true;
+                }
             }
         }
 
-        if (inside(mx, my, centerX - 60, footerY + 8, 120, 18) && canEngrave()) {
-            RuneType old = SwordRunes.slots(sword).get(runeSlot);
-            if (old != null) {
+        if (inside(mx, my, bx, by, 150, 18)) {
+            if (!canEngrave()) {
+                if (swordSlot >= 0 && position >= 0 && !SwordRunes.canEngraveAt(sword, position)) {
+                    status = RunicScreenPayload.STATUS_FULL;
+                } else if (!canPay()) {
+                    status = RunicScreenPayload.STATUS_NO_COST;
+                }
+                return true;
+            }
+            if (SwordRunes.slots(sword).get(position) != null) {
                 confirming = true;
+                status = RunicScreenPayload.STATUS_NONE;
             } else {
-                send();
+                startTracing();
             }
             return true;
         }
-        if (inside(mx, my, left + WIDTH - 86, footerY + 22, 72, 18)) {
+        if (inside(mx, my, bx + 162, by, 74, 18)) {
             onClose();
             return true;
         }
@@ -320,12 +428,12 @@ public final class RunicImbuementScreen extends Screen {
     }
 
     private boolean clickList(double mx, double my, int x, int y, List<Integer> slots, int scroll, boolean swordsList) {
-        if (!inside(mx, my, x, y, 120, VISIBLE_ROWS * ROW)) return false;
+        if (!inside(mx, my, x, y, LIST_W, VISIBLE_ROWS * ROW)) return false;
         int index = scroll + (int) ((my - y) / ROW);
         if (index < 0 || index >= slots.size()) return true;
         int slot = slots.get(index);
         if (swordsList) {
-            if (swordSlot != slot) runeSlot = -1;
+            if (swordSlot != slot) position = -1;
             swordSlot = slot;
         } else {
             runeInvSlot = slot;
@@ -334,19 +442,23 @@ public final class RunicImbuementScreen extends Screen {
         return true;
     }
 
-    private void send() {
-        if (!canEngrave() || !ClientPlayNetworking.canSend(RunicActionPayload.TYPE)) return;
-        ClientPlayNetworking.send(new RunicActionPayload(RunicActionPayload.ENGRAVE, swordSlot, runeSlot, runeInvSlot));
+    private void startTracing() {
+        RuneType rune = ImbuementItems.runeOf(stack(runeInvSlot));
+        if (!canEngrave() || rune == null) return;
+        status = RunicScreenPayload.STATUS_NONE;
+        Minecraft.getInstance().gui.setScreen(new RuneTracingScreen(this, stack(swordSlot).copy(), swordSlot,
+                position, runeInvSlot, rune));
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         int step = (int) -Math.signum(scrollY);
-        if (inside(mouseX, mouseY, left + 12, top + 40, 120, VISIBLE_ROWS * ROW + 14)) {
+        int listH = VISIBLE_ROWS * ROW + 14;
+        if (inside(mouseX, mouseY, left + 12, top + 38, LIST_W, listH)) {
             swordScroll = Math.max(0, Math.min(Math.max(0, swords().size() - VISIBLE_ROWS), swordScroll + step));
             return true;
         }
-        if (inside(mouseX, mouseY, left + WIDTH - 132, top + 40, 120, VISIBLE_ROWS * ROW + 14)) {
+        if (inside(mouseX, mouseY, left + 12, top + 38 + listH + 10, LIST_W, listH)) {
             runeScroll = Math.max(0, Math.min(Math.max(0, runes().size() - VISIBLE_ROWS), runeScroll + step));
             return true;
         }

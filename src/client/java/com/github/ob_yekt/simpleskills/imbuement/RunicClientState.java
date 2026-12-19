@@ -18,6 +18,8 @@ public final class RunicClientState {
     private static String activatedId = "";
     private static long activatedAt;
     private static boolean enabled = true;
+    private static int lapisCost = 3;
+    private static int xpLevelCost = 3;
 
     private RunicClientState() {}
 
@@ -52,6 +54,10 @@ public final class RunicClientState {
                 activatedAt = now;
             }
             if (root.has("enabled")) enabled = root.get("enabled").getAsBoolean();
+            if (root.has("cost") && root.get("cost").isJsonArray() && root.getAsJsonArray("cost").size() >= 2) {
+                lapisCost = Math.max(0, root.getAsJsonArray("cost").get(0).getAsInt());
+                xpLevelCost = Math.max(0, root.getAsJsonArray("cost").get(1).getAsInt());
+            }
         } catch (RuntimeException ignored) {
             // A malformed state is ignored; the next sync replaces it.
         }
@@ -93,6 +99,23 @@ public final class RunicClientState {
         if (cooldown == null) return -1L;
         long since = Util.getMillis() - cooldown[0];
         return since >= 0L ? since : -1L;
+    }
+
+    /** Changes every time a rune is activated (used to fire one burst per activation). */
+    public static String activationKey() {
+        return activatedId.isEmpty() ? "" : activatedId + "@" + activatedAt;
+    }
+
+    public static RuneType lastActivated() {
+        return activatedId.isEmpty() ? null : RuneType.byId(activatedId);
+    }
+
+    public static int lapisCost() {
+        return lapisCost;
+    }
+
+    public static int xpLevelCost() {
+        return xpLevelCost;
     }
 
     /** Milliseconds since this rune was activated, or -1. */

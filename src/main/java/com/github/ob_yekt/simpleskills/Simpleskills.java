@@ -122,7 +122,8 @@ public class Simpleskills implements ModInitializer {
 
 		// Escudos de glowstone (itens); precisam existir antes do registro congelar.
 		GlowstoneShields.register();
-		// Runic Imbuement: runas de gravação e o Pergaminho de Runa.
+		// Runic Imbuement: Mesa de Runas e as runas de gravação.
+		com.github.ob_yekt.simpleskills.imbuement.RunicTableContent.register();
 		com.github.ob_yekt.simpleskills.imbuement.ImbuementItems.register();
 		// O altar e sua essência precisam ser registrados antes da aba criativa e do freeze.
 		CelestialAltarContent.register();

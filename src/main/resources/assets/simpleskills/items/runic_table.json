@@ -1,6 +1,6 @@
 {
   "model": {
     "type": "minecraft:model",
-    "model": "simpleskills:item/rune_scroll"
+    "model": "simpleskills:block/runic_table"
   }
 }
