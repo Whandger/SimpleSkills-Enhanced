@@ -86,7 +86,9 @@ public final class SwordEngravingRenderer {
         axis = new Vec3(1.0, 0.0, 0.0);
         Vec3 across = new Vec3(0.0, 1.0, 0.0);
         double centerZ = (info.bounds().minZ() + info.bounds().maxZ()) * 0.5;
-        double face = Math.max(0.02, info.halfDepth() - 0.0025);
+        // Every layer sits clearly in front of the blade's face: the old values put the letter inside the
+        // item's own surface, so the depth test hid it on and off (the flicker seen in the in-game video).
+        double face = Math.max(0.02, info.halfDepth()) + 0.0015;
 
         // Measured letter by letter on the reference GIF: about 1.75 texels long on the blade, 0.9 wide, with
         // strokes about a sixth of a texel thick.
@@ -107,9 +109,9 @@ public final class SwordEngravingRenderer {
                 // Seen from the back the sprite is mirrored, so the letter runs the other way there.
                 Vec3 ax = side > 0 ? axis : axis.scale(-1.0);
                 Vec3 lr = side > 0 ? letterRight : letterRight.scale(-1.0);
-                double s1 = side + Math.copySign(0.0008, side);
-                double s2 = side + Math.copySign(0.0016, side);
-                double s3 = side + Math.copySign(0.0026, side);
+                double s1 = side + Math.copySign(0.0012, side);
+                double s2 = side + Math.copySign(0.0024, side);
+                double s3 = side + Math.copySign(0.0036, side);
                 for (double[] seg : RuneGlyphs.strokes(type.family())) {
                     for (int k = 0; k + 3 < seg.length; k += 2) {
                         Vec3 a0 = point(center, lr, letterUp, seg[k] * hx, seg[k + 1] * hy, side);
@@ -194,9 +196,9 @@ public final class SwordEngravingRenderer {
             return new Appearance(mix(r, 1.0F, 0.45F * f), mix(g, 1.0F, 0.45F * f), mix(b, 1.0F, 0.45F * f),
                     1.0F, 1.0F + 0.8F * f, 1.0F, 1.0 + 0.3 * f, 1.0F, f * 0.7F);
         }
-        float breath = (float) (0.5 + 0.5 * Math.sin(time * 2.1 + index * 1.7));
-        float flicker = (float) (0.5 + 0.5 * Math.sin(time * 11.0 + index * 3.1) * Math.sin(time * 7.3 + index));
-        return new Appearance(r, g, b, 1.0F, 0.85F + 0.15F * breath + 0.1F * flicker, 0.9F + 0.1F * flicker,
+        // A slow, steady breath only: no fast flicker, as in the reference GIF.
+        float breath = (float) (0.5 + 0.5 * Math.sin(time * 1.6 + index * 1.7));
+        return new Appearance(r, g, b, 1.0F, 0.9F + 0.1F * breath, 1.0F,
                 1.0, 1.0F, 0.0F);
     }
 
@@ -258,10 +260,13 @@ public final class SwordEngravingRenderer {
             }
             case LIGHTNING -> {
                 // Arcs crackling off the letter, reshaped about twelve times a second.
-                long tick = (long) Math.floor(time * 12.0);
-                for (int arc = 0; arc < 3; arc++) {
+                // A crackle about every second that fades out, instead of arcs popping on and off.
+                double phase = time * 1.1;
+                long tick = (long) Math.floor(phase);
+                float fade = (float) Math.max(0.0, 1.0 - (phase - tick) * 2.5);
+                for (int arc = 0; arc < 2; arc++) {
                     int seed = (int) (tick * 7 + arc * 131);
-                    if (hash(seed, 6) < 0.7) continue; // the crackle comes and goes
+                    if (fade <= 0.0F) break;
                     double ang = hash(seed, 7) * Math.PI * 2;
                     Vec3 prev = point(center, axis, across, Math.cos(ang) * hx * 0.6, Math.sin(ang) * hy * 0.6, z);
                     double reach = hy * (0.9 + hash(seed, 8) * 0.8);
@@ -272,8 +277,8 @@ public final class SwordEngravingRenderer {
                                 Math.cos(ang) * reach * tt - Math.sin(ang) * jag,
                                 Math.sin(ang) * reach * tt + Math.cos(ang) * jag, z);
                         // Measured on the GIF: pale yellow arcs (250,243,171) in a soft yellow glow.
-                        strip(m, out, prev, next, stroke * 0.9, 0.98F, 0.95F, 0.67F, 0.9F * strength);
-                        strip(m, out, prev, next, stroke * 3.2, 0.92F, 0.86F, 0.45F, 0.22F * strength);
+                        strip(m, out, prev, next, stroke * 0.9, 0.98F, 0.95F, 0.67F, 0.9F * fade * strength);
+                        strip(m, out, prev, next, stroke * 3.2, 0.92F, 0.86F, 0.45F, 0.22F * fade * strength);
                         prev = next;
                     }
                 }

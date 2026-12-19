@@ -1,7 +1,9 @@
 package com.github.ob_yekt.simpleskills.imbuement;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
@@ -14,7 +16,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
-/** The Rune Table: rest a sword on it to engrave runes on the blade. */
+/**
+ * The Rune Table: right click with a sword to lay it on the table, right click again to engrave it,
+ * Shift + right click to take it back. Breaking the table drops the sword.
+ */
 public final class RunicTableBlock extends BaseEntityBlock {
     public RunicTableBlock(Properties properties) {
         super(properties);
@@ -33,8 +38,15 @@ public final class RunicTableBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
+        // Placing, opening and taking the sword back are handled by RunicImbuement before this runs;
+        // reaching here means the table is empty and the hand holds no sword.
         if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
-            RunicImbuement.openTable(serverPlayer, pos);
+            if (level.getBlockEntity(pos) instanceof RunicTableBlockEntity table && table.hasSword()) {
+                RunicImbuement.openTable(serverPlayer, pos);
+            } else {
+                serverPlayer.sendSystemMessage(Component.translatable("message.simpleskills.runic.table_place")
+                        .withStyle(ChatFormatting.GRAY), true);
+            }
         }
         return InteractionResult.SUCCESS;
     }

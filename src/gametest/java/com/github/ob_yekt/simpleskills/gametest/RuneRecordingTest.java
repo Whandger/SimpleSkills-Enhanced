@@ -5,6 +5,11 @@ import com.github.ob_yekt.simpleskills.imbuement.RuneType;
 import com.github.ob_yekt.simpleskills.imbuement.RunicActionPayload;
 import com.github.ob_yekt.simpleskills.imbuement.RunicImbuement;
 import com.github.ob_yekt.simpleskills.imbuement.RunicImbuementScreen;
+import com.github.ob_yekt.simpleskills.imbuement.RunicTableBlockEntity;
+import com.github.ob_yekt.simpleskills.Skills;
+import com.github.ob_yekt.simpleskills.managers.AttributeManager;
+import com.github.ob_yekt.simpleskills.managers.DatabaseManager;
+import com.github.ob_yekt.simpleskills.managers.XPManager;
 import com.github.ob_yekt.simpleskills.imbuement.RunicTime;
 import com.github.ob_yekt.simpleskills.imbuement.SwordRunes;
 import java.lang.reflect.Field;
@@ -46,15 +51,19 @@ public class RuneRecordingTest implements FabricClientGameTest {
                 .adjustSettings(c -> c.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE)).create()) {
             sp.getServer().runCommand("time set 6000");
             sp.getServer().runCommand("weather clear");
-            // The netherite sword asks for Slaying 35 before its runes can be used.
-            sp.getServer().runCommand("simpleskills setlevel Player0 slaying 99");
-            sp.getServer().runCommand("simpleskills setlevel Player0 SLAYING 99");
             sp.getConnection().waitForChunksRender();
             RunicTime.override = clock;
 
             // The sword with five runes in the main hand, a second sword and a rune for the table.
             sp.getServer().runOnServer(server -> {
                 ServerPlayer player = sp.getConnection().getServerPlayer();
+                // The netherite sword asks for Slaying 35 before its runes can be used: give the player 99.
+                String uuid = player.getStringUUID();
+                DatabaseManager.getInstance().ensurePlayerInitialized(uuid);
+                DatabaseManager.getInstance().savePlayerSkill(uuid, Skills.SLAYING.getId(),
+                        XPManager.getExperienceForLevel(99), 99);
+                AttributeManager.refreshAllAttributes(player);
+                System.out.println("[rune-video] Slaying level now " + XPManager.getSkillLevel(uuid, Skills.SLAYING));
                 ItemStack sword = rare(new ItemStack(Items.NETHERITE_SWORD));
                 SwordRunes.engrave(sword, 0, RuneType.INFERNO_SLASH);
                 SwordRunes.engrave(sword, 1, RuneType.ICE_LANCE);
@@ -119,30 +128,68 @@ public class RuneRecordingTest implements FabricClientGameTest {
                 frames(context, "activate", 4);
             }
 
-            // 4. The Rune Table: open it, pick the second sword, the lightning rune and the third place.
+            // 4. The Rune Table: right click with the diamond sword lays it on the table.
             BlockPos table = context.computeOnClient(mc -> BlockPos.containing(mc.player.position()).east(2));
             sp.getServer().runCommand("setblock %d %d %d simpleskills:runic_table".formatted(table.getX(), table.getY(), table.getZ()));
             context.waitFor(mc -> !mc.level.getBlockState(table).isAir());
+            context.getInput().pressKey(InputConstants.getKey("key.keyboard.f1")); // HUD back: hotbar and messages
+            context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(1));
             context.getInput().lookAt(table);
-            frames(context, "table_world", 10);
-            context.getInput().pressKey(InputConstants.getKey("key.keyboard.f1")); // HUD back for the screens
+            frames(context, "table_world", 20);
+            context.getInput().pressKey(options -> options.keyUse);
+            context.waitFor(mc -> mc.level.getBlockEntity(table) instanceof RunicTableBlockEntity t && t.hasSword());
+            frames(context, "table_placed", 40);
+
+            // 5. Right click again: the table opens with that sword already on it. Pick the lightning rune and the third place.
             context.getInput().pressKey(options -> options.keyUse);
             context.waitForScreen(RunicImbuementScreen.class);
-            frames(context, "table", 15);
-            context.runOnClient(mc -> {
-                Screen screen = mc.gui.screen();
-                set(screen, "swordSlot", 1);
-                set(screen, "runeInvSlot", 2);
-                set(screen, "position", 2);
-            });
-            frames(context, "table", 30);
+            frames(context, "table", 20);
+            context.runOnClient(mc -> set(mc.gui.screen(), "runeInvSlot", 2));
+            frames(context, "table", 12);
+            context.runOnClient(mc -> set(mc.gui.screen(), "position", 2));
+            frames(context, "table", 25);
 
-            // 5. The minigame: trace the rune along its path with the mouse held down.
+            // 6. The minigame: trace the rune along its path with the mouse held down.
             context.runOnClient(mc -> call(mc.gui.screen(), "startTracing"));
             frames(context, "trace", 15);
             trace(context);
             frames(context, "trace_done", 40);
             frames(context, "table_after", 30);
+
+            // 7. Close the table: the engraved sword stays on it.
+            context.runOnClient(mc -> mc.gui.screen().onClose());
+            frames(context, "table_engraved", 40);
+
+            // 8. Shift + right click outside the screen takes the sword back to the hand.
+            context.getInput().holdKey(options -> options.keyShift);
+            frames(context, "take_back", 8);
+            context.getInput().pressKey(options -> options.keyUse);
+            context.waitFor(mc -> mc.level.getBlockEntity(table) instanceof RunicTableBlockEntity t && !t.hasSword());
+            frames(context, "take_back", 12);
+            context.getInput().releaseKey(options -> options.keyShift);
+            context.getInput().lookAt(90.0F, 25.0F);
+            frames(context, "take_back_hand", 35);
+
+            // 9. Lay it down again and break the table with a pickaxe: the sword drops with the table.
+            context.getInput().lookAt(table);
+            frames(context, "break", 6);
+            context.getInput().pressKey(options -> options.keyUse);
+            context.waitFor(mc -> mc.level.getBlockEntity(table) instanceof RunicTableBlockEntity t && t.hasSword());
+            frames(context, "break", 20);
+            sp.getServer().runOnServer(server -> sp.getConnection().getServerPlayer().getInventory()
+                    .setItem(4, new ItemStack(Items.NETHERITE_PICKAXE)));
+            sp.getServer().runCommand("gamemode survival @a");
+            sp.getConnection().waitForClientboundPackets();
+            context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(4));
+            frames(context, "break", 6);
+            context.getInput().holdMouse(0);
+            frames(context, "break", 30);
+            context.getInput().releaseMouse(0);
+            context.getInput().lookAt(table);
+            frames(context, "break_drop", 45);
+            boolean dropped = context.computeOnClient(mc -> !mc.level.getEntitiesOfClass(
+                    net.minecraft.world.entity.item.ItemEntity.class, mc.player.getBoundingBox().inflate(6)).isEmpty());
+            System.out.println("[rune-video] table broken, items on the ground: " + dropped);
         }
     }
 

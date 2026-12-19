@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -93,6 +94,30 @@ public final class RunicImbuement {
             hideTable(player.getUUID());
         });
 
+        // Rune Table: right click with a sword lays it on the table, right click again opens the table,
+        // Shift + right click takes the sword back. Runs before the rune activation below.
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            if (hand != InteractionHand.MAIN_HAND || player.isSpectator()) return InteractionResult.PASS;
+            BlockPos pos = hit.getBlockPos();
+            if (RunicTableContent.RUNIC_TABLE == null || !level.getBlockState(pos).is(RunicTableContent.RUNIC_TABLE)) {
+                return InteractionResult.PASS;
+            }
+            if (!(level.getBlockEntity(pos) instanceof RunicTableBlockEntity table)) return InteractionResult.PASS;
+            ItemStack held = player.getMainHandItem();
+            if (player.isShiftKeyDown()) {
+                if (!table.hasSword()) return InteractionResult.PASS;
+                if (player instanceof ServerPlayer serverPlayer) takeSword(serverPlayer, table);
+                return InteractionResult.SUCCESS;
+            }
+            if (!table.hasSword()) {
+                if (!SwordRunes.isEligibleSword(held)) return InteractionResult.PASS;
+                if (player instanceof ServerPlayer serverPlayer) placeSword(serverPlayer, table, held);
+                return InteractionResult.SUCCESS;
+            }
+            if (player instanceof ServerPlayer serverPlayer) openTable(serverPlayer, pos);
+            return InteractionResult.SUCCESS;
+        });
+
         // Right click with an engraved sword in the main hand activates the selected rune.
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (hand != InteractionHand.MAIN_HAND || player.isSpectator()) return InteractionResult.PASS;
@@ -146,10 +171,10 @@ public final class RunicImbuement {
         if (player == null || payload == null) return;
         switch (payload.action()) {
             case RunicActionPayload.CYCLE -> cycle(player);
-            case RunicActionPayload.ENGRAVE -> engrave(player, payload.a(), payload.b(), payload.c());
+            case RunicActionPayload.ENGRAVE -> engrave(player, payload.b(), payload.c());
             case RunicActionPayload.REQUEST_STATE -> sendState(player, null);
-            case RunicActionPayload.TABLE_SHOW -> showTable(player, payload.a(), payload.b(), payload.c(), false);
-            case RunicActionPayload.TABLE_TRACE -> showTable(player, payload.a(), payload.b(), payload.c(), true);
+            case RunicActionPayload.TABLE_SHOW -> showTable(player, payload.b(), payload.c(), false);
+            case RunicActionPayload.TABLE_TRACE -> showTable(player, payload.b(), payload.c(), true);
             case RunicActionPayload.TABLE_HIDE -> hideTable(player.getUUID());
             default -> { }
         }
@@ -222,6 +247,62 @@ public final class RunicImbuement {
         openScreen(player, RunicScreenPayload.STATUS_NONE);
     }
 
+    private static void placeSword(ServerPlayer player, RunicTableBlockEntity table, ItemStack held) {
+        if (SwordRunes.slotCount(held) <= 0) {
+            player.sendSystemMessage(Component.translatable("message.simpleskills.runic.table_no_slots")
+                    .withStyle(ChatFormatting.GRAY), true);
+            return;
+        }
+        table.setSword(held.copyWithCount(1));
+        held.shrink(1);
+        if (held.isEmpty()) player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.getInventory().setChanged();
+        BlockPos pos = table.getBlockPos();
+        if (player.level() instanceof ServerLevel level) {
+            level.playSound(null, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
+                    SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.BLOCKS, 1.0F, 0.9F);
+            level.playSound(null, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
+                    SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.8F, 1.2F);
+            level.sendParticles(ParticleTypes.ENCHANT, pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5,
+                    30, 0.3, 0.2, 0.3, 0.6);
+        }
+        player.sendSystemMessage(Component.translatable("message.simpleskills.runic.table_placed")
+                .withStyle(ChatFormatting.GRAY), true);
+        sendState(player, null);
+    }
+
+    private static void takeSword(ServerPlayer player, RunicTableBlockEntity table) {
+        BlockPos pos = table.getBlockPos();
+        hideTablesAt(player.level(), pos);
+        ItemStack sword = table.takeSword();
+        if (sword.isEmpty()) return;
+        if (player.getMainHandItem().isEmpty()) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, sword);
+        } else if (!player.getInventory().add(sword)) {
+            net.minecraft.world.level.block.Block.popResource(player.level(), player.blockPosition(), sword);
+        }
+        player.getInventory().setChanged();
+        if (player.level() instanceof ServerLevel level) {
+            level.playSound(null, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
+                    SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.BLOCKS, 1.0F, 1.2F);
+        }
+        sendState(player, null);
+    }
+
+    /** The sword left the table: nobody keeps engraving it. */
+    private static void hideTablesAt(net.minecraft.world.level.Level level, BlockPos pos) {
+        for (Map.Entry<UUID, TableDisplay> entry : new HashMap<>(DISPLAYS).entrySet()) {
+            if (entry.getValue().pos().equals(pos) && entry.getValue().level() == level) hideTable(entry.getKey());
+        }
+    }
+
+    /** The table the player is using, with the sword resting on it, or null. */
+    private static RunicTableBlockEntity table(ServerPlayer player) {
+        if (!nearTable(player)) return null;
+        BlockPos pos = TABLES.get(player.getUUID());
+        return player.level().getBlockEntity(pos) instanceof RunicTableBlockEntity table ? table : null;
+    }
+
     private static boolean nearTable(ServerPlayer player) {
         BlockPos pos = TABLES.get(player.getUUID());
         if (pos == null || RunicTableContent.RUNIC_TABLE == null) return false;
@@ -229,18 +310,18 @@ public final class RunicImbuement {
         return player.position().distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
 
-    private static void engrave(ServerPlayer player, int swordSlot, int position, int runeInvSlot) {
+    private static void engrave(ServerPlayer player, int position, int runeInvSlot) {
         Inventory inventory = player.getInventory();
-        if (!nearTable(player)) {
+        RunicTableBlockEntity tableEntity = table(player);
+        if (tableEntity == null) {
             openScreen(player, RunicScreenPayload.STATUS_NO_TABLE);
             return;
         }
-        if (swordSlot < 0 || swordSlot >= MAIN_INVENTORY_SLOTS || runeInvSlot < 0
-                || runeInvSlot >= MAIN_INVENTORY_SLOTS || swordSlot == runeInvSlot) {
+        if (runeInvSlot < 0 || runeInvSlot >= MAIN_INVENTORY_SLOTS) {
             openScreen(player, RunicScreenPayload.STATUS_INVALID);
             return;
         }
-        ItemStack sword = inventory.getItem(swordSlot);
+        ItemStack sword = tableEntity.sword();
         if (!SwordRunes.isEligibleSword(sword)) {
             openScreen(player, RunicScreenPayload.STATUS_INVALID);
             return;
@@ -269,6 +350,7 @@ public final class RunicImbuement {
         consumeLapis(inventory, lapisNeeded);
         if (levelsNeeded > 0) player.giveExperienceLevels(-levelsNeeded);
         inventory.setChanged();
+        tableEntity.changed();
 
         BlockPos table = TABLES.get(player.getUUID());
         if (player.level() instanceof ServerLevel level && table != null) {
@@ -286,15 +368,16 @@ public final class RunicImbuement {
         sendState(player, null);
     }
 
-    /** Puts the player's selected sword on the table they are using, for everyone nearby to see. */
-    private static void showTable(ServerPlayer player, int swordSlot, int position, int runeInvSlot, boolean tracing) {
+    /** Shows nearby players the place and rune chosen for the sword on the table, and the tracing. */
+    private static void showTable(ServerPlayer player, int position, int runeInvSlot, boolean tracing) {
         BlockPos pos = TABLES.get(player.getUUID());
-        if (pos == null || !nearTable(player) || !(player.level() instanceof ServerLevel level)) {
+        RunicTableBlockEntity tableEntity = table(player);
+        if (pos == null || tableEntity == null || !(player.level() instanceof ServerLevel level)) {
             hideTable(player.getUUID());
             return;
         }
         Inventory inventory = player.getInventory();
-        ItemStack sword = swordSlot >= 0 && swordSlot < MAIN_INVENTORY_SLOTS ? inventory.getItem(swordSlot) : ItemStack.EMPTY;
+        ItemStack sword = tableEntity.sword();
         if (!SwordRunes.isEligibleSword(sword)) {
             hideTable(player.getUUID());
             return;
@@ -355,7 +438,8 @@ public final class RunicImbuement {
     public static void openScreen(ServerPlayer player, int status) {
         sendState(player, null);
         if (ServerPlayNetworking.canSend(player, RunicScreenPayload.TYPE)) {
-            ServerPlayNetworking.send(player, new RunicScreenPayload(status));
+            BlockPos table = TABLES.get(player.getUUID());
+            ServerPlayNetworking.send(player, new RunicScreenPayload(status, table == null ? BlockPos.ZERO : table));
         }
     }
 
