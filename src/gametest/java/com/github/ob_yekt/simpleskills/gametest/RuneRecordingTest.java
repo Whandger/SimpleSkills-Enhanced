@@ -79,11 +79,11 @@ public class RuneRecordingTest implements FabricClientGameTest {
                     sp.getConnection().getServerPlayer().getMainHandItem().get(DataComponents.CUSTOM_DATA).copyTag().toString());
             sp.getServer().runCommand("time set 18000");
             BlockPos eye = context.computeOnClient(mc -> BlockPos.containing(mc.player.getEyePosition()));
-            sp.getServer().runCommand(("summon minecraft:item_display %d.5 %d.0 %d.5 {Rotation:[180f,0f],brightness:{sky:15,block:15},"
+            sp.getServer().runCommand(("summon minecraft:item_display %d.5 %d.0 %d.5 {billboard:\"center\",brightness:{sky:15,block:15},"
                     + "item:{id:\"minecraft:netherite_sword\",count:1,components:{\"minecraft:custom_data\":%s}},"
                     + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[2.2f,2.2f,2.2f]}}")
-                    .formatted(eye.getX(), eye.getY() + 6, eye.getZ() + 3, data));
-            context.getInput().lookAt(0.0F, -55.0F);
+                    .formatted(eye.getX(), eye.getY() + 3, eye.getZ() + 2, data));
+            context.getInput().lookAt(0.0F, -56.0F);
             frames(context, "showcase", 80);
             for (int i = 0; i < 5; i++) {
                 context.getInput().pressKey(options -> options.keyUse);
