@@ -1,0 +1,24 @@
+{
+  "parent": "simpleskills:rune_legacy/root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:holy_orb"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.first_prayer.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.first_prayer.description"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

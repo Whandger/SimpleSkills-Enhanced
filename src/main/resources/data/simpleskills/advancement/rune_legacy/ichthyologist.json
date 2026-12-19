@@ -1,0 +1,112 @@
+{
+  "parent": "simpleskills:rune_legacy/hooked",
+  "criteria": {
+    "cod": {
+      "trigger": "minecraft:impossible"
+    },
+    "salmon": {
+      "trigger": "minecraft:impossible"
+    },
+    "tropical_fish": {
+      "trigger": "minecraft:impossible"
+    },
+    "pufferfish": {
+      "trigger": "minecraft:impossible"
+    },
+    "trout": {
+      "trigger": "minecraft:impossible"
+    },
+    "bass": {
+      "trigger": "minecraft:impossible"
+    },
+    "catfish": {
+      "trigger": "minecraft:impossible"
+    },
+    "pike": {
+      "trigger": "minecraft:impossible"
+    },
+    "carp": {
+      "trigger": "minecraft:impossible"
+    },
+    "tuna": {
+      "trigger": "minecraft:impossible"
+    },
+    "swordfish": {
+      "trigger": "minecraft:impossible"
+    },
+    "mahi_mahi": {
+      "trigger": "minecraft:impossible"
+    },
+    "reef_shark": {
+      "trigger": "minecraft:impossible"
+    },
+    "great_white_shark": {
+      "trigger": "minecraft:impossible"
+    },
+    "whale_shark": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:paper",
+      "components": {
+        "minecraft:item_model": "simpleskills:advancement/ichthyologist"
+      }
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.ichthyologist.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.ichthyologist.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "cod"
+    ],
+    [
+      "salmon"
+    ],
+    [
+      "tropical_fish"
+    ],
+    [
+      "pufferfish"
+    ],
+    [
+      "trout"
+    ],
+    [
+      "bass"
+    ],
+    [
+      "catfish"
+    ],
+    [
+      "pike"
+    ],
+    [
+      "carp"
+    ],
+    [
+      "tuna"
+    ],
+    [
+      "swordfish"
+    ],
+    [
+      "mahi_mahi"
+    ],
+    [
+      "reef_shark"
+    ],
+    [
+      "great_white_shark"
+    ],
+    [
+      "whale_shark"
+    ]
+  ]
+}

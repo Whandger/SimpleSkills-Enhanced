@@ -122,6 +122,8 @@ public class Simpleskills implements ModInitializer {
 
 		// Escudos de glowstone (itens); precisam existir antes do registro congelar.
 		GlowstoneShields.register();
+		// Runic Imbuement: runas de gravação e o Pergaminho de Runa.
+		com.github.ob_yekt.simpleskills.imbuement.ImbuementItems.register();
 		// O altar e sua essência precisam ser registrados antes da aba criativa e do freeze.
 		CelestialAltarContent.register();
 		OreGrinderContent.register();
@@ -141,6 +143,7 @@ public class Simpleskills implements ModInitializer {
 		AbyssEntryTracker.registerPayloads();
 		CrimsonBlightSync.registerPayloads();
 		PrayerManager.registerPayloads();
+		com.github.ob_yekt.simpleskills.imbuement.RunicImbuement.registerPayloads();
 		SeraphicElytraBoostPayload.registerPayloads();
 		com.github.ob_yekt.simpleskills.summoning.SummoningManager.registerPayloads();
 		com.github.ob_yekt.simpleskills.summoning.WorldMobScaling.register();
@@ -167,6 +170,8 @@ public class Simpleskills implements ModInitializer {
 		SkillOverviewManager.registerReceivers();
 		AbyssLoreManager.registerReceivers();
 		AbyssEntryTracker.register();
+		com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.register();
+		com.github.ob_yekt.simpleskills.imbuement.RunicImbuement.register();
 		PrayerManager.registerReceivers();
 		SeraphicElytraBoostPayload.registerReceivers();
 		PrayerVisualEffects.register();

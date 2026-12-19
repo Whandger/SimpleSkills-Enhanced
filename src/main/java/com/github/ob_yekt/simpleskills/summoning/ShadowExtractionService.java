@@ -188,6 +188,7 @@ public final class ShadowExtractionService {
         if (isNew && db.getEquippedShadow(uuid) == null) {
             db.setEquippedShadow(uuid, aura.mobId());
         }
+        com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onShadowExtracted(player);
         return new Reward(aura.mobId(), xp, isNew, rank, profile.tier(), upgraded, shadowLevel);
     }
 

@@ -211,6 +211,7 @@ public final class RuneInfusionService {
         if (completed) {
             ACTIVE_EQUIPMENT.remove(playerId);
             awardEnchantingXp(player, session, holders, grade);
+            com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onRuneInfusion(player, grade);
         }
         return completed;
     }

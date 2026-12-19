@@ -1,0 +1,32 @@
+{
+  "parent": "simpleskills:rune_legacy/perfect_flip",
+  "criteria": {
+    "burnt": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:burnt_food"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:burnt_food"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.burnt.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.burnt.description"
+    },
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "burnt"
+    ]
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "parent": "simpleskills:rune_legacy/apprentice",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:paper",
+      "components": {
+        "minecraft:item_model": "simpleskills:advancement/specialist"
+      }
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.specialist.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.specialist.description"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

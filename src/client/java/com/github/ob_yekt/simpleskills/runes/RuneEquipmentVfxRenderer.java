@@ -269,6 +269,12 @@ public final class RuneEquipmentVfxRenderer {
                 || style == DIVINE;
     }
 
+    /** Blade geometry of a sword render state, shared with the Runic Imbuement engravings. */
+    public static ItemGeometryInfo swordGeometry(ItemStackRenderState renderState) {
+        if (renderState == null) return null;
+        return extractItemGeometry((ItemStackRenderStateAccessor) (Object) renderState, ItemCategory.SWORD);
+    }
+
     private static ItemGeometryInfo extractItemGeometry(ItemStackRenderStateAccessor state, ItemCategory category) {
         ItemStackRenderState.LayerRenderState[] layers = state.simpleskills$getLayers();
         int layerCount = Math.min(state.simpleskills$getActiveLayerCount(), layers.length);

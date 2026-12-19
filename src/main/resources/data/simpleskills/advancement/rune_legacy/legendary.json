@@ -1,0 +1,27 @@
+{
+  "parent": "simpleskills:rune_legacy/lucky_forge",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:paper",
+      "components": {
+        "minecraft:item_model": "simpleskills:advancement/legendary"
+      }
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.legendary.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.legendary.description"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}
