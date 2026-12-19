@@ -239,17 +239,20 @@ public final class RuneTracingScreen extends Screen {
                 double ny = tx / tl * 6.0;
                 double x = sampleX(s, i);
                 double y = sampleY(s, i);
-                int edge = current ? 0xE0A0322A : 0x90702822;
-                g.fill((int) (x + nx) - 1, (int) (y + ny) - 1, (int) (x + nx) + 1, (int) (y + ny) + 1, edge);
-                g.fill((int) (x - nx) - 1, (int) (y - ny) - 1, (int) (x - nx) + 1, (int) (y - ny) + 1, edge);
+                int edge = current ? 0xF08A2A24 : 0x90702822;
+                if (i + 1 < n) {
+                    double xn = sampleX(s, i + 1), yn = sampleY(s, i + 1);
+                    RunicGui.line(g, x + nx, y + ny, xn + nx, yn + ny, 2.0, edge);
+                    RunicGui.line(g, x - nx, y - ny, xn - nx, yn - ny, 2.0, edge);
+                }
                 if ((i / 3) % 4 == 0) g.fill((int) x, (int) y, (int) x + 1, (int) y + 1, current ? 0xB0A8A8A8 : 0x60808080);
             }
             // Traced part: golden magic, white hot in the middle.
             for (int i = 1; i <= doneTo && i < n; i++) {
                 float a = 0.9F + 0.1F * (float) Math.sin(time * 6 + i * 0.2);
                 double x0 = sampleX(s, i - 1), y0 = sampleY(s, i - 1), x1 = sampleX(s, i), y1 = sampleY(s, i);
-                RunicGui.line(g, x0, y0, x1, y1, 14.0 + flash * 10.0, RunicGui.argb(MAGIC, 0.07F * a));
-                RunicGui.glowLine(g, x0, y0, x1, y1, 5.0 + flash * 4.0, RunicGui.mix(MAGIC, 0xFFFFFF, 0.1 + flash * 0.6), a);
+                RunicGui.line(g, x0, y0, x1, y1, 10.0 + flash * 10.0, RunicGui.argb(MAGIC, 0.07F * a));
+                RunicGui.glowLine(g, x0, y0, x1, y1, 3.5 + flash * 4.0, RunicGui.mix(MAGIC, 0xFFFFFF, 0.25 + flash * 0.6), a);
             }
             // Nodes at the ends of each stroke.
             for (int end = 0; end < 2; end++) {
@@ -323,12 +326,12 @@ public final class RuneTracingScreen extends Screen {
             RunicGui.line(g, a[0], a[1], b[0], b[1], 7.0 * (1 - age) + 2, RunicGui.argb(MAGIC, (1 - age) * 0.25F));
             RunicGui.line(g, a[0], a[1], b[0], b[1], 3.0 * (1 - age) + 1, RunicGui.argb(MAGIC_HOT, (1 - age) * 0.8F));
         }
-        // The wand itself: a blaze rod held like a stylus.
+        // The wand itself: a blaze rod held like a stylus, tip at the cursor, handle down to the right.
         g.pose().pushMatrix();
         g.pose().translate(mouseX, mouseY);
-        g.pose().rotate((float) (-Math.PI / 4.0));
-        g.pose().scale(1.6F, 1.6F);
-        g.item(new ItemStack(Items.BLAZE_ROD), -14, -2);
+        g.pose().rotate((float) (Math.PI / 2.0));
+        g.pose().scale(2.4F, 2.4F);
+        g.item(new ItemStack(Items.BLAZE_ROD), -1, -14);
         g.pose().popMatrix();
         // Glowing white tip, golden halo while the magic flows.
         float halo = tracing ? 0.45F : 0.25F;
@@ -379,7 +382,7 @@ public final class RuneTracingScreen extends Screen {
             int filled = (int) Math.round(barW * pct);
             for (int i = 0; i < filled; i++) {
                 double t = i / (double) barW;
-                int c = RunicGui.mix(0x3E7BFF, 0xFFC040, t);
+                int c = t < 0.5 ? RunicGui.mix(0x3E7BFF, 0x4FD6C0, t * 2.0) : RunicGui.mix(0x4FD6C0, 0xFFC040, t * 2.0 - 1.0);
                 g.fill(barX + i, barY, barX + i + 1, barY + barH, 0xFF000000 | c);
             }
             if (filled > 0) {

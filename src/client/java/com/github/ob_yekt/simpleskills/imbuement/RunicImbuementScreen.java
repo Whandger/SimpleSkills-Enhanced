@@ -309,8 +309,8 @@ public final class RunicImbuementScreen extends Screen {
             if (type != null) {
                 boolean active = usable.contains(i);
                 float pulse = (float) (0.8 + 0.2 * Math.sin(time * 3.0 + i));
-                if (active) RunicGui.elementLife(g, type.family(), mx, my, 9.0, time + i * 0.37);
-                RunicGui.neonGlyph(g, type.family(), mx, my, ax, ay, bx, by, 6.5, 9.5, 2.0, active, pulse);
+                if (active) RunicGui.elementLife(g, type.family(), mx, my, 11.0, time + i * 0.37);
+                RunicGui.neonGlyph(g, type.family(), mx, my, ax, ay, bx, by, 6.5, 9.5, 2.5, active, pulse);
             } else if (selected && incoming != null) {
                 float pulse = (float) (0.35 + 0.25 * Math.sin(time * 5.0));
                 RunicGui.glyph(g, incoming.family(), mx, my, ax, ay, bx, by, 6.5, 9.5, 2.0,

@@ -83,10 +83,10 @@ public final class SwordEngravingRenderer {
         double centerZ = (info.bounds().minZ() + info.bounds().maxZ()) * 0.5;
         double face = Math.max(0.02, info.halfDepth() - 0.0025);
 
-        // Letters as tall as the blade is wide (about 2.3 texels) and a little narrower along it.
-        double halfAlong = Math.min(0.048, length * 0.07);
-        double halfAcross = halfAlong * 1.55;
-        double stroke = Math.max(0.008, halfAlong * 0.38);
+        // Upright letters that fit inside the blade (about 1.7 texels tall), as in the reference.
+        double halfAlong = Math.min(0.036, length * 0.055);
+        double halfAcross = halfAlong * 1.5;
+        double stroke = Math.max(0.008, halfAlong * 0.5);
         double time = Util.getMillis() / 1000.0;
 
         for (int i = 0; i < SwordRunes.MAX_SLOTS && i < pending.slots().size(); i++) {
@@ -210,6 +210,15 @@ public final class SwordEngravingRenderer {
         float b = (rgb & 0xFF) / 255.0F;
         // Soft glow pool behind the letter.
         glowDisc(m, out, point(center, axis, across, 0, 0, z), z, Math.max(hx, hy) * 1.9, r, g, b, 0.10F * strength);
+        // Glowing orbs drifting slowly around the letter, as in the reference.
+        for (int i = 0; i < 2; i++) {
+            double ang = time * (0.35 + 0.1 * i) + hash(i, 21) * Math.PI * 2;
+            double rad = hy * (2.0 + 0.5 * Math.sin(time * 0.8 + i * 2.0));
+            Vec3 p = point(center, axis, across, Math.cos(ang) * rad * 0.9, Math.sin(ang) * rad, z);
+            float breathe = (float) (0.75 + 0.25 * Math.sin(time * 2.3 + i));
+            glowDisc(m, out, p, z, stroke * 4.2, r, g, b, 0.45F * breathe * strength);
+            square(m, out, p, stroke * 1.2, mix(r, 1.0F, 0.6F), mix(g, 1.0F, 0.6F), mix(b, 1.0F, 0.6F), 0.9F * breathe * strength);
+        }
         switch (family) {
             case FIRE -> {
                 // Embers rising off the letter and flickering out.
