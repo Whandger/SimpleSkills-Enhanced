@@ -5,6 +5,7 @@ import com.github.ob_yekt.simpleskills.runes.RuneEquipmentVfxRenderer;
 import com.github.ob_yekt.simpleskills.runes.RuneVfxPrimitives.ItemGeometryInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -13,32 +14,38 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Util;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4fc;
 
 /**
- * Draws engraved runes on the five places along the blade of a sword, on both faces. Each family has
- * its own runic script and colour. A ready rune glows as if hot, flashes on activation, turns cold grey
- * on cooldown and warms back to its colour as the cooldown runs out.
+ * Draws the engraved runes on the five places along the blade, on both faces, written along the blade
+ * like letters and as tall as the blade is wide. A ready rune burns in neon light in its element's
+ * colour with its element's life around it (embers, snow, sparks, leaves, rays of light...). A rune on
+ * cooldown, or one the sword's rarity cannot power, is engraved in light grey.
  */
 public final class SwordEngravingRenderer {
     private static final Map<ItemStackRenderState, Pending> PENDING =
             Collections.synchronizedMap(new WeakHashMap<>());
 
-    private record Pending(List<RuneType> slots, int count) {}
+    /** Runes by place (null = empty), which of them are powered, and whether this is an inventory icon. */
+    private record Pending(List<RuneType> slots, boolean[] usable, boolean icon) {}
 
     private SwordEngravingRenderer() {}
 
     /** Called when the item model is resolved: remembers the runes of this sword for its render state. */
-    public static void capture(ItemStackRenderState state, ItemStack stack) {
+    public static void capture(ItemStackRenderState state, ItemStack stack, ItemDisplayContext context) {
         if (state == null) return;
         PENDING.remove(state);
         if (!SwordRunes.isEligibleSword(stack) || SwordRunes.engravedCount(stack) <= 0) return;
-        List<RuneType> usable = new java.util.ArrayList<>(Collections.nCopies(SwordRunes.MAX_SLOTS, (RuneType) null));
-        List<RuneType> all = SwordRunes.slots(stack);
-        for (int index : SwordRunes.filledSlots(stack)) usable.set(index, all.get(index));
-        PENDING.put(state, new Pending(usable, SwordRunes.MAX_SLOTS));
+        List<RuneType> all = new ArrayList<>(SwordRunes.slots(stack));
+        boolean[] usable = new boolean[SwordRunes.MAX_SLOTS];
+        for (int index : SwordRunes.filledSlots(stack)) usable[index] = true;
+        // Inventory icons stay clean; the Rune Table screens draw their own big letters over the sword.
+        if (context == ItemDisplayContext.GUI) return;
+        boolean icon = false;
+        PENDING.put(state, new Pending(all, usable, icon));
     }
 
     /** Called after the sword model is submitted, with the item's display transform active. */
@@ -48,8 +55,8 @@ public final class SwordEngravingRenderer {
         if (pending == null) return;
         ItemGeometryInfo info = RuneEquipmentVfxRenderer.swordGeometry(state);
         if (info == null) return;
-        // Matter pass (normal blending) keeps the rune's own colour readable on light blades;
-        // the glow pass (additive) only adds the halo around it.
+        // Solid pass (normal blending) keeps the letters readable on light blades;
+        // the light pass (additive) adds the neon bloom and the element's effects.
         collector.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, vertices) ->
                 draw(pose.pose(), vertices, info, pending, false));
         collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vertices) ->
@@ -58,7 +65,7 @@ public final class SwordEngravingRenderer {
 
     /** Fraction of the blade (from the hilt) at the middle of each of the five places. */
     public static double positionAlong(int index) {
-        return 0.16 + index * 0.165;
+        return 0.14 + index * 0.18;
     }
 
     private static void draw(Matrix4fc matrix, VertexConsumer out, ItemGeometryInfo info, Pending pending,
@@ -73,56 +80,77 @@ public final class SwordEngravingRenderer {
         double centerZ = (info.bounds().minZ() + info.bounds().maxZ()) * 0.5;
         double face = Math.max(0.02, info.halfDepth() - 0.0025);
 
-        double halfAlong = Math.min(0.042, length * 0.055);
-        double halfAcross = halfAlong * 1.45;
-        double stroke = Math.max(0.0055, halfAlong * 0.24);
+        // Letters as tall as the blade is wide (about 2.3 texels) and a little narrower along it.
+        double halfAlong = Math.min(0.048, length * 0.07);
+        double halfAcross = halfAlong * 1.55;
+        double stroke = Math.max(0.008, halfAlong * 0.38);
         double time = Util.getMillis() / 1000.0;
 
-        for (int i = 0; i < pending.count() && i < pending.slots().size(); i++) {
+        for (int i = 0; i < SwordRunes.MAX_SLOTS && i < pending.slots().size(); i++) {
             RuneType type = pending.slots().get(i);
             if (type == null) continue; // Only the rune itself is drawn: no sockets, no circles.
             double t = positionAlong(i);
             Vec3 center = new Vec3(start.x + axis.x * length * t, start.y + axis.y * length * t, centerZ);
-            Appearance look = appearance(type, time, i);
+            Appearance look = pending.usable()[i] ? appearance(type, time, i) : engraved();
             double hx = halfAlong * look.scale;
             double hy = halfAcross * look.scale;
             for (double side : new double[]{face, -face}) {
-                double lift = side + Math.copySign(0.0008, side);
-                double lift2 = side + Math.copySign(0.0016, side);
+                double s1 = side + Math.copySign(0.0008, side);
+                double s2 = side + Math.copySign(0.0016, side);
+                double s3 = side + Math.copySign(0.0026, side);
                 for (double[] seg : RuneGlyphs.strokes(type.family())) {
                     for (int k = 0; k + 3 < seg.length; k += 2) {
                         Vec3 a0 = point(center, axis, across, seg[k] * hx, seg[k + 1] * hy, side);
                         Vec3 b0 = point(center, axis, across, seg[k + 2] * hx, seg[k + 3] * hy, side);
-                        Vec3 a1 = point(center, axis, across, seg[k] * hx, seg[k + 1] * hy, lift);
-                        Vec3 b1 = point(center, axis, across, seg[k + 2] * hx, seg[k + 3] * hy, lift);
-                        Vec3 a2 = point(center, axis, across, seg[k] * hx, seg[k + 1] * hy, lift2);
-                        Vec3 b2 = point(center, axis, across, seg[k + 2] * hx, seg[k + 3] * hy, lift2);
+                        Vec3 a1 = point(center, axis, across, seg[k] * hx, seg[k + 1] * hy, s1);
+                        Vec3 b1 = point(center, axis, across, seg[k + 2] * hx, seg[k + 3] * hy, s1);
+                        Vec3 a2 = point(center, axis, across, seg[k] * hx, seg[k + 1] * hy, s2);
+                        Vec3 b2 = point(center, axis, across, seg[k + 2] * hx, seg[k + 3] * hy, s2);
                         if (glowPass) {
                             if (look.glow > 0.0F) {
-                                strip(matrix, out, a1, b1, stroke * 3.4, look.r, look.g, look.b, look.alpha * look.glow * 0.45F);
-                                strip(matrix, out, a2, b2, stroke * 1.7, look.r, look.g, look.b, look.alpha * look.glow * 0.6F);
+                                // Neon bloom in three soft layers.
+                                Vec3 a3 = point(center, axis, across, seg[k] * hx, seg[k + 1] * hy, s3);
+                                Vec3 b3 = point(center, axis, across, seg[k + 2] * hx, seg[k + 3] * hy, s3);
+                                strip(matrix, out, a3, b3, stroke * 6.5, look.r, look.g, look.b, look.alpha * look.glow * 0.10F);
+                                strip(matrix, out, a3, b3, stroke * 3.6, look.r, look.g, look.b, look.alpha * look.glow * 0.22F);
+                                strip(matrix, out, a3, b3, stroke * 2.0, look.r, look.g, look.b, look.alpha * look.glow * 0.45F);
                             }
                             continue;
                         }
-                        // Carved groove, the rune's colour, then a white-hot core when the rune is lit.
-                        strip(matrix, out, a0, b0, stroke * 1.9, 0.06F, 0.05F, 0.08F, 0.6F + 0.3F * look.alpha);
+                        // Thin dark rim (so the letter reads on light blades), the colour, then the hot core.
+                        strip(matrix, out, a0, b0, stroke * 1.5, 0.05F, 0.04F, 0.06F, 0.55F * look.alpha);
                         strip(matrix, out, a1, b1, stroke, look.r, look.g, look.b, look.alpha);
                         if (look.heat > 0.0F) {
-                            strip(matrix, out, a2, b2, stroke * 0.45,
-                                    mix(look.r, 1.0F, 0.75F), mix(look.g, 1.0F, 0.75F), mix(look.b, 1.0F, 0.75F),
+                            strip(matrix, out, a2, b2, stroke * 0.42,
+                                    mix(look.r, 1.0F, 0.8F), mix(look.g, 1.0F, 0.8F), mix(look.b, 1.0F, 0.8F),
                                     look.alpha * look.heat);
                         }
                     }
+                }
+                if (glowPass && look.life > 0.0F && !pending.icon()) {
+                    elementLife(matrix, out, type.family(), center, axis, across, s3, side > 0 ? 1.0 : -1.0,
+                            hx, hy, stroke, time + i * 1.37, look.life);
+                }
+                if (glowPass && look.burst > 0.0F) {
+                    burst(matrix, out, type.family().color(), center, axis, across, s3, hx, hy, look.burst);
                 }
             }
         }
     }
 
+    // ------------------------------------------------------------------ looks
+
     /**
-     * colour, opacity, halo strength, white-hot core strength and size. Ready runes glow as if hot,
-     * runes on cooldown are cold grey and warm back to their colour as the cooldown runs out.
+     * Colour, opacity, bloom strength, white-hot core strength, size, how much of the element's life is
+     * shown around the letter, and the activation burst.
      */
-    private record Appearance(float r, float g, float b, float alpha, float glow, float heat, double scale) {}
+    private record Appearance(float r, float g, float b, float alpha, float glow, float heat, double scale,
+                              float life, float burst) {}
+
+    /** Light grey engraving: cooldown and unpowered runes. */
+    private static Appearance engraved() {
+        return new Appearance(0.74F, 0.74F, 0.77F, 0.92F, 0.0F, 0.0F, 1.0, 0.0F, 0.0F);
+    }
 
     private static Appearance appearance(RuneType type, double time, int index) {
         int rgb = type.family().color();
@@ -131,33 +159,171 @@ public final class SwordEngravingRenderer {
         float b = (rgb & 0xFF) / 255.0F;
 
         long activated = RunicClientState.msSinceActivated(type);
-        if (activated >= 0L && activated < 520L) {
-            float f = 1.0F - activated / 520.0F;
-            return new Appearance(mix(r, 1.0F, 0.6F * f), mix(g, 1.0F, 0.6F * f), mix(b, 1.0F, 0.6F * f),
-                    1.0F, 0.9F + 0.6F * f, 1.0F, 1.0 + 0.3 * f);
+        if (activated >= 0L && activated < 700L) {
+            float f = 1.0F - activated / 700.0F;
+            return new Appearance(mix(r, 1.0F, 0.55F * f), mix(g, 1.0F, 0.55F * f), mix(b, 1.0F, 0.55F * f),
+                    1.0F, 1.0F + 0.8F * f, 1.0F, 1.0 + 0.25 * f, 1.0F, f);
         }
         long remaining = RunicClientState.remainingMs(type);
         if (remaining > 0L) {
             float progress = 1.0F - (float) remaining / (float) Math.max(1L, RunicClientState.totalMs(type));
-            float k = progress * progress * progress;
-            float grey = 0.46F;
-            // A faint ember creeps back into the groove during the last third of the cooldown.
-            float ember = Math.max(0.0F, (progress - 0.66F) / 0.34F);
-            return new Appearance(mix(grey, r, k), mix(grey, g, k), mix(grey + 0.03F, b, k),
-                    0.5F + 0.35F * progress, 0.25F * ember, 0.0F, 1.0);
+            // Light grey, warming back to the element's colour in the last fifth of the cooldown.
+            float k = Math.max(0.0F, (progress - 0.8F) / 0.2F);
+            return new Appearance(mix(0.74F, r, k), mix(0.74F, g, k), mix(0.77F, b, k),
+                    0.92F, 0.5F * k, 0.0F, 1.0, 0.0F, 0.0F);
         }
         long ready = RunicClientState.msSinceReady(type);
-        if (ready >= 0L && ready < 800L) {
-            float f = 1.0F - ready / 800.0F;
+        if (ready >= 0L && ready < 900L) {
+            float f = 1.0F - ready / 900.0F;
             return new Appearance(mix(r, 1.0F, 0.45F * f), mix(g, 1.0F, 0.45F * f), mix(b, 1.0F, 0.45F * f),
-                    1.0F, 0.8F + 0.7F * f, 1.0F, 1.0 + 0.4 * f);
+                    1.0F, 1.0F + 0.8F * f, 1.0F, 1.0 + 0.3 * f, 1.0F, f * 0.7F);
         }
-        // Hot and alive: a slow breath plus a quick heat flicker, different for each place on the blade.
         float breath = (float) (0.5 + 0.5 * Math.sin(time * 2.1 + index * 1.7));
         float flicker = (float) (0.5 + 0.5 * Math.sin(time * 11.0 + index * 3.1) * Math.sin(time * 7.3 + index));
-        return new Appearance(mix(r, 1.0F, 0.12F * flicker), mix(g, 1.0F, 0.12F * flicker), mix(b, 1.0F, 0.12F * flicker),
-                0.95F, 0.55F + 0.3F * breath + 0.15F * flicker, 0.55F + 0.35F * flicker, 1.0);
+        return new Appearance(r, g, b, 1.0F, 0.85F + 0.15F * breath + 0.1F * flicker, 0.65F + 0.3F * flicker,
+                1.0, 1.0F, 0.0F);
     }
+
+    // ------------------------------------------------------------------ element life
+
+    private static double frac(double v) {
+        return v - Math.floor(v);
+    }
+
+    private static double hash(int i, int salt) {
+        double s = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
+        return s - Math.floor(s);
+    }
+
+    /** Small effects in the element's style around a lit letter, animated by time. */
+    private static void elementLife(Matrix4fc m, VertexConsumer out, RuneFamily family, Vec3 center, Vec3 axis,
+                                    Vec3 across, double z, double zSign, double hx, double hy, double stroke,
+                                    double time, float strength) {
+        int rgb = family.color();
+        float r = ((rgb >> 16) & 0xFF) / 255.0F;
+        float g = ((rgb >> 8) & 0xFF) / 255.0F;
+        float b = (rgb & 0xFF) / 255.0F;
+        // Soft glow pool behind the letter.
+        glowDisc(m, out, point(center, axis, across, 0, 0, z), z, Math.max(hx, hy) * 1.9, r, g, b, 0.16F * strength);
+        switch (family) {
+            case FIRE -> {
+                // Embers rising off the letter and flickering out.
+                for (int i = 0; i < 7; i++) {
+                    double life = frac(time * (0.7 + hash(i, 1) * 0.5) + hash(i, 2));
+                    double u = (hash(i, 3) - 0.5) * 2.0 * hx;
+                    double v = hy * (0.4 + life * 2.6) + Math.sin(time * 4 + i) * hx * 0.25;
+                    double size = stroke * (0.9 - life * 0.6);
+                    float a = (float) ((1.0 - life) * strength);
+                    float rr = 1.0F, gg = (float) (0.75 - life * 0.5), bb = (float) (0.25 - life * 0.2);
+                    square(m, out, point(center, axis, across, u, v, z + zSign * 0.003 * life), size, rr, gg, Math.max(0.0F, bb), a);
+                }
+            }
+            case FROST -> {
+                // Snowflakes drifting around the letter, and a cold mist.
+                for (int i = 0; i < 5; i++) {
+                    double life = frac(time * (0.25 + hash(i, 4) * 0.2) + hash(i, 5));
+                    double ang = hash(i, 6) * Math.PI * 2 + time * 0.6;
+                    double rad = hy * (1.1 + life * 1.2);
+                    Vec3 p = point(center, axis, across, Math.cos(ang) * rad, Math.sin(ang) * rad, z);
+                    float a = (float) (Math.sin(life * Math.PI) * strength);
+                    snowflake(m, out, p, axis, across, stroke * 1.6, 0.85F, 0.95F, 1.0F, a, time + i);
+                }
+                glowDisc(m, out, point(center, axis, across, Math.sin(time) * hx, -hy * 0.6, z),
+                        z, hy * 2.2, 0.55F, 0.75F, 0.9F, 0.07F * strength);
+            }
+            case LIGHTNING -> {
+                // Arcs crackling off the letter, reshaped about twelve times a second.
+                long tick = (long) Math.floor(time * 12.0);
+                for (int arc = 0; arc < 3; arc++) {
+                    int seed = (int) (tick * 7 + arc * 131);
+                    double ang = hash(seed, 7) * Math.PI * 2;
+                    Vec3 prev = point(center, axis, across, Math.cos(ang) * hx * 0.6, Math.sin(ang) * hy * 0.6, z);
+                    double reach = hy * (1.3 + hash(seed, 8) * 1.2);
+                    for (int s = 1; s <= 4; s++) {
+                        double tt = s / 4.0;
+                        double jag = (hash(seed + s, 9) - 0.5) * hy * 0.7;
+                        Vec3 next = point(center, axis, across,
+                                Math.cos(ang) * reach * tt - Math.sin(ang) * jag,
+                                Math.sin(ang) * reach * tt + Math.cos(ang) * jag, z);
+                        strip(m, out, prev, next, stroke * 0.9, 1.0F, 0.97F, 0.7F, 0.9F * strength);
+                        strip(m, out, prev, next, stroke * 2.6, r, g, b, 0.3F * strength);
+                        prev = next;
+                    }
+                }
+            }
+            case NATURE -> {
+                // Leaves circling the letter.
+                for (int i = 0; i < 4; i++) {
+                    double ang = time * (0.9 + i * 0.15) + i * Math.PI / 2;
+                    double rad = hy * (1.4 + 0.3 * Math.sin(time * 1.3 + i));
+                    Vec3 p = point(center, axis, across, Math.cos(ang) * rad * 0.8, Math.sin(ang) * rad, z);
+                    leaf(m, out, p, axis, across, stroke * 2.2, time * 2.0 + i, 0.45F, 0.95F, 0.35F, 0.9F * strength);
+                }
+            }
+            case DIVINE -> {
+                // Slowly turning rays of light.
+                for (int i = 0; i < 8; i++) {
+                    double ang = time * 0.35 + i * Math.PI / 4;
+                    double len = hy * (2.6 + 0.8 * Math.sin(time * 1.7 + i));
+                    ray(m, out, center, axis, across, z, ang, hx * 0.5, len, stroke * 1.4, 1.0F, 0.92F, 0.65F, 0.35F * strength);
+                }
+            }
+            case ARCANE, VOID -> {
+                // Motes orbiting the letter.
+                for (int i = 0; i < 4; i++) {
+                    double ang = (family == RuneFamily.VOID ? -1 : 1) * time * 1.6 + i * Math.PI / 2;
+                    double rad = hy * (1.3 + 0.15 * Math.sin(time * 3 + i));
+                    Vec3 p = point(center, axis, across, Math.cos(ang) * rad * 0.8, Math.sin(ang) * rad, z);
+                    square(m, out, p, stroke * 1.1, mix(r, 1.0F, 0.5F), mix(g, 1.0F, 0.5F), mix(b, 1.0F, 0.5F), 0.9F * strength);
+                    glowDisc(m, out, p, z, stroke * 2.8, r, g, b, 0.25F * strength);
+                }
+            }
+            case BLOOD -> {
+                // Drops running down from the letter.
+                for (int i = 0; i < 3; i++) {
+                    double life = frac(time * 0.6 + hash(i, 10));
+                    double u = (hash(i, 11) - 0.5) * 1.6 * hx;
+                    Vec3 p = point(center, axis, across, u, -hy * (0.6 + life * 1.8), z);
+                    square(m, out, p, stroke * (1.0 - life * 0.4), 0.85F, 0.05F, 0.12F, (float) ((1 - life) * strength));
+                }
+            }
+            case SOUL -> {
+                // Wisps rising and swaying.
+                for (int i = 0; i < 4; i++) {
+                    double life = frac(time * 0.45 + hash(i, 12));
+                    double u = (hash(i, 13) - 0.5) * 2 * hx + Math.sin(time * 3 + i) * hx * 0.4;
+                    Vec3 p = point(center, axis, across, u, hy * (0.5 + life * 2.4), z);
+                    glowDisc(m, out, p, z, stroke * (2.4 - life), r, g, b, (float) (0.5 * (1 - life) * strength));
+                }
+            }
+        }
+    }
+
+    /** Expanding ring and sparks around a letter that was just activated or became ready. */
+    private static void burst(Matrix4fc m, VertexConsumer out, int rgb, Vec3 center, Vec3 axis, Vec3 across, double z,
+                              double hx, double hy, float strength) {
+        float r = ((rgb >> 16) & 0xFF) / 255.0F;
+        float g = ((rgb >> 8) & 0xFF) / 255.0F;
+        float b = (rgb & 0xFF) / 255.0F;
+        double k = 1.0 - strength;
+        double rad = hy * (1.0 + k * 2.4);
+        int seg = 20;
+        for (int i = 0; i < seg; i++) {
+            double a0 = i * Math.PI * 2 / seg;
+            double a1 = (i + 1) * Math.PI * 2 / seg;
+            strip(m, out, point(center, axis, across, Math.cos(a0) * rad, Math.sin(a0) * rad, z),
+                    point(center, axis, across, Math.cos(a1) * rad, Math.sin(a1) * rad, z),
+                    hy * 0.18, mix(r, 1.0F, 0.4F), mix(g, 1.0F, 0.4F), mix(b, 1.0F, 0.4F), strength * 0.8F);
+        }
+        glowDisc(m, out, point(center, axis, across, 0, 0, z), z, hy * 2.6, r, g, b, strength * 0.45F);
+        for (int i = 0; i < 8; i++) {
+            double ang = i * Math.PI / 4 + 0.3;
+            ray(m, out, center, axis, across, z, ang, hy * (0.8 + k), hy * (1.6 + k * 2.2), hy * 0.12,
+                    mix(r, 1.0F, 0.6F), mix(g, 1.0F, 0.6F), mix(b, 1.0F, 0.6F), strength);
+        }
+    }
+
+    // ------------------------------------------------------------------ primitives (item space)
 
     private static float mix(float a, float b, float t) {
         return a + (b - a) * Math.max(0.0F, Math.min(1.0F, t));
@@ -167,13 +333,94 @@ public final class SwordEngravingRenderer {
         return new Vec3(center.x + axis.x * u + across.x * v, center.y + axis.y * u + across.y * v, center.z + z);
     }
 
+    private static void square(Matrix4fc m, VertexConsumer out, Vec3 p, double size, float r, float g, float b, float a) {
+        if (a <= 0.01F || size <= 0) return;
+        double h = size * 0.5;
+        quad2(m, out, new Vec3(p.x - h, p.y - h, p.z), new Vec3(p.x + h, p.y - h, p.z),
+                new Vec3(p.x + h, p.y + h, p.z), new Vec3(p.x - h, p.y + h, p.z), r, g, b, a);
+    }
+
+    /** Soft round glow on the blade plane: bright centre fading to nothing at the edge. */
+    private static void glowDisc(Matrix4fc m, VertexConsumer out, Vec3 c, double z, double radius,
+                                 float r, float g, float b, float alpha) {
+        if (alpha <= 0.01F || radius <= 0) return;
+        Vec3 center = c;
+        int seg = 12;
+        for (int i = 0; i < seg; i++) {
+            double a0 = i * Math.PI * 2 / seg;
+            double a1 = (i + 1) * Math.PI * 2 / seg;
+            Vec3 e0 = new Vec3(center.x + Math.cos(a0) * radius, center.y + Math.sin(a0) * radius, center.z);
+            Vec3 e1 = new Vec3(center.x + Math.cos(a1) * radius, center.y + Math.sin(a1) * radius, center.z);
+            vertexFan(m, out, center, e0, e1, r, g, b, alpha);
+        }
+    }
+
+    private static void vertexFan(Matrix4fc m, VertexConsumer out, Vec3 c, Vec3 e0, Vec3 e1,
+                                  float r, float g, float b, float alpha) {
+        float a = Math.max(0.0F, Math.min(1.0F, alpha));
+        out.addVertex(m, (float) c.x, (float) c.y, (float) c.z).setColor(r, g, b, a);
+        out.addVertex(m, (float) e0.x, (float) e0.y, (float) e0.z).setColor(r, g, b, 0.0F);
+        out.addVertex(m, (float) e1.x, (float) e1.y, (float) e1.z).setColor(r, g, b, 0.0F);
+        out.addVertex(m, (float) e1.x, (float) e1.y, (float) e1.z).setColor(r, g, b, 0.0F);
+        out.addVertex(m, (float) e1.x, (float) e1.y, (float) e1.z).setColor(r, g, b, 0.0F);
+        out.addVertex(m, (float) e1.x, (float) e1.y, (float) e1.z).setColor(r, g, b, 0.0F);
+        out.addVertex(m, (float) e0.x, (float) e0.y, (float) e0.z).setColor(r, g, b, 0.0F);
+        out.addVertex(m, (float) c.x, (float) c.y, (float) c.z).setColor(r, g, b, a);
+    }
+
+    private static void snowflake(Matrix4fc m, VertexConsumer out, Vec3 p, Vec3 axis, Vec3 across, double size,
+                                  float r, float g, float b, float a, double spin) {
+        for (int k = 0; k < 3; k++) {
+            double ang = spin * 0.5 + k * Math.PI / 3;
+            Vec3 d = new Vec3(axis.x * Math.cos(ang) + across.x * Math.sin(ang),
+                    axis.y * Math.cos(ang) + across.y * Math.sin(ang), 0).scale(size);
+            strip(m, out, p.subtract(d), p.add(d), size * 0.22, r, g, b, a);
+        }
+    }
+
+    private static void leaf(Matrix4fc m, VertexConsumer out, Vec3 p, Vec3 axis, Vec3 across, double size, double spin,
+                             float r, float g, float b, float a) {
+        double c = Math.cos(spin);
+        double s = Math.sin(spin);
+        Vec3 d1 = new Vec3(axis.x * c + across.x * s, axis.y * c + across.y * s, 0).scale(size);
+        Vec3 d2 = new Vec3(-axis.x * s + across.x * c, -axis.y * s + across.y * c, 0).scale(size * 0.45);
+        quad2(m, out, p.subtract(d1), p.add(d2), p.add(d1), p.subtract(d2), r, g, b, a);
+        strip(m, out, p.subtract(d1), p.add(d1), size * 0.12, 0.85F, 1.0F, 0.7F, a * 0.8F);
+    }
+
+    /** Tapering ray from {@code inner} to {@code inner + length} at angle {@code ang} around the letter. */
+    private static void ray(Matrix4fc m, VertexConsumer out, Vec3 center, Vec3 axis, Vec3 across, double z,
+                            double ang, double inner, double length, double width, float r, float g, float b, float a) {
+        double c = Math.cos(ang);
+        double s = Math.sin(ang);
+        Vec3 a0 = point(center, axis, across, c * inner - s * width, s * inner + c * width, z);
+        Vec3 a1 = point(center, axis, across, c * inner + s * width, s * inner - c * width, z);
+        Vec3 tip = point(center, axis, across, c * (inner + length), s * (inner + length), z);
+        float al = Math.max(0.0F, Math.min(1.0F, a));
+        out.addVertex(m, (float) a0.x, (float) a0.y, (float) a0.z).setColor(r, g, b, al);
+        out.addVertex(m, (float) a1.x, (float) a1.y, (float) a1.z).setColor(r, g, b, al);
+        out.addVertex(m, (float) tip.x, (float) tip.y, (float) tip.z).setColor(r, g, b, 0.0F);
+        out.addVertex(m, (float) tip.x, (float) tip.y, (float) tip.z).setColor(r, g, b, 0.0F);
+        out.addVertex(m, (float) tip.x, (float) tip.y, (float) tip.z).setColor(r, g, b, 0.0F);
+        out.addVertex(m, (float) tip.x, (float) tip.y, (float) tip.z).setColor(r, g, b, 0.0F);
+        out.addVertex(m, (float) a1.x, (float) a1.y, (float) a1.z).setColor(r, g, b, al);
+        out.addVertex(m, (float) a0.x, (float) a0.y, (float) a0.z).setColor(r, g, b, al);
+    }
+
+    private static void quad2(Matrix4fc m, VertexConsumer out, Vec3 p1, Vec3 p2, Vec3 p3, Vec3 p4,
+                              float r, float g, float b, float a) {
+        float clamped = Math.max(0.0F, Math.min(1.0F, a));
+        PrayerVfxGeometry.quad(m, out, p1, p2, p3, p4, r, g, b, clamped);
+        PrayerVfxGeometry.quad(m, out, p4, p3, p2, p1, r, g, b, clamped);
+    }
+
     /** A flat stroke on the blade face, drawn with both windings so it shows from either side. */
     private static void strip(Matrix4fc matrix, VertexConsumer out, Vec3 a, Vec3 b, double width,
                               float r, float g, float blue, float alpha) {
         double dx = b.x - a.x;
         double dy = b.y - a.y;
         double len = Math.sqrt(dx * dx + dy * dy);
-        if (len < 1.0E-6) return;
+        if (len < 1.0E-6 || alpha <= 0.005F) return;
         double nx = -dy / len * width * 0.5;
         double ny = dx / len * width * 0.5;
         double ex = dx / len * width * 0.5;
@@ -182,8 +429,6 @@ public final class SwordEngravingRenderer {
         Vec3 p2 = new Vec3(b.x + ex + nx, b.y + ey + ny, b.z);
         Vec3 p3 = new Vec3(b.x + ex - nx, b.y + ey - ny, b.z);
         Vec3 p4 = new Vec3(a.x - ex - nx, a.y - ey - ny, a.z);
-        float clamped = Math.max(0.0F, Math.min(1.0F, alpha));
-        PrayerVfxGeometry.quad(matrix, out, p1, p2, p3, p4, r, g, blue, clamped);
-        PrayerVfxGeometry.quad(matrix, out, p4, p3, p2, p1, r, g, blue, clamped);
+        quad2(matrix, out, p1, p2, p3, p4, r, g, blue, alpha);
     }
 }

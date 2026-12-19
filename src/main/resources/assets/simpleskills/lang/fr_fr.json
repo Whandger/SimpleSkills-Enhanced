@@ -1575,5 +1575,6 @@
   "gui.simpleskills.runic.trace.falter": "La magie a vacillé ! Recommencez depuis le point lumineux",
   "gui.simpleskills.runic.trace.failed": "La rune s'est défaite...",
   "gui.simpleskills.runic.trace.done": "La rune s'embrase dans l'acier !",
+  "gui.simpleskills.runic.trace.success": "Succès",
   "gui.simpleskills.runic.trace.cancel": "Échap pour abandonner"
 }

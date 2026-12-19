@@ -1575,5 +1575,6 @@
   "gui.simpleskills.runic.trace.falter": "The magic faltered! Start again from the glowing point",
   "gui.simpleskills.runic.trace.failed": "The rune came apart...",
   "gui.simpleskills.runic.trace.done": "The rune burns into the steel!",
+  "gui.simpleskills.runic.trace.success": "Success",
   "gui.simpleskills.runic.trace.cancel": "Esc to give up"
 }

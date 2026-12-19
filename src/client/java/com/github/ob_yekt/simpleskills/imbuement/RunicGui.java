@@ -1,6 +1,8 @@
 package com.github.ob_yekt.simpleskills.imbuement;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 /** Small 2D drawing helpers for the Rune Table and the tracing minigame. */
 final class RunicGui {
@@ -78,10 +80,190 @@ final class RunicGui {
         }
     }
 
+    /**
+     * Neon rune as in the reference: a dark rim so the letter reads on any blade, then either light grey
+     * (inactive) or a wide coloured bloom, the coloured stroke and a white-hot core (active).
+     */
+    static void neonGlyph(GuiGraphicsExtractor g, RuneFamily family, double cx, double cy, double ax, double ay,
+                          double bx, double by, double hx, double hy, double thickness, boolean active, float pulse) {
+        int rgb = family.color();
+        if (active) {
+            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness * 5.0, rgb, 0.08F * pulse, false);
+            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness * 3.0, rgb, 0.20F * pulse, false);
+        }
+        glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness + 2.0, active ? argb(mix(rgb, 0x000000, 0.6), 1F) & 0xFFFFFF : 0x1A1A1E,
+                0.8F, false);
+        if (active) {
+            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness, rgb, 1.0F, false);
+            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, Math.max(1.0, thickness * 0.4), mix(rgb, 0xFFFFFF, 0.8), 1.0F, false);
+        } else {
+            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness, 0xBDBDC4, 1.0F, false);
+            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, Math.max(1.0, thickness * 0.4), 0xE2E2E6, 0.7F, false);
+        }
+    }
+
     static void frame(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int argb) {
         g.fill(x0, y0, x1, y0 + 1, argb);
         g.fill(x0, y1 - 1, x1, y1, argb);
         g.fill(x0, y0, x0 + 1, y1, argb);
         g.fill(x1 - 1, y0, x1, y1, argb);
+    }
+
+    static final Identifier STONE = Identifier.withDefaultNamespace("textures/block/polished_blackstone_bricks.png");
+    static final Identifier STAGE_STONE = Identifier.withDefaultNamespace("textures/block/deepslate_tiles.png");
+    static final int GOLD = 0xFFE9CF7A;
+    static final int GOLD_DARK = 0xFF7A5A22;
+
+    /** Tiles a vanilla block texture over a rectangle at 2 screen pixels per texel, then darkens it. */
+    static void stone(GuiGraphicsExtractor g, Identifier texture, int x0, int y0, int x1, int y1, int darken) {
+        g.enableScissor(x0, y0, x1, y1);
+        for (int y = y0; y < y1; y += 32) {
+            for (int x = x0; x < x1; x += 32) {
+                g.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, 32, 32, 16, 16, 16, 16);
+            }
+        }
+        g.disableScissor();
+        if (darken != 0) g.fill(x0, y0, x1, y1, darken);
+    }
+
+    /** Gold rivet with a highlight. */
+    static void rivet(GuiGraphicsExtractor g, int cx, int cy) {
+        g.fill(cx - 3, cy - 3, cx + 4, cy + 4, 0xFF2A2013);
+        g.fill(cx - 2, cy - 2, cx + 3, cy + 3, 0xFFB8892F);
+        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xFFF2D27A);
+        g.fill(cx - 1, cy - 1, cx, cy, 0xFFFFF4C8);
+    }
+
+    /** Bevelled panel: dark outline, light top-left edge, dark bottom-right edge. */
+    static void panel(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int fill) {
+        g.fill(x0 - 1, y0 - 1, x1 + 1, y1 + 1, 0xFF0C0A08);
+        g.fill(x0, y0, x1, y1, fill);
+        g.fill(x0, y0, x1, y0 + 1, 0x30FFFFFF);
+        g.fill(x0, y0, x0 + 1, y1, 0x30FFFFFF);
+        g.fill(x0, y1 - 1, x1, y1, 0x50000000);
+        g.fill(x1 - 1, y0, x1, y1, 0x50000000);
+    }
+
+    /** Gold corner brackets around a rectangle. */
+    static void brackets(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int len, int argb) {
+        g.fill(x0, y0, x0 + len, y0 + 2, argb); g.fill(x0, y0, x0 + 2, y0 + len, argb);
+        g.fill(x1 - len, y0, x1, y0 + 2, argb); g.fill(x1 - 2, y0, x1, y0 + len, argb);
+        g.fill(x0, y1 - 2, x0 + len, y1, argb); g.fill(x0, y1 - len, x0 + 2, y1, argb);
+        g.fill(x1 - len, y1 - 2, x1, y1, argb); g.fill(x1 - 2, y1 - len, x1, y1, argb);
+    }
+
+    /** Golden (primary) or stone (secondary) button. */
+    static void button(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean primary, boolean hovered, boolean active) {
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF0C0A08);
+        if (!active) {
+            g.fill(x, y, x + w, y + h, 0xFF3A342C);
+            return;
+        }
+        if (primary) {
+            for (int i = 0; i < h; i++) {
+                int c = mix(hovered ? 0xFFE7A6 : 0xF2CC6A, hovered ? 0xC08A2C : 0x9C6D22, i / (double) h);
+                g.fill(x, y + i, x + w, y + i + 1, 0xFF000000 | c);
+            }
+            g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x80FFFFFF);
+        } else {
+            for (int i = 0; i < h; i++) {
+                int c = mix(hovered ? 0x6A665F : 0x55524C, hovered ? 0x3F3C37 : 0x2F2D29, i / (double) h);
+                g.fill(x, y + i, x + w, y + i + 1, 0xFF000000 | c);
+            }
+            g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x40FFFFFF);
+        }
+    }
+
+    private static double frac(double v) {
+        return v - Math.floor(v);
+    }
+
+    private static double hash(int i, int salt) {
+        double s = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
+        return s - Math.floor(s);
+    }
+
+    /** The element's life around a lit letter drawn on screen (embers, snow, sparks, leaves, rays...). */
+    static void elementLife(GuiGraphicsExtractor g, RuneFamily family, double cx, double cy, double size, double time) {
+        int rgb = family.color();
+        switch (family) {
+            case FIRE -> {
+                for (int i = 0; i < 8; i++) {
+                    double life = frac(time * (0.8 + hash(i, 1) * 0.5) + hash(i, 2));
+                    double x = cx + (hash(i, 3) - 0.5) * size * 1.2 + Math.sin(time * 4 + i) * 1.5;
+                    double y = cy - size * 0.3 - life * size * 2.2;
+                    int c = mix(0xFFD060, 0xD02000, life);
+                    int sz = life < 0.5 ? 2 : 1;
+                    g.fill((int) x, (int) y, (int) x + sz, (int) y + sz, argb(c, (float) (1.0 - life)));
+                }
+                for (int k = 0; k < 3; k++) {
+                    double f = 0.6 + 0.4 * Math.sin(time * 9 + k * 2);
+                    int fx = (int) (cx - size * 0.4 + k * size * 0.4);
+                    int h = (int) (size * 0.6 * f);
+                    g.fill(fx, (int) (cy - size * 0.2) - h, fx + 2, (int) (cy - size * 0.2), argb(0xFF8A30, 0.55F));
+                    g.fill(fx, (int) (cy - size * 0.2) - h / 2, fx + 2, (int) (cy - size * 0.2), argb(0xFFE070, 0.7F));
+                }
+            }
+            case FROST -> {
+                for (int i = 0; i < 5; i++) {
+                    double life = frac(time * (0.3 + hash(i, 4) * 0.2) + hash(i, 5));
+                    double ang = hash(i, 6) * Math.PI * 2 + time * 0.6;
+                    double r = size * (0.9 + life * 0.8);
+                    int x = (int) (cx + Math.cos(ang) * r);
+                    int y = (int) (cy + Math.sin(ang) * r);
+                    float a = (float) Math.sin(life * Math.PI);
+                    g.fill(x - 2, y, x + 3, y + 1, argb(0xE0F6FF, a));
+                    g.fill(x, y - 2, x + 1, y + 3, argb(0xE0F6FF, a));
+                    g.fill(x - 1, y - 1, x + 2, y + 2, argb(0xBDEBFF, a * 0.6F));
+                }
+            }
+            case LIGHTNING -> {
+                long tick = (long) Math.floor(time * 12.0);
+                for (int arc = 0; arc < 3; arc++) {
+                    int seed = (int) (tick * 7 + arc * 131);
+                    double ang = hash(seed, 7) * Math.PI * 2;
+                    double px = cx + Math.cos(ang) * size * 0.4;
+                    double py = cy + Math.sin(ang) * size * 0.4;
+                    double reach = size * (1.0 + hash(seed, 8));
+                    for (int s = 1; s <= 4; s++) {
+                        double t = s / 4.0;
+                        double jag = (hash(seed + s, 9) - 0.5) * size * 0.6;
+                        double nx = cx + Math.cos(ang) * reach * t - Math.sin(ang) * jag;
+                        double ny = cy + Math.sin(ang) * reach * t + Math.cos(ang) * jag;
+                        line(g, px, py, nx, ny, 1.0, argb(0xFFF8C0, 0.95F));
+                        line(g, px, py, nx, ny, 3.0, argb(rgb, 0.25F));
+                        px = nx;
+                        py = ny;
+                    }
+                }
+            }
+            case NATURE -> {
+                for (int i = 0; i < 4; i++) {
+                    double ang = time * (0.9 + i * 0.15) + i * Math.PI / 2;
+                    double r = size * (1.2 + 0.3 * Math.sin(time * 1.3 + i));
+                    int x = (int) (cx + Math.cos(ang) * r);
+                    int y = (int) (cy + Math.sin(ang) * r * 0.8);
+                    g.fill(x - 2, y - 1, x + 2, y + 1, 0xE05EC04A);
+                    g.fill(x - 1, y - 2, x + 1, y + 2, 0xE05EC04A);
+                    g.fill(x - 1, y - 1, x, y, 0xFFB8F07A);
+                }
+            }
+            case DIVINE -> {
+                for (int i = 0; i < 8; i++) {
+                    double ang = time * 0.35 + i * Math.PI / 4;
+                    double len = size * (1.8 + 0.5 * Math.sin(time * 1.7 + i));
+                    line(g, cx + Math.cos(ang) * size * 0.5, cy + Math.sin(ang) * size * 0.5,
+                            cx + Math.cos(ang) * len, cy + Math.sin(ang) * len, 1.0, argb(0xFFF0B0, 0.35F));
+                }
+            }
+            default -> {
+                for (int i = 0; i < 4; i++) {
+                    double ang = time * 1.6 + i * Math.PI / 2;
+                    int x = (int) (cx + Math.cos(ang) * size * 1.2);
+                    int y = (int) (cy + Math.sin(ang) * size * 1.2);
+                    g.fill(x - 1, y - 1, x + 2, y + 2, argb(mix(rgb, 0xFFFFFF, 0.4), 0.9F));
+                }
+            }
+        }
     }
 }

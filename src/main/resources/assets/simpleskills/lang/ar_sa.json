@@ -1575,5 +1575,6 @@
   "gui.simpleskills.runic.trace.falter": "تعثّر السحر! ابدأ من جديد من النقطة المضيئة",
   "gui.simpleskills.runic.trace.failed": "تفككت الرونة...",
   "gui.simpleskills.runic.trace.done": "الرونة تحترق في الفولاذ!",
+  "gui.simpleskills.runic.trace.success": "نجاح",
   "gui.simpleskills.runic.trace.cancel": "Esc للانسحاب"
 }

@@ -1575,5 +1575,6 @@
   "gui.simpleskills.runic.trace.falter": "¡La magia vaciló! Empieza de nuevo desde el punto que brilla",
   "gui.simpleskills.runic.trace.failed": "La runa se deshizo...",
   "gui.simpleskills.runic.trace.done": "¡La runa arde en el acero!",
+  "gui.simpleskills.runic.trace.success": "Éxito",
   "gui.simpleskills.runic.trace.cancel": "Esc para rendirte"
 }

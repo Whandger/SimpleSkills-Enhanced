@@ -38,6 +38,9 @@ public final class RuneTracingScreen extends Screen {
     private static final int TEXT = 0xFFF3E8D2;
     private static final int MUTED = 0xFFB7A88D;
     private static final int RED = 0xFFE45A4A;
+    /** The magic's own light, gold as in the reference, whatever the rune's element. */
+    private static final int MAGIC = 0xFFB43C;
+    private static final int MAGIC_HOT = 0xFFE9A0;
 
     private final RunicImbuementScreen parent;
     private final ItemStack sword;
@@ -173,12 +176,18 @@ public final class RuneTracingScreen extends Screen {
 
         // Frame.
         int x0 = left, y0 = top, x1 = left + CANVAS_W, y1 = top + CANVAS_H;
-        g.fill(x0 - 5, y0 - 26, x1 + 5, y1 + 52, 0xE60B0907);
-        g.fill(x0 - 4, y0 - 25, x1 + 4, y1 + 51, GOLD_DARK);
-        g.fill(x0 - 3, y0 - 24, x1 + 3, y1 + 50, 0xFF1C1712);
+        g.fill(x0 - 12, y0 - 33, x1 + 12, y1 + 66, 0xFF0A0908);
+        RunicGui.stone(g, RunicGui.STONE, x0 - 11, y0 - 32, x1 + 11, y1 + 65, 0x30000000);
+        g.fill(x0 - 4, y0 - 25, x1 + 4, y1 + 58, GOLD_DARK);
+        g.fill(x0 - 3, y0 - 24, x1 + 3, y1 + 57, 0xFF1C1712);
+        RunicGui.rivet(g, x0 - 7, y0 - 28);
+        RunicGui.rivet(g, x1 + 6, y0 - 28);
+        RunicGui.rivet(g, x0 - 7, y1 + 61);
+        RunicGui.rivet(g, x1 + 6, y1 + 61);
         g.centeredText(font, Component.translatable("gui.simpleskills.runic.trace.title"), (int) cx(), y0 - 17, GOLD);
-        g.fill(x0 - 1, y0 - 1, x1 + 1, y1 + 1, 0xFF4A3A26);
+        g.fill(x0 - 1, y0 - 1, x1 + 1, y1 + 1, GOLD_DARK);
         g.fill(x0, y0, x1, y1, 0xFF0A0908);
+        RunicGui.brackets(g, x0 - 3, y0 - 3, x1 + 3, y1 + 3, 12, GOLD);
 
         // Faint grid like a smith's chalk lines.
         for (int gx = x0 + 10; gx < x1; gx += 20) g.fill(gx, y0, gx + 1, y1, 0x14FFFFFF);
@@ -209,21 +218,31 @@ public final class RuneTracingScreen extends Screen {
             int n = sampleCount(s);
             boolean complete = done || s < strokeIndex;
             int doneTo = complete ? n - 1 : s == strokeIndex ? progressIndex() : -1;
-            // Dotted guide.
-            for (int i = 0; i < n; i += 3) {
+            // Guide: a dashed double outline of the letter, dark red with a grey centre line.
+            boolean current = s == strokeIndex;
+            for (int i = 0; i < n; i++) {
                 if (i <= doneTo) continue;
+                if ((i / 3) % 2 == 1) continue;
+                int a = Math.max(0, i - 1);
+                int b = Math.min(n - 1, i + 1);
+                double tx = sampleX(s, b) - sampleX(s, a);
+                double ty = sampleY(s, b) - sampleY(s, a);
+                double tl = Math.max(0.001, Math.hypot(tx, ty));
+                double nx = -ty / tl * 6.0;
+                double ny = tx / tl * 6.0;
                 double x = sampleX(s, i);
                 double y = sampleY(s, i);
-                boolean current = s == strokeIndex;
-                int alpha = current ? 0xE0 : 0x70;
-                g.fill((int) x - 2, (int) y - 2, (int) x + 2, (int) y + 2, ((alpha / 2) << 24) | 0x0A0806);
-                g.fill((int) x - 1, (int) y - 1, (int) x + 1, (int) y + 1, (alpha << 24) | 0xFFE9A0);
+                int edge = current ? 0xE0A0322A : 0x90702822;
+                g.fill((int) (x + nx) - 1, (int) (y + ny) - 1, (int) (x + nx) + 1, (int) (y + ny) + 1, edge);
+                g.fill((int) (x - nx) - 1, (int) (y - ny) - 1, (int) (x - nx) + 1, (int) (y - ny) + 1, edge);
+                if ((i / 3) % 4 == 0) g.fill((int) x, (int) y, (int) x + 1, (int) y + 1, current ? 0xB0A8A8A8 : 0x60808080);
             }
-            // Traced part: hot rune colour.
+            // Traced part: golden magic, white hot in the middle.
             for (int i = 1; i <= doneTo && i < n; i++) {
                 float a = 0.9F + 0.1F * (float) Math.sin(time * 6 + i * 0.2);
-                RunicGui.glowLine(g, sampleX(s, i - 1), sampleY(s, i - 1), sampleX(s, i), sampleY(s, i),
-                        4.0 + flash * 4.0, RunicGui.mix(color, 0xFFFFFF, 0.15 + flash * 0.6), a);
+                double x0 = sampleX(s, i - 1), y0 = sampleY(s, i - 1), x1 = sampleX(s, i), y1 = sampleY(s, i);
+                RunicGui.line(g, x0, y0, x1, y1, 14.0 + flash * 10.0, RunicGui.argb(MAGIC, 0.07F * a));
+                RunicGui.glowLine(g, x0, y0, x1, y1, 5.0 + flash * 4.0, RunicGui.mix(MAGIC, 0xFFFFFF, 0.1 + flash * 0.6), a);
             }
             // Nodes at the ends of each stroke.
             for (int end = 0; end < 2; end++) {
@@ -231,12 +250,15 @@ public final class RuneTracingScreen extends Screen {
                 double x = sampleX(s, i);
                 double y = sampleY(s, i);
                 boolean lit = complete || (s == strokeIndex && end == 0 && doneTo >= 0);
-                int c = lit ? RunicGui.argb(RunicGui.mix(color, 0xFFFFFF, 0.5), 1.0F) : 0xAAE9CF7A;
-                g.fill((int) x - 3, (int) y - 3, (int) x + 4, (int) y + 4, lit ? RunicGui.argb(color, 0.35F) : 0x55402F18);
+                int c = lit ? RunicGui.argb(MAGIC_HOT, 1.0F) : 0xAAA0322A;
+                g.fill((int) x - 3, (int) y - 3, (int) x + 4, (int) y + 4, lit ? RunicGui.argb(MAGIC, 0.4F) : 0x55301010);
                 g.fill((int) x - 2, (int) y - 2, (int) x + 3, (int) y + 3, c);
             }
         }
-        if (done) return;
+        if (done) {
+            drawBurst(g, flash, time);
+            return;
+        }
         // Where to put the wand next: a pulsing ring and a few running dots showing the direction.
         int idx = progressIndex();
         double px = sampleX(strokeIndex, idx);
@@ -246,7 +268,7 @@ public final class RuneTracingScreen extends Screen {
             double a0 = i * Math.PI * 2 / 24;
             double a1 = (i + 1) * Math.PI * 2 / 24;
             RunicGui.line(g, px + Math.cos(a0) * pulse, py + Math.sin(a0) * pulse, px + Math.cos(a1) * pulse,
-                    py + Math.sin(a1) * pulse, 1.5, tracing ? RunicGui.argb(color, 0.9F) : 0xEEFFFFFF);
+                    py + Math.sin(a1) * pulse, 1.5, tracing ? RunicGui.argb(MAGIC, 0.9F) : 0xEEFFFFFF);
         }
         int n = sampleCount(strokeIndex);
         double run = (time * 30.0) % 18.0;
@@ -259,6 +281,31 @@ public final class RuneTracingScreen extends Screen {
         }
     }
 
+    /** The finish: radial golden rays and a flash from the centre of the rune, as in the reference. */
+    private void drawBurst(GuiGraphicsExtractor g, float flash, double time) {
+        double age = finishedAt > 0 ? (Util.getMillis() - finishedAt) / 1000.0 : 1.0;
+        float fade = (float) Math.max(0.0, 1.0 - age / 1.1);
+        if (fade <= 0.0F) return;
+        double cx = cx(), cy = cy();
+        double reach = 40 + age * 260;
+        for (int i = 0; i < 16; i++) {
+            double ang = i * Math.PI / 8 + time * 0.4 + (i % 2) * 0.12;
+            double len = reach * (i % 2 == 0 ? 1.0 : 0.65);
+            double x1 = cx + Math.cos(ang) * len, y1 = cy + Math.sin(ang) * len;
+            RunicGui.line(g, cx, cy, x1, y1, 7.0, RunicGui.argb(MAGIC, 0.10F * fade));
+            RunicGui.line(g, cx, cy, x1, y1, 2.0, RunicGui.argb(MAGIC_HOT, 0.55F * fade));
+        }
+        double ring = 10 + age * 160;
+        for (int i = 0; i < 48; i++) {
+            double a0 = i * Math.PI * 2 / 48, a1 = (i + 1) * Math.PI * 2 / 48;
+            RunicGui.line(g, cx + Math.cos(a0) * ring, cy + Math.sin(a0) * ring, cx + Math.cos(a1) * ring,
+                    cy + Math.sin(a1) * ring, 2.0, RunicGui.argb(MAGIC_HOT, 0.7F * fade));
+        }
+        int core = (int) (6 + 30 * flash);
+        g.fill((int) cx - core, (int) cy - core, (int) cx + core, (int) cy + core, RunicGui.argb(0xFFFFFF, 0.35F * flash));
+        g.fill((int) cx - core / 2, (int) cy - core / 2, (int) cx + core / 2, (int) cy + core / 2, RunicGui.argb(0xFFFFFF, 0.7F * flash));
+    }
+
     private void drawWand(GuiGraphicsExtractor g, int mouseX, int mouseY, long now) {
         // Glowing trail of the wand tip.
         for (int i = 1; i < wandTrail.size(); i++) {
@@ -266,7 +313,8 @@ public final class RuneTracingScreen extends Screen {
             double[] b = wandTrail.get(i);
             float age = (float) ((now - b[2]) / 350.0);
             if (age >= 1.0F) continue;
-            RunicGui.line(g, a[0], a[1], b[0], b[1], 3.0 * (1 - age) + 1, RunicGui.argb(RunicGui.mix(color, 0xFFFFFF, 0.5), (1 - age) * 0.8F));
+            RunicGui.line(g, a[0], a[1], b[0], b[1], 7.0 * (1 - age) + 2, RunicGui.argb(MAGIC, (1 - age) * 0.25F));
+            RunicGui.line(g, a[0], a[1], b[0], b[1], 3.0 * (1 - age) + 1, RunicGui.argb(MAGIC_HOT, (1 - age) * 0.8F));
         }
         // The wand itself: a blaze rod held like a stylus.
         g.pose().pushMatrix();
@@ -275,9 +323,13 @@ public final class RuneTracingScreen extends Screen {
         g.pose().scale(1.6F, 1.6F);
         g.item(new ItemStack(Items.BLAZE_ROD), -14, -2);
         g.pose().popMatrix();
-        int glow = tracing ? RunicGui.argb(color, 0.6F) : 0x88FFFFFF;
-        g.fill(mouseX - 3, mouseY - 3, mouseX + 4, mouseY + 4, glow);
+        // Glowing white tip, golden halo while the magic flows.
+        float halo = tracing ? 0.45F : 0.25F;
+        g.fill(mouseX - 6, mouseY - 6, mouseX + 7, mouseY + 7, RunicGui.argb(MAGIC, halo * 0.4F));
+        g.fill(mouseX - 4, mouseY - 4, mouseX + 5, mouseY + 5, RunicGui.argb(MAGIC_HOT, halo));
+        g.fill(mouseX - 2, mouseY - 2, mouseX + 3, mouseY + 3, 0xEEFFFFFF);
         g.fill(mouseX - 1, mouseY - 1, mouseX + 2, mouseY + 2, 0xFFFFFFFF);
+        if (tracing && random.nextInt(2) == 0) addSparks(mouseX, mouseY, 1, MAGIC_HOT, 0.7);
     }
 
     private void drawSparks(GuiGraphicsExtractor g, long now) {
@@ -303,15 +355,34 @@ public final class RuneTracingScreen extends Screen {
         int barX = x0;
         int barY = y + 11;
         int barW = CANVAS_W;
-        g.fill(barX - 1, barY - 1, barX + barW + 1, barY + 7, GOLD_DARK);
-        g.fill(barX, barY, barX + barW, barY + 6, 0xFF151210);
-        int filled = (int) Math.round(barW * pct);
-        for (int i = 0; i < filled; i++) {
-            double t = i / (double) barW;
-            int c = RunicGui.mix(0x5A8CFF, RunicGui.mix(color, 0xFFE9A0, 0.3), t);
-            g.fill(barX + i, barY, barX + i + 1, barY + 6, 0xFF000000 | c);
+        int barH = 12;
+        g.fill(barX - 2, barY - 2, barX + barW + 2, barY + barH + 2, 0xFF0A0908);
+        g.fill(barX - 1, barY - 1, barX + barW + 1, barY + barH + 1, GOLD_DARK);
+        g.fill(barX, barY, barX + barW, barY + barH, 0xFF151210);
+        if (finished()) {
+            // Success: animated blue striped bar with the word written on it.
+            int shift = (int) ((now / 30) % 16);
+            for (int i = 0; i < barW; i++) {
+                boolean stripe = ((i + shift) / 8) % 2 == 0;
+                g.fill(barX + i, barY, barX + i + 1, barY + barH, stripe ? 0xFF3E7BFF : 0xFF2A55C8);
+            }
+            g.fill(barX, barY, barX + barW, barY + 2, 0x60FFFFFF);
+            g.centeredText(font, Component.translatable("gui.simpleskills.runic.trace.success"), (int) cx(), barY + 2, 0xFFFFFFFF);
+        } else {
+            int filled = (int) Math.round(barW * pct);
+            for (int i = 0; i < filled; i++) {
+                double t = i / (double) barW;
+                int c = RunicGui.mix(0x3E7BFF, 0xFFC040, t);
+                g.fill(barX + i, barY, barX + i + 1, barY + barH, 0xFF000000 | c);
+            }
+            if (filled > 0) {
+                g.fill(barX, barY, barX + filled, barY + 2, 0x50FFFFFF);
+                g.fill(barX + filled - 2, barY - 2, barX + filled + 1, barY + barH + 2, 0xFFFFFFFF);
+                int sp = (int) (now / 80 % 4);
+                g.fill(barX + filled - 4 - sp, barY - 4 + sp, barX + filled - 3 - sp, barY - 3 + sp, 0xFFFFF0B0);
+                g.fill(barX + filled + 2 + sp, barY + barH + 2 - sp, barX + filled + 3 + sp, barY + barH + 3 - sp, 0xFFFFF0B0);
+            }
         }
-        if (filled > 0) g.fill(barX + filled - 2, barY - 1, barX + filled + 1, barY + 7, 0xFFFFFFFF);
 
         // Stability: three rune stones that crack when the magic falters.
         Component stab = Component.translatable("gui.simpleskills.runic.trace.stability");
@@ -320,8 +391,10 @@ public final class RuneTracingScreen extends Screen {
         for (int i = 0; i < 4; i++) {
             boolean alive = stability > i * 0.25F + 0.001F;
             int bx = x0 + CANVAS_W - 54 + i * 14;
-            g.fill(bx, y - 1, bx + 10, y + 9, alive ? RunicGui.argb(color, 0.9F) : 0xFF3A3530);
-            g.fill(bx + 2, y + 1, bx + 8, y + 7, alive ? 0xFFFFFFFF : 0xFF242120);
+            g.fill(bx - 1, y - 2, bx + 11, y + 10, 0xFF0A0908);
+            g.fill(bx, y - 1, bx + 10, y + 9, alive ? 0xFFB8892F : 0xFF3A3530);
+            g.fill(bx + 1, y, bx + 9, y + 8, alive ? 0xFFF2CC6A : 0xFF2A2724);
+            if (alive) g.fill(bx + 1, y, bx + 4, y + 2, 0xFFFFF4C8);
         }
 
         Component hint;
@@ -338,11 +411,11 @@ public final class RuneTracingScreen extends Screen {
         } else {
             hint = Component.translatable(tracing ? "gui.simpleskills.runic.trace.follow" : "gui.simpleskills.runic.trace.hint");
         }
-        g.centeredText(font, hint, (int) cx(), barY + 12, hintColor);
-        g.centeredText(font, Component.translatable("gui.simpleskills.runic.trace.cancel"), (int) cx(), barY + 24, 0xFF6F6454);
+        g.centeredText(font, hint, (int) cx(), barY + 18, hintColor);
+        g.centeredText(font, Component.translatable("gui.simpleskills.runic.trace.cancel"), (int) cx(), barY + 30, 0xFF6F6454);
         if (finished() && finishedAt > 0) {
             float f = (float) Math.max(0.0, 1.0 - (now - finishedAt) / 700.0);
-            g.fill(left, top, left + CANVAS_W, top + CANVAS_H, RunicGui.argb(RunicGui.mix(color, 0xFFFFFF, 0.6), f * 0.45F));
+            g.fill(left, top, left + CANVAS_W, top + CANVAS_H, RunicGui.argb(RunicGui.mix(MAGIC_HOT, 0xFFFFFF, 0.5), f * 0.45F));
         }
     }
 
@@ -396,7 +469,7 @@ public final class RuneTracingScreen extends Screen {
             int before = start;
             progress = best * SAMPLE_STEP;
             for (int i = before + 1; i <= best; i += 2) {
-                addSparks(sampleX(strokeIndex, i), sampleY(strokeIndex, i), 1, RunicGui.mix(color, 0xFFFFFF, 0.4), 0.9);
+                addSparks(sampleX(strokeIndex, i), sampleY(strokeIndex, i), 1, MAGIC_HOT, 0.9);
             }
             if (best >= n - 1) completeStroke();
             return;
@@ -411,7 +484,7 @@ public final class RuneTracingScreen extends Screen {
 
     private void completeStroke() {
         addSparks(sampleX(strokeIndex, sampleCount(strokeIndex) - 1), sampleY(strokeIndex, sampleCount(strokeIndex) - 1),
-                18, RunicGui.mix(color, 0xFFFFFF, 0.3), 1.6);
+                18, MAGIC_HOT, 1.6);
         strokeIndex++;
         progress = 0.0;
         tracing = false;
@@ -420,7 +493,7 @@ public final class RuneTracingScreen extends Screen {
             play(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.1F, 1.0F);
             play(SoundEvents.ENCHANTMENT_TABLE_USE, 1.0F, 1.0F);
             for (int s = 0; s < strokes.size(); s++) {
-                for (int i = 0; i < sampleCount(s); i += 4) addSparks(sampleX(s, i), sampleY(s, i), 2, color, 1.4);
+                for (int i = 0; i < sampleCount(s); i += 4) addSparks(sampleX(s, i), sampleY(s, i), 2, i % 8 == 0 ? MAGIC_HOT : color, 1.4);
             }
         } else {
             play(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2F + strokeIndex * 0.1F, 0.8F);

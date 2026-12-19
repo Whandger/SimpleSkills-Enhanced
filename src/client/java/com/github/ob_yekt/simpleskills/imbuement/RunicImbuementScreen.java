@@ -35,7 +35,6 @@ public final class RunicImbuementScreen extends Screen {
     private static final int GREEN = 0xFF67D68B;
     private static final int RED = 0xFFE45A4A;
     private static final int PANEL = 0xFF1B1712;
-    private static final int STAGE = 0xFF0E0C0A;
 
     private int left;
     private int top;
@@ -191,11 +190,20 @@ public final class RunicImbuementScreen extends Screen {
         super.extractBackground(g, mouseX, mouseY, partialTick);
         validateSelection();
         syncTable();
-        g.fill(left - 4, top - 4, left + WIDTH + 4, top + HEIGHT + 4, 0xCC080706);
-        g.fill(left - 3, top - 3, left + WIDTH + 3, top + HEIGHT + 3, GOLD_DARK);
-        g.fill(left - 2, top - 2, left + WIDTH + 2, top + HEIGHT + 2, GOLD);
-        g.fill(left, top, left + WIDTH, top + HEIGHT, 0xF2161310);
-        g.fill(left + 4, top + 4, left + WIDTH - 4, top + HEIGHT - 4, 0xFF231D16);
+        // Stone-brick frame with gold trim and rivets, as in the reference.
+        g.fill(left - 9, top - 9, left + WIDTH + 9, top + HEIGHT + 9, 0xFF0A0908);
+        RunicGui.stone(g, RunicGui.STONE, left - 8, top - 8, left + WIDTH + 8, top + HEIGHT + 8, 0x30000000);
+        g.fill(left - 1, top - 1, left + WIDTH + 1, top + HEIGHT + 1, GOLD_DARK);
+        g.fill(left, top, left + WIDTH, top + HEIGHT, GOLD);
+        g.fill(left + 1, top + 1, left + WIDTH - 1, top + HEIGHT - 1, 0xFF0C0A08);
+        g.fill(left + 2, top + 2, left + WIDTH - 2, top + HEIGHT - 2, 0xFF1E1A15);
+        RunicGui.rivet(g, left - 4, top - 4);
+        RunicGui.rivet(g, left + WIDTH + 3, top - 4);
+        RunicGui.rivet(g, left - 4, top + HEIGHT + 3);
+        RunicGui.rivet(g, left + WIDTH + 3, top + HEIGHT + 3);
+        RunicGui.rivet(g, left + WIDTH / 2, top - 4);
+        RunicGui.rivet(g, left + WIDTH / 2, top + HEIGHT + 3);
+        g.fill(left + 8, top + 31, left + WIDTH - 8, top + 32, GOLD_DARK);
 
         g.item(new ItemStack(RunicTableContent.RUNIC_TABLE_ITEM), left + 10, top + 8);
         g.text(font, Component.translatable("gui.simpleskills.runic.title"), left + 30, top + 9, GOLD, false);
@@ -211,7 +219,7 @@ public final class RunicImbuementScreen extends Screen {
 
     private void drawList(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, Component title,
                           List<Integer> slots, int selected, int scroll, boolean showCount) {
-        g.fill(x - 2, y - 2, x + LIST_W + 2, y + 14 + VISIBLE_ROWS * ROW + 2, PANEL);
+        RunicGui.panel(g, x - 2, y - 2, x + LIST_W + 2, y + 14 + VISIBLE_ROWS * ROW + 2, PANEL);
         g.text(font, title, x + 3, y + 2, GOLD, false);
         if (slots.isEmpty()) {
             g.text(font, Component.translatable(showCount ? "gui.simpleskills.runic.no_runes"
@@ -226,8 +234,12 @@ public final class RunicImbuementScreen extends Screen {
             int rowY = y + 14 + i * ROW;
             boolean isSelected = slot == selected;
             boolean hovered = mouseX >= x && mouseX < x + LIST_W && mouseY >= rowY && mouseY < rowY + ROW - 1;
-            g.fill(x, rowY, x + LIST_W, rowY + ROW - 1, isSelected ? 0xFF49371F : hovered ? 0xFF33281C : 0xFF211A13);
-            if (isSelected) g.fill(x, rowY, x + 2, rowY + ROW - 1, GOLD);
+            g.fill(x, rowY, x + LIST_W, rowY + ROW - 1, isSelected ? 0xFF3E3020 : hovered ? 0xFF30271C : 0xFF211A13);
+            g.fill(x + 2, rowY + 1, x + 20, rowY + ROW - 2, 0xFF120F0C);
+            if (isSelected) {
+                RunicGui.frame(g, x - 1, rowY - 1, x + LIST_W + 1, rowY + ROW, GOLD);
+                RunicGui.frame(g, x, rowY, x + LIST_W, rowY + ROW - 1, 0x80F2D27A);
+            }
             g.item(s, x + 3, rowY + 1);
             String name = s.getHoverName().getString();
             String shown = font.plainSubstrByWidth(name, showCount ? 80 : 100);
@@ -248,9 +260,10 @@ public final class RunicImbuementScreen extends Screen {
 
     private void drawStage(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int x0 = stageX0(), y0 = stageY0(), x1 = stageX1(), y1 = stageY1();
-        g.fill(x0 - 2, y0 - 2, x1 + 2, y1 + 2, GOLD_DARK);
-        g.fill(x0 - 1, y0 - 1, x1 + 1, y1 + 1, 0xFF3A2E1F);
-        g.fill(x0, y0, x1, y1, STAGE);
+        g.fill(x0 - 2, y0 - 2, x1 + 2, y1 + 2, 0xFF0A0908);
+        g.fill(x0 - 1, y0 - 1, x1 + 1, y1 + 1, GOLD_DARK);
+        RunicGui.stone(g, RunicGui.STAGE_STONE, x0, y0, x1, y1, 0xC0080706);
+        RunicGui.brackets(g, x0 - 3, y0 - 3, x1 + 3, y1 + 3, 12, GOLD);
         double time = Util.getMillis() / 1000.0;
         // Faint rotating circle behind the sword.
         int cx = (x0 + x1) / 2;
@@ -294,19 +307,20 @@ public final class RunicImbuementScreen extends Screen {
             boolean hovered = Math.abs(mouseX - mx) < 9 && Math.abs(mouseY - my) < 11;
             if (type != null) {
                 boolean active = usable.contains(i);
-                float pulse = (float) (0.75 + 0.25 * Math.sin(time * 3.0 + i));
-                RunicGui.glyph(g, type.family(), mx, my, ax, ay, bx, by, 5.5, 8.0, 1.6,
-                        active ? type.family().color() : 0x777777, active ? pulse : 0.7F, active);
+                float pulse = (float) (0.8 + 0.2 * Math.sin(time * 3.0 + i));
+                if (active) RunicGui.elementLife(g, type.family(), mx, my, 9.0, time + i * 0.37);
+                RunicGui.neonGlyph(g, type.family(), mx, my, ax, ay, bx, by, 6.5, 9.5, 2.0, active, pulse);
             } else if (selected && incoming != null) {
                 float pulse = (float) (0.35 + 0.25 * Math.sin(time * 5.0));
-                RunicGui.glyph(g, incoming.family(), mx, my, ax, ay, bx, by, 5.5, 8.0, 1.4,
+                RunicGui.glyph(g, incoming.family(), mx, my, ax, ay, bx, by, 6.5, 9.5, 2.0,
                         incoming.family().color(), pulse, false);
             } else {
                 g.fill((int) mx - 1, (int) my - 1, (int) mx + 2, (int) my + 2, hovered ? 0xCCE9CF7A : 0x66E9CF7A);
             }
-            if (selected || hovered) {
-                int color = selected ? GOLD : 0x99E9CF7A;
-                RunicGui.frame(g, (int) mx - 10, (int) my - 12, (int) mx + 11, (int) my + 13, color);
+            if (selected) {
+                RunicGui.brackets(g, (int) mx - 13, (int) my - 14, (int) mx + 14, (int) my + 15, 6, GOLD);
+            } else if (hovered) {
+                RunicGui.brackets(g, (int) mx - 12, (int) my - 13, (int) mx + 13, (int) my + 14, 4, 0x99E9CF7A);
             }
         }
 
@@ -361,12 +375,12 @@ public final class RunicImbuementScreen extends Screen {
                 g.text(font, Component.literal(font.plainSubstrByWidth(warning.getString(), 236)),
                         bx, by - 12, RED, false);
             }
-            button(g, mouseX, mouseY, bx, by, 112, Component.translatable("gui.simpleskills.runic.replace"), true);
-            button(g, mouseX, mouseY, bx + 124, by, 112, Component.translatable("gui.simpleskills.runic.cancel"), true);
+            button(g, mouseX, mouseY, bx, by, 112, Component.translatable("gui.simpleskills.runic.replace"), true, true);
+            button(g, mouseX, mouseY, bx + 124, by, 112, Component.translatable("gui.simpleskills.runic.cancel"), true, false);
             return;
         }
-        button(g, mouseX, mouseY, bx, by, 150, Component.translatable("gui.simpleskills.runic.engrave"), canEngrave());
-        button(g, mouseX, mouseY, bx + 162, by, 74, Component.translatable("gui.simpleskills.runic.close"), true);
+        button(g, mouseX, mouseY, bx, by, 150, Component.translatable("gui.simpleskills.runic.engrave"), canEngrave(), true);
+        button(g, mouseX, mouseY, bx + 162, by, 74, Component.translatable("gui.simpleskills.runic.close"), true, false);
     }
 
     private Component statusText() {
@@ -382,11 +396,12 @@ public final class RunicImbuementScreen extends Screen {
         };
     }
 
-    private void button(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int w, Component label, boolean active) {
+    private void button(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int w, Component label,
+                        boolean active, boolean primary) {
         boolean hovered = active && mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 18;
-        g.fill(x - 1, y - 1, x + w + 1, y + 19, active ? GOLD_DARK : 0xFF342D24);
-        g.fill(x, y, x + w, y + 18, hovered ? 0xFF49371F : 0xFF241C14);
-        g.centeredText(font, label, x + w / 2, y + 5, active ? hovered ? GOLD : TEXT : DIM);
+        RunicGui.button(g, x, y, w, 18, primary, hovered, active);
+        int color = !active ? DIM : primary ? 0xFF2A1C08 : TEXT;
+        g.centeredText(font, label, x + w / 2, y + 5, color);
     }
 
     private static boolean inside(double mx, double my, int x, int y, int w, int h) {
