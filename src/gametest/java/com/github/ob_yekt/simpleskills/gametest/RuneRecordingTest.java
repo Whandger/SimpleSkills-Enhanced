@@ -74,26 +74,32 @@ public class RuneRecordingTest implements FabricClientGameTest {
             context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
             context.getInput().pressKey(InputConstants.getKey("key.keyboard.f1")); // hide the HUD for clean frames
 
-            // 0. Showcase like the reference GIF: the same sword, large, floating in front of a night sky.
+            // 0. Showcase like the reference GIF: the same sword, large and lit, floating in front of a black wall.
             String data = sp.getServer().computeOnServer(server ->
                     sp.getConnection().getServerPlayer().getMainHandItem().get(DataComponents.CUSTOM_DATA).copyTag().toString());
-            sp.getServer().runCommand("time set 18000");
-            BlockPos eye = context.computeOnClient(mc -> BlockPos.containing(mc.player.getEyePosition()));
-            sp.getServer().runCommand(("summon minecraft:item_display %d.5 %d.0 %d.5 {billboard:\"center\",brightness:{sky:15,block:15},"
+            BlockPos ground = context.computeOnClient(mc -> mc.player.blockPosition());
+            int bx = ground.getX(), by = ground.getY() + 40, bz = ground.getZ();
+            sp.getServer().runCommand("fill %d %d %d %d %d %d minecraft:barrier".formatted(bx - 1, by - 1, bz - 1, bx + 1, by - 1, bz + 1));
+            sp.getServer().runCommand("fill %d %d %d %d %d %d minecraft:black_concrete".formatted(bx - 12, by - 8, bz + 7, bx + 12, by + 10, bz + 7));
+            sp.getServer().runCommand("tp Player0 %d.5 %d %d.5 0 0".formatted(bx, by, bz));
+            sp.getConnection().waitForChunksRender();
+            sp.getServer().runCommand(("summon minecraft:item_display %d.5 %d.6 %d.5 {billboard:\"center\",brightness:{sky:15,block:15},"
                     + "item:{id:\"minecraft:netherite_sword\",count:1,components:{\"minecraft:custom_data\":%s}},"
-                    + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[2.2f,2.2f,2.2f]}}")
-                    .formatted(eye.getX(), eye.getY() + 3, eye.getZ() + 2, data));
-            context.getInput().lookAt(0.0F, -56.0F);
+                    + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[2.6f,2.6f,2.6f]}}")
+                    .formatted(bx, by + 1, bz + 3, data));
+            context.getInput().lookAt(0.0F, 0.0F);
+            context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
             frames(context, "showcase", 80);
-            for (int i = 0; i < 5; i++) {
-                context.getInput().pressKey(options -> options.keyUse);
-                frames(context, "showcase_activate", 26);
-                context.runOnClient(mc -> ClientPlayNetworking.send(new RunicActionPayload(RunicActionPayload.CYCLE, 0, 0, 0)));
-                frames(context, "showcase_activate", 2);
+            // Each rune flares in turn as when it is activated, then rests in grey until it is ready again.
+            RuneType[] order = {RuneType.INFERNO_SLASH, RuneType.ICE_LANCE, RuneType.STORM_DASH, RuneType.RADIANT_JUDGMENT, RuneType.ENTANGLE};
+            for (RuneType type : order) {
+                context.runOnClient(mc -> activateForShow(type, clock));
+                frames(context, "showcase_activate", 24);
             }
-            frames(context, "showcase", 20);
+            frames(context, "showcase_ready", 70);
             sp.getServer().runCommand("kill @e[type=minecraft:item_display]");
-            sp.getServer().runCommand("time set 6000");
+            sp.getServer().runCommand("tp Player0 %d.5 %d %d.5 90 25".formatted(ground.getX(), ground.getY(), ground.getZ()));
+            sp.getConnection().waitForChunksRender();
 
             // 1. First person: all five runes lit, with their element's life around them.
             context.getInput().lookAt(90.0F, 25.0F);
@@ -137,6 +143,25 @@ public class RuneRecordingTest implements FabricClientGameTest {
             trace(context);
             frames(context, "trace_done", 40);
             frames(context, "table_after", 30);
+        }
+    }
+
+    /** Recording only: the client sees this rune as just activated, then cooling down for a few seconds. */
+    @SuppressWarnings("unchecked")
+    private static void activateForShow(RuneType type, long now) {
+        try {
+            Class<?> state = Class.forName("com.github.ob_yekt.simpleskills.imbuement.RunicClientState");
+            Field id = state.getDeclaredField("activatedId");
+            Field at = state.getDeclaredField("activatedAt");
+            Field cooldowns = state.getDeclaredField("COOLDOWNS");
+            id.setAccessible(true);
+            at.setAccessible(true);
+            cooldowns.setAccessible(true);
+            id.set(null, type.id());
+            at.setLong(null, now);
+            ((java.util.Map<String, long[]>) cooldowns.get(null)).put(type.id(), new long[]{now + 3500L, 3500L});
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
         }
     }
 
