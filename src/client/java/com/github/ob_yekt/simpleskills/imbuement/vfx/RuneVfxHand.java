@@ -26,6 +26,15 @@ public final class RuneVfxHand {
     private RuneVfxHand() {}
 
     static void tick(Minecraft mc) {
+        // The element's life is now drawn on the blade itself (SwordEngravingRenderer), in the style of the
+        // reference GIFs. World particles spawned at a guessed hand position showed up huge in front of the
+        // camera in first person, as the in-game recording showed, so they are no longer spawned.
+        if (ENABLED) tickParticles(mc);
+    }
+
+    private static final boolean ENABLED = false;
+
+    private static void tickParticles(Minecraft mc) {
         ClientLevel level = mc.level;
         if (level == null) return;
         if (mc.player == null) return;
