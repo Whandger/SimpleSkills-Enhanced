@@ -189,7 +189,7 @@ public class RuneRecordingTest implements FabricClientGameTest {
                 int crack = stage;
                 sp.getServer().runOnServer(server -> sp.getConnection().getServerPlayer().level()
                         .destroyBlockProgress(4242, table, crack));
-                context.runOnClient(mc -> mc.player.swing(InteractionHand.MAIN_HAND));
+                context.runOnClient(mc -> mc.player.swing(InteractionHand.MAIN_HAND, mc.player.getMainHandItem().getInteractAnimation(), false));
                 frames(context, "break", 3);
             }
             context.runOnClient(mc -> mc.level.addDestroyBlockEffect(table, mc.level.getBlockState(table)));
