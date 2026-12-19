@@ -43,6 +43,10 @@ public final class RunicImbuement {
     private static final Map<UUID, Map<String, Integer>> SELECTION = new ConcurrentHashMap<>();
     /** Rune Table each player opened last; engraving is only accepted next to it. */
     private static final Map<UUID, BlockPos> TABLES = new ConcurrentHashMap<>();
+    /** Sword each player has resting on a Rune Table, shown to nearby players. */
+    private static final Map<UUID, TableDisplay> DISPLAYS = new ConcurrentHashMap<>();
+
+    private record TableDisplay(ServerLevel level, BlockPos pos) {}
     /** The 36 main inventory slots (hotbar included). */
     private static final int MAIN_INVENTORY_SLOTS = 36;
 
@@ -53,6 +57,7 @@ public final class RunicImbuement {
         PayloadTypeRegistry.clientboundPlay().register(RunicStatePayload.TYPE, RunicStatePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(RunicScreenPayload.TYPE, RunicScreenPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(RunicVfxPayload.TYPE, RunicVfxPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(RunicTablePayload.TYPE, RunicTablePayload.CODEC);
     }
 
     public static void register() {
@@ -64,6 +69,7 @@ public final class RunicImbuement {
             COOLDOWNS.clear();
             SELECTION.clear();
             TABLES.clear();
+            DISPLAYS.clear();
             RunicAbilities.clear();
         });
 
@@ -84,6 +90,7 @@ public final class RunicImbuement {
             COOLDOWNS.remove(player.getUUID());
             SELECTION.remove(player.getUUID());
             TABLES.remove(player.getUUID());
+            hideTable(player.getUUID());
         });
 
         // Right click with an engraved sword in the main hand activates the selected rune.
@@ -98,6 +105,19 @@ public final class RunicImbuement {
         });
 
         ServerTickEvents.END_SERVER_TICK.register(RunicAbilities::tick);
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (DISPLAYS.isEmpty() || server.getTickCount() % 10 != 0) return;
+            for (Map.Entry<UUID, TableDisplay> entry : new HashMap<>(DISPLAYS).entrySet()) {
+                ServerPlayer owner = server.getPlayerList().getPlayer(entry.getKey());
+                TableDisplay display = entry.getValue();
+                boolean valid = owner != null && owner.level() == display.level()
+                        && RunicTableContent.RUNIC_TABLE != null
+                        && display.level().getBlockState(display.pos()).is(RunicTableContent.RUNIC_TABLE)
+                        && owner.position().distanceToSqr(display.pos().getX() + 0.5, display.pos().getY() + 0.5,
+                        display.pos().getZ() + 0.5) <= 64.0;
+                if (!valid) hideTable(entry.getKey());
+            }
+        });
         RunicDrops.register();
     }
 
@@ -128,6 +148,9 @@ public final class RunicImbuement {
             case RunicActionPayload.CYCLE -> cycle(player);
             case RunicActionPayload.ENGRAVE -> engrave(player, payload.a(), payload.b(), payload.c());
             case RunicActionPayload.REQUEST_STATE -> sendState(player, null);
+            case RunicActionPayload.TABLE_SHOW -> showTable(player, payload.a(), payload.b(), payload.c(), false);
+            case RunicActionPayload.TABLE_TRACE -> showTable(player, payload.a(), payload.b(), payload.c(), true);
+            case RunicActionPayload.TABLE_HIDE -> hideTable(player.getUUID());
             default -> { }
         }
     }
@@ -261,6 +284,50 @@ public final class RunicImbuement {
         }
         openScreen(player, replacing ? RunicScreenPayload.STATUS_REPLACED : RunicScreenPayload.STATUS_ENGRAVED);
         sendState(player, null);
+    }
+
+    /** Puts the player's selected sword on the table they are using, for everyone nearby to see. */
+    private static void showTable(ServerPlayer player, int swordSlot, int position, int runeInvSlot, boolean tracing) {
+        BlockPos pos = TABLES.get(player.getUUID());
+        if (pos == null || !nearTable(player) || !(player.level() instanceof ServerLevel level)) {
+            hideTable(player.getUUID());
+            return;
+        }
+        Inventory inventory = player.getInventory();
+        ItemStack sword = swordSlot >= 0 && swordSlot < MAIN_INVENTORY_SLOTS ? inventory.getItem(swordSlot) : ItemStack.EMPTY;
+        if (!SwordRunes.isEligibleSword(sword)) {
+            hideTable(player.getUUID());
+            return;
+        }
+        RuneType rune = runeInvSlot >= 0 && runeInvSlot < MAIN_INVENTORY_SLOTS
+                ? ImbuementItems.runeOf(inventory.getItem(runeInvSlot)) : null;
+        int place = position >= 0 && position < SwordRunes.MAX_SLOTS ? position : -1;
+        // Only one sword per table: whoever used it last.
+        for (Map.Entry<UUID, TableDisplay> entry : new HashMap<>(DISPLAYS).entrySet()) {
+            if (!entry.getKey().equals(player.getUUID()) && entry.getValue().pos().equals(pos)
+                    && entry.getValue().level() == level) {
+                DISPLAYS.remove(entry.getKey());
+            }
+        }
+        DISPLAYS.put(player.getUUID(), new TableDisplay(level, pos));
+        broadcastTable(level, new RunicTablePayload(pos, sword.copyWithCount(1), place,
+                rune == null ? -1 : rune.ordinal(),
+                tracing ? RunicTablePayload.MODE_TRACING : RunicTablePayload.MODE_RESTING));
+    }
+
+    private static void hideTable(UUID playerId) {
+        TableDisplay display = DISPLAYS.remove(playerId);
+        if (display == null) return;
+        broadcastTable(display.level(), new RunicTablePayload(display.pos(), ItemStack.EMPTY, -1, -1,
+                RunicTablePayload.MODE_NONE));
+    }
+
+    private static void broadcastTable(ServerLevel level, RunicTablePayload payload) {
+        BlockPos pos = payload.pos();
+        for (ServerPlayer viewer : level.players()) {
+            if (viewer.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 64.0 * 64.0) continue;
+            if (ServerPlayNetworking.canSend(viewer, RunicTablePayload.TYPE)) ServerPlayNetworking.send(viewer, payload);
+        }
     }
 
     private static int countLapis(Inventory inventory) {

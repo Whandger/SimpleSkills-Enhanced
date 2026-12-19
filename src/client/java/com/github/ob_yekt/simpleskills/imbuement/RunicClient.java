@@ -24,6 +24,7 @@ public final class RunicClient {
         KeyMappingHelper.registerKeyMapping(CYCLE_RUNE_KEY);
         RunicHud.register();
         com.github.ob_yekt.simpleskills.imbuement.vfx.RuneVfxWorld.register();
+        RunicTableDisplays.register();
 
         ClientPlayNetworking.registerGlobalReceiver(RunicStatePayload.TYPE, (payload, context) ->
                 context.client().execute(() -> RunicClientState.accept(payload)));

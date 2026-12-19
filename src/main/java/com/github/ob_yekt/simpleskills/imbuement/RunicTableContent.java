@@ -1,6 +1,7 @@
 package com.github.ob_yekt.simpleskills.imbuement;
 
 import com.github.ob_yekt.simpleskills.Simpleskills;
+import java.util.Set;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -10,6 +11,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
@@ -23,6 +25,7 @@ public final class RunicTableContent {
 
     public static Block RUNIC_TABLE;
     public static Item RUNIC_TABLE_ITEM;
+    public static BlockEntityType<RunicTableBlockEntity> BLOCK_ENTITY_TYPE;
     private static boolean registered;
 
     private RunicTableContent() {}
@@ -43,5 +46,8 @@ public final class RunicTableContent {
         BlockItem item = new BlockItem(RUNIC_TABLE, new Item.Properties().setId(ITEM_KEY).useBlockDescriptionPrefix());
         item.registerBlocks(Item.BY_BLOCK, item);
         RUNIC_TABLE_ITEM = Registry.register(BuiltInRegistries.ITEM, ITEM_KEY, item);
+        BLOCK_ENTITY_TYPE = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
+                Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "runic_table"),
+                new BlockEntityType<>(RunicTableBlockEntity::new, Set.of(RUNIC_TABLE)));
     }
 }

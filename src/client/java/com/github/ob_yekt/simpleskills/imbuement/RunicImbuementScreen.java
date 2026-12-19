@@ -2,6 +2,7 @@ package com.github.ob_yekt.simpleskills.imbuement;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -45,6 +46,8 @@ public final class RunicImbuementScreen extends Screen {
     private int runeScroll;
     private boolean confirming;
     private int status;
+    /** Last selection sent to the server for the sword shown on the table. */
+    private String lastShown = "";
 
     public RunicImbuementScreen(int status) {
         super(Component.translatable("gui.simpleskills.runic.title"));
@@ -57,6 +60,7 @@ public final class RunicImbuementScreen extends Screen {
             screen.status = payload.status();
             screen.confirming = false;
             screen.runeInvSlot = -1;
+            screen.lastShown = "";
             return;
         }
         if (mc.gui.screen() instanceof RuneTracingScreen tracing) {
@@ -64,6 +68,7 @@ public final class RunicImbuementScreen extends Screen {
             parent.status = payload.status();
             parent.confirming = false;
             parent.runeInvSlot = -1;
+            parent.lastShown = "";
             return;
         }
         mc.gui.setScreen(new RunicImbuementScreen(payload.status()));
@@ -73,6 +78,27 @@ public final class RunicImbuementScreen extends Screen {
     protected void init() {
         left = (width - WIDTH) / 2;
         top = (height - HEIGHT) / 2;
+        lastShown = "";
+    }
+
+    /** Keeps the sword on the table in the world in step with the selection here. */
+    private void syncTable() {
+        String key = swordSlot + ":" + position + ":" + runeInvSlot + ":" + stack(swordSlot).hashCode();
+        if (key.equals(lastShown) || !ClientPlayNetworking.canSend(RunicActionPayload.TYPE)) return;
+        lastShown = key;
+        if (swordSlot < 0) {
+            ClientPlayNetworking.send(new RunicActionPayload(RunicActionPayload.TABLE_HIDE, 0, 0, 0));
+        } else {
+            ClientPlayNetworking.send(new RunicActionPayload(RunicActionPayload.TABLE_SHOW, swordSlot, position, runeInvSlot));
+        }
+    }
+
+    @Override
+    public void onClose() {
+        if (ClientPlayNetworking.canSend(RunicActionPayload.TYPE)) {
+            ClientPlayNetworking.send(new RunicActionPayload(RunicActionPayload.TABLE_HIDE, 0, 0, 0));
+        }
+        super.onClose();
     }
 
     void setStatus(int status) {
@@ -164,6 +190,7 @@ public final class RunicImbuementScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(g, mouseX, mouseY, partialTick);
         validateSelection();
+        syncTable();
         g.fill(left - 4, top - 4, left + WIDTH + 4, top + HEIGHT + 4, 0xCC080706);
         g.fill(left - 3, top - 3, left + WIDTH + 3, top + HEIGHT + 3, GOLD_DARK);
         g.fill(left - 2, top - 2, left + WIDTH + 2, top + HEIGHT + 2, GOLD);

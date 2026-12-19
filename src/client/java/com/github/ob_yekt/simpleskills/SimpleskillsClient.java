@@ -110,6 +110,8 @@ public class SimpleskillsClient implements ClientModInitializer {
         MenuScreens.register(FryingPanContent.FOOD_POUCH_MENU_TYPE, FoodPouchScreen::new);
         BlockEntityRenderers.register(OreGrinderContent.BLOCK_ENTITY_TYPE, OreGrinderRenderer::new);
         BlockEntityRenderers.register(FryingPanContent.BLOCK_ENTITY_TYPE, FryingPanRenderer::new);
+        BlockEntityRenderers.register(com.github.ob_yekt.simpleskills.imbuement.RunicTableContent.BLOCK_ENTITY_TYPE,
+                com.github.ob_yekt.simpleskills.imbuement.RunicTableRenderer::new);
         FryingPanContent.setClientSpatulaActionListener(SpatulaClientAnimation::trigger);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (!client.options.keyAttack.isDown()) FryingPanContent.releaseClientFlipLatch();

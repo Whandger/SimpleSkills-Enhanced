@@ -122,7 +122,12 @@ public final class RuneTracingScreen extends Screen {
     protected void init() {
         left = (width - CANVAS_W) / 2;
         top = (height - CANVAS_H) / 2 - 10;
-        if (openedAt == 0L) openedAt = Util.getMillis();
+        if (openedAt == 0L) {
+            openedAt = Util.getMillis();
+            if (ClientPlayNetworking.canSend(RunicActionPayload.TYPE)) {
+                ClientPlayNetworking.send(new RunicActionPayload(RunicActionPayload.TABLE_TRACE, swordSlot, position, runeInvSlot));
+            }
+        }
     }
 
     private double cx() { return left + CANVAS_W / 2.0; }

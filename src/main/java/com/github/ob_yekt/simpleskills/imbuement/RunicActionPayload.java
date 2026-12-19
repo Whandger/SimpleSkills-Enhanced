@@ -15,6 +15,12 @@ public record RunicActionPayload(int action, int a, int b, int c) implements Cus
     public static final int ENGRAVE = 1;
     /** Ask for a fresh state (cooldowns and selection). */
     public static final int REQUEST_STATE = 2;
+    /** Show the sword resting on the Rune Table: a = sword slot, b = place on the blade, c = rune slot (or -1). */
+    public static final int TABLE_SHOW = 3;
+    /** Take the sword off the Rune Table (the screen was closed). */
+    public static final int TABLE_HIDE = 4;
+    /** The player is drawing the rune: same arguments as {@link #TABLE_SHOW}. */
+    public static final int TABLE_TRACE = 5;
 
     public static final Type<RunicActionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(Simpleskills.MOD_ID, "runic_action"));
