@@ -88,10 +88,10 @@ public final class SwordEngravingRenderer {
         double centerZ = (info.bounds().minZ() + info.bounds().maxZ()) * 0.5;
         double face = Math.max(0.02, info.halfDepth() - 0.0025);
 
-        // Measured on the reference GIF: letters about 1.55 texels long on the blade and 1.1 texels wide.
-        double halfWide = Math.min(0.034, length * 0.048);
-        double halfTall = halfWide * 1.42;
-        double stroke = Math.max(0.008, halfWide * 0.52);
+        // Measured on the reference GIF: bold letters about 1.65 texels long on the blade and 1.3 texels wide.
+        double halfWide = Math.min(0.040, length * 0.056);
+        double halfTall = halfWide * 1.3;
+        double stroke = Math.max(0.009, halfWide * 0.5);
         double time = Util.getMillis() / 1000.0;
 
         for (int i = 0; i < SwordRunes.MAX_SLOTS && i < pending.slots().size(); i++) {
@@ -282,7 +282,9 @@ public final class SwordEngravingRenderer {
                 for (int i = 0; i < 10; i++) {
                     double ang = time * 0.12 + i * Math.PI / 5 + hash(i, 14) * 0.3;
                     double len = hy * (5.0 + 2.0 * Math.sin(time * 0.9 + i * 1.3));
-                    float pulse = (float) (0.6 + 0.4 * Math.sin(time * 1.4 + i * 2.0));
+                    // The beams swell and fade over a few seconds, as in the reference.
+                    double wave = Math.max(0.0, Math.sin(time * 1.1));
+                    float pulse = (float) (wave * wave * (0.7 + 0.3 * Math.sin(time * 1.4 + i * 2.0)));
                     ray(m, out, center, axis, across, z, ang, hx * 0.5, len, stroke * 4.0, 1.0F, 0.85F, 0.45F, 0.22F * pulse * strength);
                 }
             }
@@ -333,14 +335,17 @@ public final class SwordEngravingRenderer {
         switch (family) {
             case FIRE -> {
                 // Tongues of flame rising from the letter: red outside, orange, then a yellow-white heart.
-                for (int i = 0; i < 6; i++) {
-                    double u = (i - 2.5) * hx * 0.55 + Math.sin(time * 9.0 + i * 1.9) * hx * 0.12;
-                    double h = hy * (1.6 + 0.9 * hash(i, 31)) * swell * (0.8 + 0.2 * Math.sin(time * 13.0 + i));
-                    double w = stroke * (2.6 - Math.abs(i - 2.5) * 0.35);
-                    Vec3 base = point(center, axis, across, u, -hy * 0.35, z);
-                    strip(m, out, base, point(center, axis, across, u * 0.7, -hy * 0.35 + h, z), w, 0.85F, 0.18F, 0.04F, 0.55F * strength);
-                    strip(m, out, base, point(center, axis, across, u * 0.7, -hy * 0.35 + h * 0.75, z), w * 0.7, 1.0F, 0.55F, 0.1F, 0.8F * strength);
-                    strip(m, out, base, point(center, axis, across, u * 0.7, -hy * 0.35 + h * 0.45, z), w * 0.4, 1.0F, 0.92F, 0.6F, 0.9F * strength);
+                // A big blaze as in the reference: about 3 texels tall and 2 wide at its peak.
+                glowDisc(m, out, point(center, axis, across, 0, hy * 0.8, z), z, hy * 2.6 * swell, 1.0F, 0.45F, 0.08F, 0.5F * strength);
+                for (int i = 0; i < 7; i++) {
+                    double u = (i - 3.0) * hx * 0.45 + Math.sin(time * 9.0 + i * 1.9) * hx * 0.15;
+                    double h = hy * (2.6 + 1.4 * hash(i, 31)) * swell * (0.85 + 0.15 * Math.sin(time * 13.0 + i))
+                            * (1.0 - Math.abs(i - 3.0) * 0.14);
+                    double w = stroke * (4.2 - Math.abs(i - 3.0) * 0.6);
+                    Vec3 base = point(center, axis, across, u, -hy * 0.5, z);
+                    strip(m, out, base, point(center, axis, across, u * 0.6, -hy * 0.5 + h, z), w, 0.9F, 0.22F, 0.04F, 0.75F * strength);
+                    strip(m, out, base, point(center, axis, across, u * 0.6, -hy * 0.5 + h * 0.72, z), w * 0.72, 1.0F, 0.58F, 0.1F, 0.9F * strength);
+                    strip(m, out, base, point(center, axis, across, u * 0.6, -hy * 0.5 + h * 0.42, z), w * 0.45, 1.0F, 0.93F, 0.62F, strength);
                 }
                 for (int i = 0; i < 10; i++) {
                     double life = frac(k * 1.3 + hash(i, 32));
