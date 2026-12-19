@@ -1717,6 +1717,8 @@ public class CelestialSeraphimEntity extends Monster {
                 challengers.add(p);
             }
         }
+        // Runic Imbuement: the Seraphim never fires a normal death event, so its exclusive rune drops here.
+        com.github.ob_yekt.simpleskills.imbuement.RunicDrops.grantExclusive(server, this);
         int featherCount = 2 + random.nextInt(3); // 2-4 Seraphic Feathers
         for (ServerPlayer player : challengers) {
             DatabaseManager db = DatabaseManager.getInstance();

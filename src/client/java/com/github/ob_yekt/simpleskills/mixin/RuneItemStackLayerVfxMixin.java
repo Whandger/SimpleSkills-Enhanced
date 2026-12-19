@@ -61,6 +61,7 @@ public abstract class RuneItemStackLayerVfxMixin {
         poseStack.pushPose();
         layer.simpleskills$applyTransform(poseStack.last());
         RuneEquipmentVfxRenderer.submitHeldItem(parent, poseStack, collector);
+        com.github.ob_yekt.simpleskills.imbuement.SwordEngravingRenderer.submit(parent, poseStack, collector);
         poseStack.popPose();
     }
 }

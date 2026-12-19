@@ -134,6 +134,7 @@ public class SimpleskillsClient implements ClientModInitializer {
         FishingHud.register();
         AgilityDashHud.register();
         PrayerCooldownHud.register();
+        com.github.ob_yekt.simpleskills.imbuement.RunicClient.register();
         PrayerImpactFeedback.registerClientHooks();
         com.github.ob_yekt.simpleskills.prayer.fx.PrayerVfxStyles.registerClientHooks();
 
