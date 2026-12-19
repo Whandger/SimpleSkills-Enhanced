@@ -67,10 +67,8 @@ public class RuneRecordingTest implements FabricClientGameTest {
                 RunicImbuement.sendState(player, null);
             });
             sp.getConnection().waitForClientboundPackets();
-            context.runOnClient(mc -> {
-                mc.options.hideGui = true;
-                mc.player.getInventory().setSelectedSlot(0);
-            });
+            context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+            context.getInput().pressKey(290); // F1: hide the HUD for clean frames
 
             // 1. First person: all five runes lit, with their element's life around them.
             context.getInput().lookAt(90.0F, 25.0F);
@@ -96,7 +94,7 @@ public class RuneRecordingTest implements FabricClientGameTest {
             context.waitFor(mc -> !mc.level.getBlockState(table).isAir());
             context.getInput().lookAt(table);
             frames(context, "table_world", 10);
-            context.runOnClient(mc -> mc.options.hideGui = false);
+            context.getInput().pressKey(290); // F1: HUD back for the screens
             context.getInput().pressKey(options -> options.keyUse);
             context.waitForScreen(RunicImbuementScreen.class);
             frames(context, "table", 15);
