@@ -192,7 +192,7 @@ final class RunicGui {
                     double life = frac(time * (0.8 + hash(i, 1) * 0.5) + hash(i, 2));
                     double x = cx + (hash(i, 3) - 0.5) * size * 1.2 + Math.sin(time * 4 + i) * 1.5;
                     double y = cy - size * 0.3 - life * size * 2.2;
-                    int c = mix(0xFFD060, 0xD02000, life);
+                    int c = mix(0xF9D544, 0xD57134, life);
                     int sz = life < 0.5 ? 2 : 1;
                     g.fill((int) x, (int) y, (int) x + sz, (int) y + sz, argb(c, (float) (1.0 - life)));
                 }
@@ -200,8 +200,8 @@ final class RunicGui {
                     double f = 0.6 + 0.4 * Math.sin(time * 9 + k * 2);
                     int fx = (int) (cx - size * 0.4 + k * size * 0.4);
                     int h = (int) (size * 0.6 * f);
-                    g.fill(fx, (int) (cy - size * 0.2) - h, fx + 2, (int) (cy - size * 0.2), argb(0xFF8A30, 0.55F));
-                    g.fill(fx, (int) (cy - size * 0.2) - h / 2, fx + 2, (int) (cy - size * 0.2), argb(0xFFE070, 0.7F));
+                    g.fill(fx, (int) (cy - size * 0.2) - h, fx + 2, (int) (cy - size * 0.2), argb(0xF5741C, 0.55F));
+                    g.fill(fx, (int) (cy - size * 0.2) - h / 2, fx + 2, (int) (cy - size * 0.2), argb(0xFACA4F, 0.7F));
                 }
             }
             case FROST -> {
@@ -212,9 +212,9 @@ final class RunicGui {
                     int x = (int) (cx + Math.cos(ang) * r);
                     int y = (int) (cy + Math.sin(ang) * r);
                     float a = (float) Math.sin(life * Math.PI);
-                    g.fill(x - 2, y, x + 3, y + 1, argb(0xE0F6FF, a));
-                    g.fill(x, y - 2, x + 1, y + 3, argb(0xE0F6FF, a));
-                    g.fill(x - 1, y - 1, x + 2, y + 2, argb(0xBDEBFF, a * 0.6F));
+                    g.fill(x - 2, y, x + 3, y + 1, argb(0xC5FCFB, a));
+                    g.fill(x, y - 2, x + 1, y + 3, argb(0xC5FCFB, a));
+                    g.fill(x - 1, y - 1, x + 2, y + 2, argb(0x9BC6CE, a * 0.6F));
                 }
             }
             case LIGHTNING -> {
@@ -230,8 +230,8 @@ final class RunicGui {
                         double jag = (hash(seed + s, 9) - 0.5) * size * 0.6;
                         double nx = cx + Math.cos(ang) * reach * t - Math.sin(ang) * jag;
                         double ny = cy + Math.sin(ang) * reach * t + Math.cos(ang) * jag;
-                        line(g, px, py, nx, ny, 1.0, argb(0xFFF8C0, 0.95F));
-                        line(g, px, py, nx, ny, 3.0, argb(rgb, 0.25F));
+                        line(g, px, py, nx, ny, 1.0, argb(0xF8FBAF, 0.95F));
+                        line(g, px, py, nx, ny, 3.0, argb(0xECE17F, 0.25F));
                         px = nx;
                         py = ny;
                     }
@@ -243,9 +243,9 @@ final class RunicGui {
                     double r = size * (1.2 + 0.3 * Math.sin(time * 1.3 + i));
                     int x = (int) (cx + Math.cos(ang) * r);
                     int y = (int) (cy + Math.sin(ang) * r * 0.8);
-                    g.fill(x - 2, y - 1, x + 2, y + 1, 0xE05EC04A);
-                    g.fill(x - 1, y - 2, x + 1, y + 2, 0xE05EC04A);
-                    g.fill(x - 1, y - 1, x, y, 0xFFB8F07A);
+                    g.fill(x - 2, y - 1, x + 2, y + 1, 0xF072AA65);
+                    g.fill(x - 1, y - 2, x + 1, y + 2, 0xF072AA65);
+                    g.fill(x - 1, y - 1, x, y, 0xFFB3F8A7);
                 }
             }
             case DIVINE -> {
@@ -253,7 +253,7 @@ final class RunicGui {
                     double ang = time * 0.35 + i * Math.PI / 4;
                     double len = size * (1.8 + 0.5 * Math.sin(time * 1.7 + i));
                     line(g, cx + Math.cos(ang) * size * 0.5, cy + Math.sin(ang) * size * 0.5,
-                            cx + Math.cos(ang) * len, cy + Math.sin(ang) * len, 1.0, argb(0xFFF0B0, 0.35F));
+                            cx + Math.cos(ang) * len, cy + Math.sin(ang) * len, 1.0, argb(0xE0D08A, 0.35F));
                 }
             }
             default -> {

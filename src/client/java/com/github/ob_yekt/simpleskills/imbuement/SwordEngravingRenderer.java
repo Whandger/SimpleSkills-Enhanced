@@ -136,9 +136,10 @@ public final class SwordEngravingRenderer {
                         }
                         strip(matrix, out, a1, b1, stroke, look.r, look.g, look.b, look.alpha);
                         if (look.heat > 0.0F) {
-                            strip(matrix, out, a2, b2, stroke * 0.6,
-                                    mix(look.r, 1.0F, 0.22F), mix(look.g, 1.0F, 0.22F), mix(look.b, 1.0F, 0.22F),
-                                    look.alpha * look.heat);
+                            // The bright body measured on the reference GIF.
+                            int core = type.family().core();
+                            strip(matrix, out, a2, b2, stroke * 0.6, ((core >> 16) & 0xFF) / 255.0F,
+                                    ((core >> 8) & 0xFF) / 255.0F, (core & 0xFF) / 255.0F, look.alpha * look.heat);
                         }
                     }
                 }
@@ -195,7 +196,7 @@ public final class SwordEngravingRenderer {
         }
         float breath = (float) (0.5 + 0.5 * Math.sin(time * 2.1 + index * 1.7));
         float flicker = (float) (0.5 + 0.5 * Math.sin(time * 11.0 + index * 3.1) * Math.sin(time * 7.3 + index));
-        return new Appearance(r, g, b, 1.0F, 0.85F + 0.15F * breath + 0.1F * flicker, 0.65F + 0.3F * flicker,
+        return new Appearance(r, g, b, 1.0F, 0.85F + 0.15F * breath + 0.1F * flicker, 0.9F + 0.1F * flicker,
                 1.0, 1.0F, 0.0F);
     }
 
@@ -229,8 +230,12 @@ public final class SwordEngravingRenderer {
                     double v = hy * (0.4 + life * 5.0) + Math.sin(time * 4 + i) * hx * 0.25;
                     double size = stroke * (0.9 - life * 0.6);
                     float a = (float) ((1.0 - life) * strength);
-                    float rr = 1.0F, gg = (float) (0.75 - life * 0.5), bb = (float) (0.25 - life * 0.2);
-                    square(m, out, point(center, axis, across, u, v, z + zSign * 0.003 * life), size, rr, gg, Math.max(0.0F, bb), a);
+                    // Measured on the GIF: embers go from yellow (249,213,68) to orange (213,113,52).
+                    float k = (float) life;
+                    float rr = mix(0.976F, 0.835F, k), gg = mix(0.835F, 0.443F, k), bb = mix(0.267F, 0.204F, k);
+                    Vec3 ep = point(center, axis, across, u, v, z + zSign * 0.003 * life);
+                    glowDisc(m, out, ep, z, size * 3.2, rr, gg, bb, 0.35F * a);
+                    square(m, out, ep, size, rr, gg, bb, a);
                 }
             }
             case FROST -> {
@@ -241,13 +246,14 @@ public final class SwordEngravingRenderer {
                     double rad = hy * (1.1 + life * 1.2);
                     Vec3 p = point(center, axis, across, Math.cos(ang) * rad, Math.sin(ang) * rad, z);
                     float a = (float) (Math.sin(life * Math.PI) * strength);
-                    snowflake(m, out, p, axis, across, stroke * 1.1, 0.85F, 0.95F, 1.0F, a, time + i);
+                    glowDisc(m, out, p, z, stroke * 2.2, 0.61F, 0.78F, 0.81F, 0.3F * a);
+                    snowflake(m, out, p, axis, across, stroke * 1.1, 0.77F, 0.99F, 0.98F, a, time + i);
                 }
                 // Icy mist clinging to the letter, as in the reference.
                 for (int i = 0; i < 3; i++) {
                     double ang = time * 0.4 + i * 2.1;
                     Vec3 p = point(center, axis, across, Math.cos(ang) * hy * 0.9, Math.sin(ang) * hy * 0.7 - hy * 0.3, z);
-                    glowDisc(m, out, p, z, hy * (1.1 + 0.2 * Math.sin(time + i)), 0.45F, 0.78F, 0.88F, 0.16F * strength);
+                    glowDisc(m, out, p, z, hy * (1.1 + 0.2 * Math.sin(time + i)), 0.61F, 0.78F, 0.81F, 0.2F * strength);
                 }
             }
             case LIGHTNING -> {
@@ -265,8 +271,9 @@ public final class SwordEngravingRenderer {
                         Vec3 next = point(center, axis, across,
                                 Math.cos(ang) * reach * tt - Math.sin(ang) * jag,
                                 Math.sin(ang) * reach * tt + Math.cos(ang) * jag, z);
-                        strip(m, out, prev, next, stroke * 0.9, 1.0F, 0.97F, 0.7F, 0.9F * strength);
-                        strip(m, out, prev, next, stroke * 2.6, r, g, b, 0.3F * strength);
+                        // Measured on the GIF: pale yellow arcs (250,243,171) in a soft yellow glow.
+                        strip(m, out, prev, next, stroke * 0.9, 0.98F, 0.95F, 0.67F, 0.9F * strength);
+                        strip(m, out, prev, next, stroke * 3.2, 0.92F, 0.86F, 0.45F, 0.22F * strength);
                         prev = next;
                     }
                 }
@@ -277,7 +284,9 @@ public final class SwordEngravingRenderer {
                     double ang = time * (0.35 + i * 0.06) + i * Math.PI * 2 / 5;
                     double rad = hy * (2.6 + 0.6 * Math.sin(time * 1.1 + i));
                     Vec3 p = point(center, axis, across, Math.cos(ang) * rad, Math.sin(ang) * rad * 0.9, z);
-                    leaf(m, out, p, axis, across, stroke * 2.8, time * 1.5 + i, 0.40F, 0.85F, 0.30F, 0.9F * strength);
+                    // Measured on the GIF: pale green leaves (114,170,101) lit to (179,248,167).
+                    glowDisc(m, out, p, z, stroke * 4.0, 0.45F, 0.67F, 0.40F, 0.35F * strength);
+                    leaf(m, out, p, axis, across, stroke * 2.8, time * 1.5 + i, 0.55F, 0.83F, 0.48F, 0.95F * strength);
                 }
             }
             case DIVINE -> {
@@ -289,7 +298,7 @@ public final class SwordEngravingRenderer {
                     // The beams swell and fade over a few seconds, as in the reference.
                     double wave = Math.max(0.0, Math.sin(time * 1.1));
                     float pulse = (float) (wave * wave * (0.7 + 0.3 * Math.sin(time * 1.4 + i * 2.0)));
-                    ray(m, out, center, axis, across, z, ang, hx * 0.5, len, stroke * 4.0, 1.0F, 0.85F, 0.45F, 0.22F * pulse * strength);
+                    ray(m, out, center, axis, across, z, ang, hx * 0.5, len, stroke * 4.0, 0.88F, 0.82F, 0.54F, 0.24F * pulse * strength);
                 }
             }
             case ARCANE, VOID -> {
@@ -340,23 +349,25 @@ public final class SwordEngravingRenderer {
             case FIRE -> {
                 // Tongues of flame rising from the letter: red outside, orange, then a yellow-white heart.
                 // A big blaze as in the reference: about 3 texels tall and 2 wide at its peak.
-                glowDisc(m, out, point(center, axis, across, 0, hy * 0.8, z), z, hy * 2.6 * swell, 1.0F, 0.45F, 0.08F, 0.5F * strength);
+                glowDisc(m, out, point(center, axis, across, 0, hy * 0.8, z), z, hy * 2.6 * swell, 0.96F, 0.45F, 0.11F, 0.5F * strength);
                 for (int i = 0; i < 7; i++) {
                     double u = (i - 3.0) * hx * 0.45 + Math.sin(time * 9.0 + i * 1.9) * hx * 0.15;
                     double h = hy * (2.6 + 1.4 * hash(i, 31)) * swell * (0.85 + 0.15 * Math.sin(time * 13.0 + i))
                             * (1.0 - Math.abs(i - 3.0) * 0.14);
                     double w = stroke * (4.2 - Math.abs(i - 3.0) * 0.6);
                     Vec3 base = point(center, axis, across, u, -hy * 0.5, z);
-                    strip(m, out, base, point(center, axis, across, u * 0.6, -hy * 0.5 + h, z), w, 0.9F, 0.22F, 0.04F, 0.75F * strength);
-                    strip(m, out, base, point(center, axis, across, u * 0.6, -hy * 0.5 + h * 0.72, z), w * 0.72, 1.0F, 0.58F, 0.1F, 0.9F * strength);
-                    strip(m, out, base, point(center, axis, across, u * 0.6, -hy * 0.5 + h * 0.42, z), w * 0.45, 1.0F, 0.93F, 0.62F, strength);
+                    // Measured on the GIF: orange (245,116,28), yellow (250,202,79), pale core (252,247,175).
+                    strip(m, out, base, point(center, axis, across, u * 0.6, -hy * 0.5 + h, z), w, 0.96F, 0.45F, 0.11F, 0.75F * strength);
+                    strip(m, out, base, point(center, axis, across, u * 0.6, -hy * 0.5 + h * 0.72, z), w * 0.72, 0.98F, 0.79F, 0.31F, 0.9F * strength);
+                    strip(m, out, base, point(center, axis, across, u * 0.6, -hy * 0.5 + h * 0.42, z), w * 0.45, 0.99F, 0.97F, 0.69F, strength);
                 }
                 for (int i = 0; i < 10; i++) {
                     double life = frac(k * 1.3 + hash(i, 32));
                     Vec3 p = point(center, axis, across, (hash(i, 33) - 0.5) * hx * 3.0 - life * hx * 0.8,
                             hy * (0.3 + life * 3.2), z);
-                    square(m, out, p, stroke * (1.0 - life * 0.5), 1.0F, mix(0.75F, 0.3F, (float) life), 0.1F,
-                            (float) ((1.0 - life) * strength));
+                    float k = (float) life;
+                    square(m, out, p, stroke * (1.0 - life * 0.5), mix(0.976F, 0.835F, k), mix(0.835F, 0.443F, k),
+                            mix(0.267F, 0.204F, k), (float) ((1.0 - life) * strength));
                 }
             }
             case FROST -> {
@@ -365,13 +376,15 @@ public final class SwordEngravingRenderer {
                     double ang = i * Math.PI * 2 / 10 + hash(i, 34) * 0.5;
                     double rad = hy * (0.6 + k * (1.6 + hash(i, 35) * 1.2));
                     Vec3 p = point(center, axis, across, Math.cos(ang) * rad, Math.sin(ang) * rad, z);
-                    snowflake(m, out, p, axis, across, stroke * (1.4 + hash(i, 36)), 0.85F, 0.97F, 1.0F,
+                    // Measured on the GIF: cyan crystals (162,243,247) with a pale centre (197,252,251).
+                    glowDisc(m, out, p, z, stroke * 3.0, 0.64F, 0.95F, 0.97F, (float) (0.4 * strength));
+                    snowflake(m, out, p, axis, across, stroke * (1.4 + hash(i, 36)), 0.77F, 0.99F, 0.98F,
                             (float) (strength * 0.95), time * 2.0 + i);
                 }
                 for (int i = 0; i < 4; i++) {
                     double ang = i * 1.7 + time * 0.3;
                     Vec3 p = point(center, axis, across, Math.cos(ang) * hy * 1.4, Math.sin(ang) * hy * 1.1, z);
-                    glowDisc(m, out, p, z, hy * (1.0 + k), 0.45F, 0.7F, 0.8F, (float) (0.22 * Math.min(1.0, k * 3.0) * strength));
+                    glowDisc(m, out, p, z, hy * (1.0 + k), 0.61F, 0.78F, 0.81F, (float) (0.26 * Math.min(1.0, k * 3.0) * strength));
                 }
             }
             case LIGHTNING -> {
@@ -387,8 +400,9 @@ public final class SwordEngravingRenderer {
                         double jag = (hash(seed + sgm, 39) - 0.5) * hy * 0.8;
                         Vec3 next = point(center, axis, across, Math.cos(ang) * reach * t - Math.sin(ang) * jag,
                                 Math.sin(ang) * reach * t + Math.cos(ang) * jag, z);
-                        strip(m, out, prev, next, stroke * 0.8, 1.0F, 0.98F, 0.75F, strength);
-                        strip(m, out, prev, next, stroke * 2.4, r, g, b, 0.35F * strength);
+                        // Measured on the GIF: (248,251,175) arcs in a (236,225,127) glow.
+                        strip(m, out, prev, next, stroke * 0.8, 0.97F, 0.98F, 0.69F, strength);
+                        strip(m, out, prev, next, stroke * 3.0, 0.93F, 0.88F, 0.5F, 0.35F * strength);
                         prev = next;
                     }
                 }
@@ -398,11 +412,13 @@ public final class SwordEngravingRenderer {
                     double ang = i * Math.PI * 2 / 9 + hash(i, 40);
                     double rad = hy * (0.5 + k * (1.5 + hash(i, 41)));
                     Vec3 p = point(center, axis, across, Math.cos(ang) * rad, Math.sin(ang) * rad - k * hy * 0.5, z);
-                    leaf(m, out, p, axis, across, stroke * 2.2, time * 3.0 + i, 0.35F, 0.9F, 0.3F, strength);
+                    // Measured on the GIF: mint green (139,236,149) and (180,249,171).
+                    glowDisc(m, out, p, z, stroke * 3.5, 0.55F, 0.93F, 0.58F, 0.4F * strength);
+                    leaf(m, out, p, axis, across, stroke * 2.2, time * 3.0 + i, 0.55F, 0.93F, 0.58F, strength);
                 }
                 for (int i = 0; i < 8; i++) {
                     Vec3 p = point(center, axis, across, (hash(i, 42) - 0.5) * hy * 2.4, (hash(i, 43) - 0.5) * hy * 2.4, z);
-                    square(m, out, p, stroke * 0.9, 0.6F, 1.0F, 0.5F, (float) (strength * (0.5 + 0.5 * Math.sin(time * 12 + i))));
+                    square(m, out, p, stroke * 0.9, 0.71F, 0.98F, 0.67F, (float) (strength * (0.5 + 0.5 * Math.sin(time * 12 + i))));
                 }
             }
             default -> {
@@ -477,7 +493,7 @@ public final class SwordEngravingRenderer {
         Vec3 d1 = new Vec3(axis.x * c + across.x * s, axis.y * c + across.y * s, 0).scale(size);
         Vec3 d2 = new Vec3(-axis.x * s + across.x * c, -axis.y * s + across.y * c, 0).scale(size * 0.45);
         quad2(m, out, p.subtract(d1), p.add(d2), p.add(d1), p.subtract(d2), r, g, b, a);
-        strip(m, out, p.subtract(d1), p.add(d1), size * 0.12, 0.85F, 1.0F, 0.7F, a * 0.8F);
+        strip(m, out, p.subtract(d1), p.add(d1), size * 0.12, 0.70F, 0.97F, 0.65F, a * 0.8F);
     }
 
     /** Tapering ray from {@code inner} to {@code inner + length} at angle {@code ang} around the letter. */
