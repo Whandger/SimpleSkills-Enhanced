@@ -22,7 +22,7 @@ public final class RunicImbuementScreen extends Screen {
     private static final int WIDTH = 404;
     private static final int HEIGHT = 262;
     private static final int ROW = 20;
-    private static final int VISIBLE_ROWS = 9;
+    private static final int VISIBLE_ROWS = 8;
     private static final int MAIN_SLOTS = 36;
     private static final int LIST_W = 128;
     /** Client-only status for a failed minigame. */
@@ -209,14 +209,37 @@ public final class RunicImbuementScreen extends Screen {
         g.item(new ItemStack(RunicTableContent.RUNIC_TABLE_ITEM), left + 10, top + 8);
         g.text(font, Component.translatable("gui.simpleskills.runic.title"), left + 30, top + 9, GOLD, false);
         g.text(font, Component.translatable("gui.simpleskills.runic.hint"), left + 30, top + 21, MUTED, false);
-        String takeBack = font.plainSubstrByWidth(
-                Component.translatable("gui.simpleskills.runic.take_back").getString(), WIDTH - 150);
-        g.text(font, Component.literal(takeBack), left + WIDTH - 10 - font.width(takeBack), top + 9, DIM, false);
 
         drawList(g, mouseX, mouseY, left + 12, top + 38,
                 Component.translatable("gui.simpleskills.runic.runes"), runes(), runeInvSlot, runeScroll, true);
+        // How to take the sword back, under the rune list.
+        int lineY = top + 38 + 14 + VISIBLE_ROWS * ROW + 8;
+        for (String line : wrap(Component.translatable("gui.simpleskills.runic.take_back").getString(), LIST_W, 3)) {
+            g.text(font, Component.literal(line), left + 12, lineY, DIM, false);
+            lineY += 10;
+        }
         drawStage(g, mouseX, mouseY);
         drawFooter(g, mouseX, mouseY);
+    }
+
+    /** Splits text into lines that fit {@code width}, at most {@code maxLines}. */
+    private List<String> wrap(String text, int width, int maxLines) {
+        List<String> lines = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : text.split(" ")) {
+            String next = line.isEmpty() ? word : line + " " + word;
+            if (font.width(next) <= width || line.isEmpty()) {
+                line.setLength(0);
+                line.append(next);
+            } else {
+                lines.add(line.toString());
+                line.setLength(0);
+                line.append(word);
+            }
+        }
+        if (!line.isEmpty()) lines.add(line.toString());
+        while (lines.size() > maxLines) lines.remove(lines.size() - 1);
+        return lines;
     }
 
     private void drawList(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, Component title,
@@ -331,8 +354,10 @@ public final class RunicImbuementScreen extends Screen {
 
         int used = SwordRunes.engravedCount(sword);
         int capacity = SwordRunes.slotCount(sword);
-        g.text(font, Component.translatable("gui.simpleskills.runic.capacity", used, capacity), x0 + 5, y0 + 5,
-                used >= capacity ? 0xFFFFB347 : MUTED, false);
+        Component capacityLine = Component.translatable("gui.simpleskills.runic.capacity", used, capacity);
+        g.text(font, capacityLine, x0 + 5, y0 + 5, used >= capacity ? 0xFFFFB347 : MUTED, false);
+        // The place line sits on the right of the capacity, cut so the two never overlap.
+        int room = (x1 - 5) - (x0 + 5 + font.width(capacityLine) + 8);
         g.text(font, Component.literal(font.plainSubstrByWidth(sword.getHoverName().getString(), x1 - x0 - 10)),
                 x0 + 5, y1 - 12, TEXT, false);
         if (position >= 0) {
@@ -341,11 +366,12 @@ public final class RunicImbuementScreen extends Screen {
                     ? Component.translatable("gui.simpleskills.runic.position_empty", position + 1)
                     : Component.translatable("gui.simpleskills.runic.position_holds", position + 1,
                     Component.translatable(current.translationKey()));
-            int lineWidth = font.width(line);
-            g.text(font, line, x1 - 5 - lineWidth, y0 + 5, current == null ? MUTED : 0xFF000000 | current.family().color(), false);
+            String shown = fit(line.getString(), room);
+            g.text(font, Component.literal(shown), x1 - 5 - font.width(shown), y0 + 5,
+                    current == null ? MUTED : 0xFF000000 | current.family().color(), false);
         } else {
-            Component pick = Component.translatable("gui.simpleskills.runic.pick_position");
-            g.text(font, pick, x1 - 5 - font.width(pick), y0 + 5, DIM, false);
+            String pick = fit(Component.translatable("gui.simpleskills.runic.pick_position").getString(), room);
+            g.text(font, Component.literal(pick), x1 - 5 - font.width(pick), y0 + 5, DIM, false);
         }
     }
 
@@ -386,6 +412,11 @@ public final class RunicImbuementScreen extends Screen {
         }
         button(g, mouseX, mouseY, bx, by, 150, Component.translatable("gui.simpleskills.runic.engrave"), canEngrave(), true);
         button(g, mouseX, mouseY, bx + 162, by, 74, Component.translatable("gui.simpleskills.runic.close"), true, false);
+    }
+
+    private String fit(String text, int width) {
+        if (font.width(text) <= width) return text;
+        return font.plainSubstrByWidth(text, Math.max(0, width - font.width("…"))) + "…";
     }
 
     private Component statusText() {
