@@ -92,6 +92,8 @@ public final class RuneTracingScreen extends Screen {
         double bx = ay;
         double by = -ax;
         if (by > 0) { bx = -bx; by = -by; }
+        // Upright on screen, as in the reference.
+        ax = 1.0; ay = 0.0; bx = 0.0; by = -1.0;
         for (double[] stroke : RuneGlyphs.strokes(rune.family())) {
             List<Double> pts = new ArrayList<>();
             double length = 0.0;
@@ -189,9 +191,14 @@ public final class RuneTracingScreen extends Screen {
         g.fill(x0, y0, x1, y1, 0xFF0A0908);
         RunicGui.brackets(g, x0 - 3, y0 - 3, x1 + 3, y1 + 3, 12, GOLD);
 
-        // Faint grid like a smith's chalk lines.
-        for (int gx = x0 + 10; gx < x1; gx += 20) g.fill(gx, y0, gx + 1, y1, 0x14FFFFFF);
-        for (int gy = y0 + 13; gy < y1; gy += 20) g.fill(x0, gy, x1, gy + 1, 0x14FFFFFF);
+        // Grid on the sword's own pixels, as in the reference.
+        double alongGrid = SwordEngravingRenderer.positionAlong(position);
+        double originX = cx() - RunicGui.bladeX(alongGrid) * SWORD_SCALE;
+        double originY = cy() - RunicGui.bladeY(alongGrid) * SWORD_SCALE;
+        int firstX = (int) Math.round(originX - Math.floor((originX - x0) / SWORD_SCALE) * SWORD_SCALE);
+        int firstY = (int) Math.round(originY - Math.floor((originY - y0) / SWORD_SCALE) * SWORD_SCALE);
+        for (int gx = firstX; gx < x1; gx += (int) SWORD_SCALE) g.fill(gx, y0, gx + 1, y1, 0xFF262626);
+        for (int gy = firstY; gy < y1; gy += (int) SWORD_SCALE) g.fill(x0, gy, x1, gy + 1, 0xFF262626);
 
         // The player's own sword, up close (pixel-sharp, as in the inventory), with the chosen place in the middle.
         g.enableScissor(x0, y0, x1, y1);

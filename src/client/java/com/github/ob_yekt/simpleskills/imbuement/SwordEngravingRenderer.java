@@ -76,7 +76,10 @@ public final class SwordEngravingRenderer {
         double length = axis.length();
         if (length < 1.0E-4) return;
         axis = axis.scale(1.0 / length);
-        Vec3 across = new Vec3(-axis.y, axis.x, 0.0);
+        Vec3 bladeAxis = axis;
+        // Letters stand upright on the sprite, as in the reference: x to the sprite's right, y up.
+        axis = new Vec3(1.0, 0.0, 0.0);
+        Vec3 across = new Vec3(0.0, 1.0, 0.0);
         double centerZ = (info.bounds().minZ() + info.bounds().maxZ()) * 0.5;
         double face = Math.max(0.02, info.halfDepth() - 0.0025);
 
@@ -90,30 +93,32 @@ public final class SwordEngravingRenderer {
             RuneType type = pending.slots().get(i);
             if (type == null) continue; // Only the rune itself is drawn: no sockets, no circles.
             double t = positionAlong(i);
-            Vec3 center = new Vec3(start.x + axis.x * length * t, start.y + axis.y * length * t, centerZ);
+            Vec3 center = new Vec3(start.x + bladeAxis.x * length * t, start.y + bladeAxis.y * length * t, centerZ);
             Appearance look = pending.usable()[i] ? appearance(type, time, i) : engraved();
             double hx = halfAlong * look.scale;
             double hy = halfAcross * look.scale;
             for (double side : new double[]{face, -face}) {
+                // Seen from the back the sprite is mirrored, so the letter runs the other way there.
+                Vec3 ax = side > 0 ? axis : axis.scale(-1.0);
                 double s1 = side + Math.copySign(0.0008, side);
                 double s2 = side + Math.copySign(0.0016, side);
                 double s3 = side + Math.copySign(0.0026, side);
                 for (double[] seg : RuneGlyphs.strokes(type.family())) {
                     for (int k = 0; k + 3 < seg.length; k += 2) {
-                        Vec3 a0 = point(center, axis, across, seg[k] * hx, seg[k + 1] * hy, side);
-                        Vec3 b0 = point(center, axis, across, seg[k + 2] * hx, seg[k + 3] * hy, side);
-                        Vec3 a1 = point(center, axis, across, seg[k] * hx, seg[k + 1] * hy, s1);
-                        Vec3 b1 = point(center, axis, across, seg[k + 2] * hx, seg[k + 3] * hy, s1);
-                        Vec3 a2 = point(center, axis, across, seg[k] * hx, seg[k + 1] * hy, s2);
-                        Vec3 b2 = point(center, axis, across, seg[k + 2] * hx, seg[k + 3] * hy, s2);
+                        Vec3 a0 = point(center, ax, across, seg[k] * hx, seg[k + 1] * hy, side);
+                        Vec3 b0 = point(center, ax, across, seg[k + 2] * hx, seg[k + 3] * hy, side);
+                        Vec3 a1 = point(center, ax, across, seg[k] * hx, seg[k + 1] * hy, s1);
+                        Vec3 b1 = point(center, ax, across, seg[k + 2] * hx, seg[k + 3] * hy, s1);
+                        Vec3 a2 = point(center, ax, across, seg[k] * hx, seg[k + 1] * hy, s2);
+                        Vec3 b2 = point(center, ax, across, seg[k + 2] * hx, seg[k + 3] * hy, s2);
                         if (glowPass) {
                             if (look.glow > 0.0F) {
                                 // Neon bloom in three soft layers.
-                                Vec3 a3 = point(center, axis, across, seg[k] * hx, seg[k + 1] * hy, s3);
-                                Vec3 b3 = point(center, axis, across, seg[k + 2] * hx, seg[k + 3] * hy, s3);
-                                strip(matrix, out, a3, b3, stroke * 6.5, look.r, look.g, look.b, look.alpha * look.glow * 0.10F);
-                                strip(matrix, out, a3, b3, stroke * 3.6, look.r, look.g, look.b, look.alpha * look.glow * 0.22F);
-                                strip(matrix, out, a3, b3, stroke * 2.0, look.r, look.g, look.b, look.alpha * look.glow * 0.45F);
+                                Vec3 a3 = point(center, ax, across, seg[k] * hx, seg[k + 1] * hy, s3);
+                                Vec3 b3 = point(center, ax, across, seg[k + 2] * hx, seg[k + 3] * hy, s3);
+                                strip(matrix, out, a3, b3, stroke * 6.5, look.r, look.g, look.b, look.alpha * look.glow * 0.06F);
+                                strip(matrix, out, a3, b3, stroke * 3.6, look.r, look.g, look.b, look.alpha * look.glow * 0.14F);
+                                strip(matrix, out, a3, b3, stroke * 2.0, look.r, look.g, look.b, look.alpha * look.glow * 0.30F);
                             }
                             continue;
                         }
@@ -128,11 +133,11 @@ public final class SwordEngravingRenderer {
                     }
                 }
                 if (glowPass && look.life > 0.0F && !pending.icon()) {
-                    elementLife(matrix, out, type.family(), center, axis, across, s3, side > 0 ? 1.0 : -1.0,
+                    elementLife(matrix, out, type.family(), center, ax, across, s3, side > 0 ? 1.0 : -1.0,
                             hx, hy, stroke, time + i * 1.37, look.life);
                 }
                 if (glowPass && look.burst > 0.0F) {
-                    burst(matrix, out, type.family().color(), center, axis, across, s3, hx, hy, look.burst);
+                    burst(matrix, out, type.family().color(), center, ax, across, s3, hx, hy, look.burst);
                 }
             }
         }
@@ -204,7 +209,7 @@ public final class SwordEngravingRenderer {
         float g = ((rgb >> 8) & 0xFF) / 255.0F;
         float b = (rgb & 0xFF) / 255.0F;
         // Soft glow pool behind the letter.
-        glowDisc(m, out, point(center, axis, across, 0, 0, z), z, Math.max(hx, hy) * 1.9, r, g, b, 0.16F * strength);
+        glowDisc(m, out, point(center, axis, across, 0, 0, z), z, Math.max(hx, hy) * 1.9, r, g, b, 0.10F * strength);
         switch (family) {
             case FIRE -> {
                 // Embers rising off the letter and flickering out.

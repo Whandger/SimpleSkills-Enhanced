@@ -34,7 +34,7 @@ public final class RunicImbuementScreen extends Screen {
     private static final int DIM = 0xFF6F6454;
     private static final int GREEN = 0xFF67D68B;
     private static final int RED = 0xFFE45A4A;
-    private static final int PANEL = 0xFF1B1712;
+    private static final int PANEL = 0xFF26221C;
 
     private int left;
     private int top;
@@ -196,7 +196,7 @@ public final class RunicImbuementScreen extends Screen {
         g.fill(left - 1, top - 1, left + WIDTH + 1, top + HEIGHT + 1, GOLD_DARK);
         g.fill(left, top, left + WIDTH, top + HEIGHT, GOLD);
         g.fill(left + 1, top + 1, left + WIDTH - 1, top + HEIGHT - 1, 0xFF0C0A08);
-        g.fill(left + 2, top + 2, left + WIDTH - 2, top + HEIGHT - 2, 0xFF1E1A15);
+        g.fill(left + 2, top + 2, left + WIDTH - 2, top + HEIGHT - 2, 0xFF3B362F);
         RunicGui.rivet(g, left - 4, top - 4);
         RunicGui.rivet(g, left + WIDTH + 3, top - 4);
         RunicGui.rivet(g, left - 4, top + HEIGHT + 3);
@@ -234,8 +234,7 @@ public final class RunicImbuementScreen extends Screen {
             int rowY = y + 14 + i * ROW;
             boolean isSelected = slot == selected;
             boolean hovered = mouseX >= x && mouseX < x + LIST_W && mouseY >= rowY && mouseY < rowY + ROW - 1;
-            g.fill(x, rowY, x + LIST_W, rowY + ROW - 1, isSelected ? 0xFF3E3020 : hovered ? 0xFF30271C : 0xFF211A13);
-            g.fill(x + 2, rowY + 1, x + 20, rowY + ROW - 2, 0xFF120F0C);
+            g.fill(x, rowY, x + LIST_W, rowY + ROW - 1, isSelected ? 0xFF3E3020 : hovered ? 0xFF332D24 : PANEL);
             if (isSelected) {
                 RunicGui.frame(g, x - 1, rowY - 1, x + LIST_W + 1, rowY + ROW, GOLD);
                 RunicGui.frame(g, x, rowY, x + LIST_W, rowY + ROW - 1, 0x80F2D27A);
@@ -295,6 +294,8 @@ public final class RunicImbuementScreen extends Screen {
         double bx = ay;
         double by = -ax;
         if (by > 0) { bx = -bx; by = -by; }
+        // Letters stand upright on screen, as in the reference.
+        ax = 1.0; ay = 0.0; bx = 0.0; by = -1.0;
 
         List<RuneType> slots = SwordRunes.slots(sword);
         List<Integer> usable = SwordRunes.filledSlots(sword);
