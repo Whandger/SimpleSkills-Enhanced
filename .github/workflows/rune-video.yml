@@ -6,6 +6,9 @@ on:
     branches: [rune-legacy-video]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   record:
     runs-on: ubuntu-24.04
@@ -64,6 +67,22 @@ jobs:
             cp "${files[0]}" out/
           fi
           cp -r build/run/clientGameTest/logs out/ 2>/dev/null || true
+      - name: publish the video on its own branch
+        if: always()
+        run: |
+          [ -f out/runas_no_jogo.mp4 ] || exit 0
+          mkdir -p /tmp/pub && cp out/runas_no_jogo.mp4 /tmp/pub/
+          n=$(ls seq | wc -l)
+          for k in 0 1 2 3 4 5 6 7; do
+            i=$(( k * (n - 1) / 7 )); f=$(printf 'seq/%05d.png' $i)
+            ffmpeg -y -loglevel error -i "$f" -vf scale=960:-1 "/tmp/pub/quadro_$k.png"
+          done
+          cd /tmp/pub
+          git init -q -b rune-legacy-video-output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Recording of the Runic Imbuement (${GITHUB_SHA::7})"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" rune-legacy-video-output
       - uses: actions/upload-artifact@v4
         if: always()
         with:
