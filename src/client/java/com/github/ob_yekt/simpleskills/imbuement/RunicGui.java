@@ -95,7 +95,7 @@ final class RunicGui {
                 0.8F, false);
         if (active) {
             glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness, rgb, 1.0F, false);
-            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, Math.max(1.0, thickness * 0.4), mix(rgb, 0xFFFFFF, 0.8), 1.0F, false);
+            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, Math.max(1.0, thickness * 0.4), mix(rgb, 0xFFFFFF, 0.35), 1.0F, false);
         } else {
             glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness, 0xBDBDC4, 1.0F, false);
             glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, Math.max(1.0, thickness * 0.4), 0xE2E2E6, 0.7F, false);

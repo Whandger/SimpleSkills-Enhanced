@@ -4,13 +4,13 @@ import java.util.Locale;
 
 /** Element families of the Runic Imbuement system. Each family has its own colour and engraving glyph. */
 public enum RuneFamily {
-    FIRE(0xFF6A2B, false),
-    FROST(0x7FD8FF, false),
+    FIRE(0xF57A2C, false),
+    FROST(0x5ED8EA, false),
     ARCANE(0xB05CFF, false),
-    NATURE(0x6FD45A, false),
-    LIGHTNING(0xFFE14D, false),
+    NATURE(0x62CC55, false),
+    LIGHTNING(0xF8E45E, false),
     BLOOD(0xE0263A, true),
-    DIVINE(0xFFE7A0, true),
+    DIVINE(0xF5DC8C, true),
     VOID(0x8A4DFF, true),
     SOUL(0x4FE3D6, true);
 

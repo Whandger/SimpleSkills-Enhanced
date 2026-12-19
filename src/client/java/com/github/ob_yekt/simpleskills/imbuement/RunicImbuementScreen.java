@@ -170,7 +170,7 @@ public final class RunicImbuementScreen extends Screen {
     private int stageX1() { return left + WIDTH - 12; }
     private int stageY1() { return top + 38 + 150; }
 
-    private static final float SWORD_SCALE = 8.0F;
+    private static final float SWORD_SCALE = 9.0F;
 
     private int swordX() { return (stageX0() + stageX1()) / 2 - (int) (8 * SWORD_SCALE); }
     private int swordY() { return (stageY0() + stageY1()) / 2 - (int) (8 * SWORD_SCALE); }
@@ -294,8 +294,10 @@ public final class RunicImbuementScreen extends Screen {
         double bx = ay;
         double by = -ax;
         if (by > 0) { bx = -bx; by = -by; }
-        // Letters stand upright on screen, as in the reference.
-        ax = 1.0; ay = 0.0; bx = 0.0; by = -1.0;
+        // Letters lie along the blade as in the reference GIFs: top towards the tip, one after another.
+        double upX = ax, upY = ay;
+        ax = -upY; ay = upX;
+        bx = upX; by = upY;
 
         List<RuneType> slots = SwordRunes.slots(sword);
         List<Integer> usable = SwordRunes.filledSlots(sword);
@@ -305,23 +307,23 @@ public final class RunicImbuementScreen extends Screen {
             double my = markerY(i);
             RuneType type = slots.get(i);
             boolean selected = i == position;
-            boolean hovered = Math.abs(mouseX - mx) < 9 && Math.abs(mouseY - my) < 11;
+            boolean hovered = Math.abs(mouseX - mx) < 8 && Math.abs(mouseY - my) < 8;
             if (type != null) {
                 boolean active = usable.contains(i);
                 float pulse = (float) (0.8 + 0.2 * Math.sin(time * 3.0 + i));
-                if (active) RunicGui.elementLife(g, type.family(), mx, my, 11.0, time + i * 0.37);
-                RunicGui.neonGlyph(g, type.family(), mx, my, ax, ay, bx, by, 6.5, 9.5, 2.5, active, pulse);
+                if (active) RunicGui.elementLife(g, type.family(), mx, my, 8.0, time + i * 0.37);
+                RunicGui.neonGlyph(g, type.family(), mx, my, ax, ay, bx, by, 4.3, 7.2, 2.0, active, pulse);
             } else if (selected && incoming != null) {
                 float pulse = (float) (0.35 + 0.25 * Math.sin(time * 5.0));
-                RunicGui.glyph(g, incoming.family(), mx, my, ax, ay, bx, by, 6.5, 9.5, 2.0,
+                RunicGui.glyph(g, incoming.family(), mx, my, ax, ay, bx, by, 4.3, 7.2, 2.0,
                         incoming.family().color(), pulse, false);
             } else {
                 g.fill((int) mx - 1, (int) my - 1, (int) mx + 2, (int) my + 2, hovered ? 0xCCE9CF7A : 0x66E9CF7A);
             }
             if (selected) {
-                RunicGui.brackets(g, (int) mx - 13, (int) my - 14, (int) mx + 14, (int) my + 15, 6, GOLD);
+                RunicGui.brackets(g, (int) mx - 10, (int) my - 10, (int) mx + 11, (int) my + 11, 5, GOLD);
             } else if (hovered) {
-                RunicGui.brackets(g, (int) mx - 12, (int) my - 13, (int) mx + 13, (int) my + 14, 4, 0x99E9CF7A);
+                RunicGui.brackets(g, (int) mx - 9, (int) my - 9, (int) mx + 10, (int) my + 10, 4, 0x99E9CF7A);
             }
         }
 
@@ -438,7 +440,7 @@ public final class RunicImbuementScreen extends Screen {
         ItemStack sword = stack(swordSlot);
         if (swordSlot >= 0 && !sword.isEmpty()) {
             for (int i = 0; i < SwordRunes.MAX_SLOTS; i++) {
-                if (Math.abs(mx - markerX(i)) < 10 && Math.abs(my - markerY(i)) < 12) {
+                if (Math.abs(mx - markerX(i)) < 8 && Math.abs(my - markerY(i)) < 8) {
                     position = i;
                     status = RunicScreenPayload.STATUS_NONE;
                     return true;

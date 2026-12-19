@@ -15,12 +15,11 @@ public final class RuneGlyphs {
                 {-0.45, -1.0, -0.45, 1.0},
                 {-0.45, 0.30, 0.55, 0.95},
                 {-0.45, -0.30, 0.55, 0.35}};
-        // Frost: Haegl, two stems joined by two parallel diagonals.
+        // Frost: Haegl, two stems joined by one slanted bar.
         GLYPHS[RuneFamily.FROST.ordinal()] = new double[][]{
                 {-0.6, 1.0, -0.6, -1.0},
                 {0.6, 1.0, 0.6, -1.0},
-                {-0.6, 0.45, 0.6, 0.05},
-                {-0.6, -0.05, 0.6, -0.45}};
+                {-0.6, 0.18, 0.6, -0.18}};
         // Arcane: Othala, a diamond whose legs cross at the bottom.
         GLYPHS[RuneFamily.ARCANE.ordinal()] = new double[][]{
                 {-0.6, -1.0, 0.5, 0.15, 0.0, 1.0, -0.5, 0.15, 0.6, -1.0}};
