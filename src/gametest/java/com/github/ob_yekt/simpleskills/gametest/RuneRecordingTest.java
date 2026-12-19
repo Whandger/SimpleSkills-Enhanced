@@ -196,7 +196,7 @@ public class RuneRecordingTest implements FabricClientGameTest {
             sp.getServer().runOnServer(server -> {
                 ServerPlayer player = sp.getConnection().getServerPlayer();
                 player.level().destroyBlockProgress(4242, table, -1);
-                player.gameMode.destroyBlock(table);
+                player.level().destroyBlock(table, true, player);
             });
             context.getInput().lookAt(table);
             frames(context, "break_drop", 45);
