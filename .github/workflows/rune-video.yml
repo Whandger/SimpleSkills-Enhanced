@@ -33,7 +33,22 @@ jobs:
           SDL_VIDEODRIVER: "x11"
         run: |
           chmod +x ./gradlew
-          ./gradlew runClientGameTest --stacktrace
+          ./gradlew runClientGameTest --stacktrace > /tmp/gradle.log 2>&1 &
+          pid=$!
+          log=build/run/clientGameTest/logs/latest.log
+          while kill -0 $pid 2>/dev/null; do
+            sleep 20
+            n=$(ls build/run/clientGameTest/screenshots 2>/dev/null | wc -l)
+            echo "frames so far: $n"
+            if [ -f "$log" ] && grep -q "Failed to create backend Vulkan" "$log" && ! grep -q "Created backend\|Using backend\|OpenGL Version\|Backend: " "$log"; then
+              if grep -q "Failed to create backend OpenGL" "$log"; then
+                echo "graphics backend failed"; sleep 5; kill $pid; tail -80 "$log"; exit 1
+              fi
+            fi
+          done
+          wait $pid; code=$?
+          tail -120 /tmp/gradle.log
+          exit $code
       - name: make the video
         if: always()
         run: |
