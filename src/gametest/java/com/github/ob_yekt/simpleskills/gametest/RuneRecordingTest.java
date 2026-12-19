@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -45,6 +46,9 @@ public class RuneRecordingTest implements FabricClientGameTest {
                 .adjustSettings(c -> c.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE)).create()) {
             sp.getServer().runCommand("time set 6000");
             sp.getServer().runCommand("weather clear");
+            // The netherite sword asks for Slaying 35 before its runes can be used.
+            sp.getServer().runCommand("simpleskills setlevel Player0 slaying 99");
+            sp.getServer().runCommand("simpleskills setlevel Player0 SLAYING 99");
             sp.getConnection().waitForChunksRender();
             RunicTime.override = clock;
 
@@ -68,7 +72,7 @@ public class RuneRecordingTest implements FabricClientGameTest {
             });
             sp.getConnection().waitForClientboundPackets();
             context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
-            context.getInput().pressKey(290); // F1: hide the HUD for clean frames
+            context.getInput().pressKey(InputConstants.getKey("key.keyboard.f1")); // hide the HUD for clean frames
 
             // 1. First person: all five runes lit, with their element's life around them.
             context.getInput().lookAt(90.0F, 25.0F);
@@ -94,7 +98,7 @@ public class RuneRecordingTest implements FabricClientGameTest {
             context.waitFor(mc -> !mc.level.getBlockState(table).isAir());
             context.getInput().lookAt(table);
             frames(context, "table_world", 10);
-            context.getInput().pressKey(290); // F1: HUD back for the screens
+            context.getInput().pressKey(InputConstants.getKey("key.keyboard.f1")); // HUD back for the screens
             context.getInput().pressKey(options -> options.keyUse);
             context.waitForScreen(RunicImbuementScreen.class);
             frames(context, "table", 15);
