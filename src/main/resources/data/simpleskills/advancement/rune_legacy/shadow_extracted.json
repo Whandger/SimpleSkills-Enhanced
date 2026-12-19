@@ -1,0 +1,24 @@
+{
+  "parent": "simpleskills:rune_legacy/first_prayer",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:shadow_staff"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.shadow_extracted.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.shadow_extracted.description"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

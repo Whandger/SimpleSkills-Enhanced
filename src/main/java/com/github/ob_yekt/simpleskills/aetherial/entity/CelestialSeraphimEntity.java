@@ -1722,6 +1722,7 @@ public class CelestialSeraphimEntity extends Monster {
             DatabaseManager db = DatabaseManager.getInstance();
             db.unlockSeraphimDefeated(player.getStringUUID());
             PrayerManager.refreshMenu(player);
+            com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onSeraphimDefeated(player);
 
             // Grant Seraphic Feathers safely into inventory (or drop at feet on arena floor)
             ItemStack feathers = new ItemStack(AetherialMobs.SERAPHIC_FEATHER, featherCount);

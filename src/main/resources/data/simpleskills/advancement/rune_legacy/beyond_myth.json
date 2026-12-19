@@ -1,0 +1,25 @@
+{
+  "parent": "simpleskills:rune_legacy/legendary",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:transcendency_essence"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.beyond_myth.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.beyond_myth.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

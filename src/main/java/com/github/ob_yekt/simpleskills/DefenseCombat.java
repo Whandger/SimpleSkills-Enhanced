@@ -58,6 +58,7 @@ public final class DefenseCombat {
                                     .simpleskills$getBaseDamage())
                     : 4.0f;
             grantReflectionXp(player, xpDamage);
+            com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onProjectileReflected(player);
         }
     };
 
@@ -98,6 +99,7 @@ public final class DefenseCombat {
         if (raisedAt < 0 || elapsed < 0 || elapsed > window) return;
 
         PARRY_AWARDS.put(defender.getUUID(), new ParryAward(defender, defender.level().getGameTime(), attacker.getUUID(), incomingDamage));
+        com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onPerfectParry(defender);
         com.github.ob_yekt.simpleskills.crafting.TranscendentAbilities
                 .onPerfectParry(defender, attacker, incomingDamage);
         long now = defender.level().getGameTime();

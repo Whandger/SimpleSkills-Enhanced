@@ -167,6 +167,7 @@ public class Simpleskills implements ModInitializer {
 		SkillOverviewManager.registerReceivers();
 		AbyssLoreManager.registerReceivers();
 		AbyssEntryTracker.register();
+		com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.register();
 		PrayerManager.registerReceivers();
 		SeraphicElytraBoostPayload.registerReceivers();
 		PrayerVisualEffects.register();

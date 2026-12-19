@@ -1,0 +1,24 @@
+{
+  "parent": "simpleskills:rune_legacy/root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:diamond_glowstone_shield"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.perfect_parry.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.perfect_parry.description"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

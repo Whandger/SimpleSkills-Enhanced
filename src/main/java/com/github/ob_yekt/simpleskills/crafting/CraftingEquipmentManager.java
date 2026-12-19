@@ -1602,6 +1602,9 @@ public final class CraftingEquipmentManager {
         // discovered rather than crafted: do not unlock crafting titles, broadcast a craft
         // announcement, or open the crafting reveal UI for loot items.
         if (announceAndUnlock) {
+            if (player != null) {
+                com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onEquipmentRarity(player, rarity);
+            }
             if (weapon) unlockWeaponTitle(player, rarity);
             announceHighRarityCraft(player, stack, rarity);
             sendReveal(player, stack, originalName.getString(), rarity, totalDamageBonus, durabilityBonus,

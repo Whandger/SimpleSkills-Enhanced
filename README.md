@@ -111,6 +111,24 @@ The following gallery uses the new images added under `docs/images/`:
 
 ---
 
+## 🏆 Rune Legacy Advancements
+
+The mod adds its own **Rune Legacy** tab to Minecraft's Advancements screen, next to the vanilla tabs. It holds **40 advancements plus the root**, each with its own icon, translated into every language the mod ships.
+
+| Branch | Advancements |
+|:--|:--|
+| Skills | Apprentice (level 10), Specialist (level 50), Master of the Craft (level 99), Reborn (first Prestige) |
+| Runes & Enchanting | The Stone That Whispers, Runic Infusion, Perfect Stabilization, Shine with Style |
+| Forge & Equipment | Forged by Fortune (Epic+), Legendary, Beyond Myth (Transcendent), Royal Shield, Netherite Majesty, Celestial Altar, Nothing Is Lost |
+| Fishing | Hooked!, Sea Predator, Gentle Giant, Ichthyologist (all 15 species) |
+| Combat | Perfect Parry, Return to Sender |
+| Magic & Summoning | First Prayer, Shadow Extracted |
+| Excavating & Cooking | The Sand Has Secrets, Mythic Treasure, Perfect Flip, It Burned! (hidden) |
+| The Abyss | Below the Deepslate, Crimson Caverns, Beyond Netherite, Not All That Glitters, Castle Gates, The Fallen King, The Last Oath, Crystal Giant, Lord of the Abyss |
+| Aetherial Sanctuary | Above the Clouds, Angelic Rune, Light Defeated, Angel Wings |
+
+Advancements tied to the mod's own systems (skill levels, Rune Infusion, crafting rarity, the fishing minigame, parries, spells, shadows, Sand Investigation, the Frying Pan and the Celestial Seraphim) are granted by the server at the moment the event is confirmed. Skill-level, Prestige, weapon-rarity and Seraphim milestones reached before this update are granted automatically on the next login.
+
 ## 🏆 Progression Philosophy
 
 The perks in SimpleSkills exist to reward players for the time they invest in their professions.
