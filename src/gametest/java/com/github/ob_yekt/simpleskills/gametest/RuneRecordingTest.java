@@ -28,6 +28,7 @@ import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -111,6 +112,8 @@ public class RuneRecordingTest implements FabricClientGameTest {
             sp.getConnection().waitForChunksRender();
 
             // 1. First person: all five runes lit, with their element's life around them.
+            // The HUD comes back here, since hiding it also hides the hand holding the sword.
+            context.getInput().pressKey(InputConstants.getKey("key.keyboard.f1"));
             context.getInput().lookAt(90.0F, 25.0F);
             frames(context, "hand", 50);
 
@@ -132,7 +135,6 @@ public class RuneRecordingTest implements FabricClientGameTest {
             BlockPos table = context.computeOnClient(mc -> BlockPos.containing(mc.player.position()).east(2));
             sp.getServer().runCommand("setblock %d %d %d simpleskills:runic_table".formatted(table.getX(), table.getY(), table.getZ()));
             context.waitFor(mc -> !mc.level.getBlockState(table).isAir());
-            context.getInput().pressKey(InputConstants.getKey("key.keyboard.f1")); // HUD back: hotbar and messages
             context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(1));
             context.getInput().lookAt(table);
             frames(context, "table_world", 20);
@@ -182,9 +184,20 @@ public class RuneRecordingTest implements FabricClientGameTest {
             sp.getConnection().waitForClientboundPackets();
             context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(4));
             frames(context, "break", 6);
-            context.getInput().holdMouse(0);
-            frames(context, "break", 30);
-            context.getInput().releaseMouse(0);
+            // The pickaxe swings and the table cracks, then it breaks as a player breaks it.
+            for (int stage = 0; stage < 10; stage++) {
+                int crack = stage;
+                sp.getServer().runOnServer(server -> sp.getConnection().getServerPlayer().level()
+                        .destroyBlockProgress(4242, table, crack));
+                context.runOnClient(mc -> mc.player.swing(InteractionHand.MAIN_HAND));
+                frames(context, "break", 3);
+            }
+            context.runOnClient(mc -> mc.level.addDestroyBlockEffect(table, mc.level.getBlockState(table)));
+            sp.getServer().runOnServer(server -> {
+                ServerPlayer player = sp.getConnection().getServerPlayer();
+                player.level().destroyBlockProgress(4242, table, -1);
+                player.gameMode.destroyBlock(table);
+            });
             context.getInput().lookAt(table);
             frames(context, "break_drop", 45);
             boolean dropped = context.computeOnClient(mc -> !mc.level.getEntitiesOfClass(
