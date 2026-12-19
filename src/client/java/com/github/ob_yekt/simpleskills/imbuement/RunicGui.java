@@ -87,11 +87,12 @@ final class RunicGui {
     static void neonGlyph(GuiGraphicsExtractor g, RuneFamily family, double cx, double cy, double ax, double ay,
                           double bx, double by, double hx, double hy, double thickness, boolean active, float pulse) {
         int rgb = family.color();
+        // A soft shadow keeps the letter readable on light blades such as diamond, then the glow around it.
+        glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness + 2.0, 0x101014, active ? 0.35F : 0.5F, false);
         if (active) {
-            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness * 5.0, rgb, 0.08F * pulse, false);
-            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness * 3.0, rgb, 0.20F * pulse, false);
+            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness * 4.5, rgb, 0.12F * pulse, false);
+            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness * 2.6, rgb, 0.30F * pulse, false);
         }
-        if (!active) glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness + 2.0, 0x1A1A1E, 0.5F, false);
         if (active) {
             glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness, rgb, 1.0F, false);
             glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, Math.max(1.0, thickness * 0.5), mix(rgb, 0xFFFFFF, 0.22), 1.0F, false);
