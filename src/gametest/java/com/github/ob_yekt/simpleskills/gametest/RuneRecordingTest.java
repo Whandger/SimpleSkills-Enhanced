@@ -74,18 +74,39 @@ public class RuneRecordingTest implements FabricClientGameTest {
             context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
             context.getInput().pressKey(InputConstants.getKey("key.keyboard.f1")); // hide the HUD for clean frames
 
+            // 0. Showcase like the reference GIF: the same sword, large, floating in front of a night sky.
+            String data = sp.getServer().computeOnServer(server ->
+                    sp.getConnection().getServerPlayer().getMainHandItem().get(DataComponents.CUSTOM_DATA).copyTag().toString());
+            sp.getServer().runCommand("time set 18000");
+            BlockPos eye = context.computeOnClient(mc -> BlockPos.containing(mc.player.getEyePosition()));
+            sp.getServer().runCommand(("summon minecraft:item_display %d.5 %d.0 %d.5 {Rotation:[180f,0f],brightness:{sky:15,block:15},"
+                    + "item:{id:\"minecraft:netherite_sword\",count:1,components:{\"minecraft:custom_data\":%s}},"
+                    + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[2.2f,2.2f,2.2f]}}")
+                    .formatted(eye.getX(), eye.getY() + 6, eye.getZ() + 3, data));
+            context.getInput().lookAt(0.0F, -55.0F);
+            frames(context, "showcase", 80);
+            for (int i = 0; i < 5; i++) {
+                context.getInput().pressKey(options -> options.keyUse);
+                frames(context, "showcase_activate", 26);
+                context.runOnClient(mc -> ClientPlayNetworking.send(new RunicActionPayload(RunicActionPayload.CYCLE, 0, 0, 0)));
+                frames(context, "showcase_activate", 2);
+            }
+            frames(context, "showcase", 20);
+            sp.getServer().runCommand("kill @e[type=minecraft:item_display]");
+            sp.getServer().runCommand("time set 6000");
+
             // 1. First person: all five runes lit, with their element's life around them.
             context.getInput().lookAt(90.0F, 25.0F);
-            frames(context, "hand", 70);
+            frames(context, "hand", 50);
 
             // 2. Third person, front: the whole sword.
             context.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
-            frames(context, "third", 50);
+            frames(context, "third", 40);
             context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
 
             // 3. Activation of each rune in turn (right click), cycling with the rune key.
             context.getInput().lookAt(90.0F, -10.0F);
-            for (int i = 0; i < 5; i++) {
+            for (int i = 0; i < 2; i++) {
                 context.getInput().pressKey(options -> options.keyUse);
                 frames(context, "activate", 28);
                 context.runOnClient(mc -> ClientPlayNetworking.send(new RunicActionPayload(RunicActionPayload.CYCLE, 0, 0, 0)));
