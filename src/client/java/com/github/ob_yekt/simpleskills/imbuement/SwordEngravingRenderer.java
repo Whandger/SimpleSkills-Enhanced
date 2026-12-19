@@ -65,7 +65,8 @@ public final class SwordEngravingRenderer {
 
     /** Fraction of the blade (from the hilt) at the middle of each of the five places. */
     public static double positionAlong(int index) {
-        return 0.13 + index * 0.175;
+        // Measured on the reference GIF: the first letter sits right above the guard, then one every fifth.
+        return -0.055 + index * 0.2;
     }
 
     private static void draw(Matrix4fc matrix, VertexConsumer out, ItemGeometryInfo info, Pending pending,
@@ -87,10 +88,10 @@ public final class SwordEngravingRenderer {
         double centerZ = (info.bounds().minZ() + info.bounds().maxZ()) * 0.5;
         double face = Math.max(0.02, info.halfDepth() - 0.0025);
 
-        // Measured on the reference: letters about 1.5 texels long on the blade and 0.9 texels wide.
-        double halfWide = Math.min(0.028, length * 0.04);
-        double halfTall = halfWide * 1.7;
-        double stroke = Math.max(0.007, halfWide * 0.45);
+        // Measured on the reference GIF: letters about 1.55 texels long on the blade and 1.1 texels wide.
+        double halfWide = Math.min(0.034, length * 0.048);
+        double halfTall = halfWide * 1.42;
+        double stroke = Math.max(0.008, halfWide * 0.52);
         double time = Util.getMillis() / 1000.0;
 
         for (int i = 0; i < SwordRunes.MAX_SLOTS && i < pending.slots().size(); i++) {
@@ -128,7 +129,7 @@ public final class SwordEngravingRenderer {
                             continue;
                         }
                         // Thin dark rim (so the letter reads on light blades), the colour, then the hot core.
-                        strip(matrix, out, a0, b0, stroke * 1.5, 0.05F, 0.04F, 0.06F, 0.55F * look.alpha);
+                        strip(matrix, out, a0, b0, stroke * 1.4, 0.05F, 0.04F, 0.06F, 0.35F * look.alpha);
                         strip(matrix, out, a1, b1, stroke, look.r, look.g, look.b, look.alpha);
                         if (look.heat > 0.0F) {
                             strip(matrix, out, a2, b2, stroke * 0.42,
@@ -236,7 +237,7 @@ public final class SwordEngravingRenderer {
                     double rad = hy * (1.1 + life * 1.2);
                     Vec3 p = point(center, axis, across, Math.cos(ang) * rad, Math.sin(ang) * rad, z);
                     float a = (float) (Math.sin(life * Math.PI) * strength);
-                    snowflake(m, out, p, axis, across, stroke * 1.6, 0.85F, 0.95F, 1.0F, a, time + i);
+                    snowflake(m, out, p, axis, across, stroke * 1.1, 0.85F, 0.95F, 1.0F, a, time + i);
                 }
                 // Icy mist clinging to the letter, as in the reference.
                 for (int i = 0; i < 3; i++) {
