@@ -548,12 +548,19 @@ public final class RuneTracingScreen extends Screen {
         double moved = Double.isNaN(lastX) ? 0.0 : Math.min(25.0, Math.hypot(mx - lastX, my - lastY));
         lastX = mx;
         lastY = my;
+        // The traced part follows the point of the line nearest to the wand, so the whole stroke has to be
+        // drawn: a wider window lets the wand stray further from the line, never skip ahead along it.
         int best = -1;
+        double bestDistance = Double.MAX_VALUE;
         double nearest = Double.MAX_VALUE;
-        for (int i = Math.max(0, start - 3); i <= end; i++) {
+        int back = (int) Math.ceil(followRadius / SAMPLE_STEP) + 2;
+        for (int i = Math.max(0, start - back); i <= end; i++) {
             double d = Math.hypot(mx - sampleX(strokeIndex, i), my - sampleY(strokeIndex, i));
             nearest = Math.min(nearest, d);
-            if (i >= start && d <= followRadius) best = i;
+            if (i >= start && d <= followRadius && d < bestDistance) {
+                bestDistance = d;
+                best = i;
+            }
         }
         judge(nearest, moved, mx, my);
         if (failedAt > 0) return;
