@@ -1,0 +1,41 @@
+{
+  "parent": "simpleskills:rune_legacy/crimson_caverns",
+  "criteria": {
+    "armor": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:crimson_crystal_helmet"
+          },
+          {
+            "items": "simpleskills:crimson_crystal_chestplate"
+          },
+          {
+            "items": "simpleskills:crimson_crystal_leggings"
+          },
+          {
+            "items": "simpleskills:crimson_crystal_boots"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:crimson_crystal_chestplate"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.beyond_netherite.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.beyond_netherite.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "armor"
+    ]
+  ]
+}

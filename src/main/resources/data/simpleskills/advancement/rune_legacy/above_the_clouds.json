@@ -1,0 +1,35 @@
+{
+  "parent": "simpleskills:rune_legacy/root",
+  "criteria": {
+    "sanctuary": {
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "biomes": "simpleskills:aetherial_sanctuary"
+            }
+          }
+        }
+      },
+      "trigger": "minecraft:location"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "aetherial_sanctuary:golden_leaves"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.above_the_clouds.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.above_the_clouds.description"
+    }
+  },
+  "requirements": [
+    [
+      "sanctuary"
+    ]
+  ]
+}

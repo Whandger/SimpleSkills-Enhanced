@@ -1,0 +1,25 @@
+{
+  "parent": "simpleskills:rune_legacy/sea_predator",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:raw_whale_shark"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.gentle_giant.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.gentle_giant.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

@@ -542,5 +542,104 @@
         "attenuation_distance": 44
       }
     ]
+  },
+  "rune_lightning_charge": {
+    "subtitle": "subtitles.simpleskills.rune_lightning_charge",
+    "sounds": [
+      {
+        "name": "simpleskills:rune/lightning_charge",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "rune_lightning_activate": {
+    "subtitle": "subtitles.simpleskills.rune_lightning_activate",
+    "sounds": [
+      {
+        "name": "simpleskills:rune/lightning_activate",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "rune_lightning_dash": {
+    "subtitle": "subtitles.simpleskills.rune_lightning_dash",
+    "sounds": [
+      {
+        "name": "simpleskills:rune/lightning_dash",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "rune_lightning_slash": {
+    "subtitle": "subtitles.simpleskills.rune_lightning_slash",
+    "sounds": [
+      {
+        "name": "simpleskills:rune/lightning_slash",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "rune_lightning_mark": {
+    "subtitle": "subtitles.simpleskills.rune_lightning_mark",
+    "sounds": [
+      {
+        "name": "simpleskills:rune/lightning_mark",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "rune_lightning_execute": {
+    "subtitle": "subtitles.simpleskills.rune_lightning_execute",
+    "sounds": [
+      {
+        "name": "simpleskills:rune/lightning_execute",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "rune_lightning_execute_final": {
+    "subtitle": "subtitles.simpleskills.rune_lightning_execute_final",
+    "sounds": [
+      {
+        "name": "simpleskills:rune/lightning_execute_final",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "rune_thunderclap": {
+    "subtitle": "subtitles.simpleskills.rune_thunderclap",
+    "sounds": [
+      {
+        "name": "simpleskills:rune/thunderclap",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "rune_thunder_god_activate": {
+    "subtitle": "subtitles.simpleskills.rune_thunder_god_activate",
+    "sounds": [
+      {
+        "name": "simpleskills:rune/thunder_god_activate",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "rune_thunder_god_expire": {
+    "subtitle": "subtitles.simpleskills.rune_thunder_god_expire",
+    "sounds": [
+      {
+        "name": "simpleskills:rune/thunder_god_expire",
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "rune_thunder_god_loop": {
+    "subtitle": "subtitles.simpleskills.rune_thunder_god_loop",
+    "sounds": [
+      {
+        "name": "simpleskills:rune/thunder_god_loop",
+        "attenuation_distance": 16
+      }
+    ]
   }
 }

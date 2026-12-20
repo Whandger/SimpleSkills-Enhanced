@@ -1,0 +1,64 @@
+{
+  "parent": "simpleskills:rune_legacy/the_fallen_king",
+  "criteria": {
+    "king": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "simpleskills:abyssal_fallen_king"
+          }
+        }
+      },
+      "trigger": "minecraft:player_killed_entity"
+    },
+    "samurai": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "simpleskills:abyssal_samurai"
+          }
+        }
+      },
+      "trigger": "minecraft:player_killed_entity"
+    },
+    "colossus": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "simpleskills:crimson_colossus"
+          }
+        }
+      },
+      "trigger": "minecraft:player_killed_entity"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:abyssal_king_sword"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.lord_of_the_abyss.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.lord_of_the_abyss.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "king"
+    ],
+    [
+      "samurai"
+    ],
+    [
+      "colossus"
+    ]
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "parent": "simpleskills:rune_legacy/lucky_forge",
+  "criteria": {
+    "shield": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:glowstone_shield"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:glowstone_shield"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.royal_shield.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.royal_shield.description"
+    }
+  },
+  "requirements": [
+    [
+      "shield"
+    ]
+  ]
+}

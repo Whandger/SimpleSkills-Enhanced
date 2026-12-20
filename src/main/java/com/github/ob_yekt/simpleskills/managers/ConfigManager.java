@@ -291,6 +291,13 @@ public class ConfigManager {
         level.add("shields", shields);
         json.add("level", level);
 
+        // Equipment from other mods, found when the server starts (O menu > Level > Other mods). Each item
+        // follows the level suggested by its strength unless an operator set its own level here.
+        JsonObject moddedEquipment = new JsonObject();
+        moddedEquipment.addProperty("enabled", true);
+        moddedEquipment.add("custom_levels", new JsonObject());
+        json.add("modded_equipment", moddedEquipment);
+
         // The game setting selects how the global level requirements are enforced.
         // RESTRICT preserves the original lock behaviour; DEBUFF allows use with penalties.
         JsonObject game = new JsonObject();
@@ -1913,6 +1920,8 @@ private static JsonObject getDefaultArmorRequirements() {
      */
     public static SkillRequirement getToolRequirement(String id) {
         if (id == null) return null;
+        SkillRequirement modded = ModdedEquipment.toolRequirement(id);
+        if (modded != null) return modded;
         String path = itemPath(id);
         if (isShieldPath(path)) return null;
 
@@ -1940,6 +1949,8 @@ private static JsonObject getDefaultArmorRequirements() {
     /** Gets the dedicated Defense requirement for vanilla and SimpleSkills shields. */
     public static SkillRequirement getShieldRequirement(String id) {
         if (id == null) return null;
+        SkillRequirement modded = ModdedEquipment.shieldRequirement(id);
+        if (modded != null) return modded;
         String path = itemPath(id);
         if (!isShieldPath(path)) return null;
 
@@ -1978,6 +1989,8 @@ private static JsonObject getDefaultArmorRequirements() {
     /** Gets the requirement for an armor piece. */
     public static SkillRequirement getArmorRequirement(String id) {
         if (id == null) return null;
+        SkillRequirement modded = ModdedEquipment.armorRequirement(id);
+        if (modded != null) return modded;
         String path = itemPath(id);
         // Armor requirements must never leak onto tools or weapons that merely share
         // a material prefix (e.g. diamond_pickaxe or crimson_crystal_sword).
@@ -2010,6 +2023,8 @@ private static JsonObject getDefaultArmorRequirements() {
      */
     public static SkillRequirement getWeaponRequirement(String id) {
         if (id == null) return null;
+        SkillRequirement modded = ModdedEquipment.weaponRequirement(id);
+        if (modded != null) return modded;
         String path = itemPath(id);
         SkillRequirement configured = WEAPON_REQUIREMENTS.get(id);
 
@@ -2138,6 +2153,36 @@ private static JsonObject getDefaultArmorRequirements() {
             case "armor.crimson_crystal" -> 35;
             default -> -1;
         };
+    }
+
+    /** The level a tier has in the O menu (e.g. "tools", "iron"), or -1 when the config has no such tier. */
+    public static int getTierLevel(String category, String key) {
+        int level = getOptionalLevelRequirement(category, key, -1);
+        return level < 0 ? -1 : Math.min(99, level);
+    }
+
+    /** A per-item entry for this skill from tool_, weapon_ or armor_requirements.json, or null. */
+    public static SkillRequirement getFileRequirement(String id, Skills skill) {
+        for (Map<String, SkillRequirement> map : List.of(TOOL_REQUIREMENTS, WEAPON_REQUIREMENTS, ARMOR_REQUIREMENTS)) {
+            SkillRequirement requirement = map.get(id);
+            if (requirement != null && requirement.getSkill() == skill) return requirement;
+        }
+        return null;
+    }
+
+    /** Writes the feature settings (config.json) as they are in memory now. */
+    public static boolean saveFeatureConfig() {
+        if (featureConfig == null) return false;
+        try {
+            Files.createDirectories(CONFIG_DIR);
+            try (FileWriter writer = new FileWriter(CONFIG_DIR.resolve("config.json").toFile())) {
+                GSON.toJson(featureConfig, writer);
+            }
+            return true;
+        } catch (IOException exception) {
+            Simpleskills.LOGGER.warn("Could not save config.json: {}", exception.getMessage());
+            return false;
+        }
     }
 
     private static int getLevelRequirement(String category, String key, int fallback) {

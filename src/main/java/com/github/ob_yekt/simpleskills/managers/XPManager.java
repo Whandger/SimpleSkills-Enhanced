@@ -183,6 +183,11 @@ public class XPManager {
             return;
         }
 
+        // Rune Legacy advancements for skill level milestones (10 / 50 / 99).
+        if (newLevel > currentLevel) {
+            com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onSkillLevel(player, newLevel);
+        }
+
         // Notify every Vein Mining tier crossed by this Mining level-up.
         if (skill == Skills.MINING && newLevel > currentLevel) {
             VeinMining.notifyUnlockedMilestones(player, currentLevel, newLevel);

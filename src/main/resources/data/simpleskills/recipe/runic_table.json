@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " R ",
+    "GLG",
+    "BBB"
+  ],
+  "key": {
+    "R": "simpleskills:rune",
+    "G": "minecraft:gold_ingot",
+    "L": "minecraft:lapis_block",
+    "B": "minecraft:polished_blackstone"
+  },
+  "result": {
+    "id": "simpleskills:runic_table",
+    "count": 1
+  }
+}

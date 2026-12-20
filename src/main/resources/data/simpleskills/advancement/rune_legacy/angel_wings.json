@@ -1,0 +1,32 @@
+{
+  "parent": "simpleskills:rune_legacy/light_defeated",
+  "criteria": {
+    "wings": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:seraphic_elytra"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:seraphic_elytra"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.angel_wings.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.angel_wings.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "wings"
+    ]
+  ]
+}

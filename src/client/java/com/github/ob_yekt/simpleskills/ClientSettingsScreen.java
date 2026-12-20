@@ -1,17 +1,28 @@
 package com.github.ob_yekt.simpleskills;
 
+import com.github.ob_yekt.simpleskills.managers.ModdedEquipment;
 import com.github.ob_yekt.simpleskills.prayer.fx.PrayerVfxStyles;
 import com.google.gson.JsonObject;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeSet;
 
 /**
  * SimpleSkills settings opened with O. Client preferences remain local, while the Game and Level
@@ -56,6 +67,22 @@ public final class ClientSettingsScreen extends Screen {
     private static final int GAME_VALUE_X = GAME_MINUS_X + STEP_W + 4;
     private static final int GAME_VALUE_W = 44;
     private static final int GAME_PLUS_X = GAME_VALUE_X + GAME_VALUE_W + 4;
+
+    // Level > Other mods: the equipment of other mods the server found.
+    private static final int MODDED_BAR_Y = 92;
+    private static final int MODDED_LIST_Y = 114;
+    private static final int MODDED_ROW_H = 20;
+    private static final int MODDED_ROWS = 8;
+    private static final int MODDED_TOGGLE_X = SIDE;
+    private static final int MODDED_TOGGLE_W = 150;
+    private static final int MODDED_MOD_X = MODDED_TOGGLE_X + MODDED_TOGGLE_W + 6;
+    private static final int MODDED_MOD_W = 170;
+    private static final int MODDED_TYPE_X = MODDED_MOD_X + MODDED_MOD_W + 6;
+    private static final int MODDED_TYPE_W = 120;
+    private static final int MODDED_META_X = 300;
+    /** "auto": a plain label while an item follows its suggested level, a button back to it otherwise. */
+    private static final int MODDED_RESET_W = 30;
+    private static final int MODDED_RESET_X = LEVEL_MINUS_X - MODDED_RESET_W - 4;
 
     // Palette aligned with CraftingRevealScreen.
     private static final int GOLD = 0xFFE9CF7A;
@@ -104,7 +131,9 @@ public final class ClientSettingsScreen extends Screen {
         SPECIAL_ARMOR("special_armor", "gui.simpleskills.settings.level.category.special_armor",
                 new String[]{"elytra"}),
         SHIELDS("shields", "gui.simpleskills.settings.level.category.shields",
-                new String[]{"vanilla", "glowstone", "diamond_glowstone", "netherite_glowstone"});
+                new String[]{"vanilla", "glowstone", "diamond_glowstone", "netherite_glowstone"}),
+        /** Equipment of other mods, listed item by item (see {@link ModdedEquipment}). */
+        MODDED("modded_equipment", "gui.simpleskills.settings.level.category.modded", new String[0]);
 
         final String jsonKey;
         final String titleKey;
@@ -119,6 +148,15 @@ public final class ClientSettingsScreen extends Screen {
 
     private Tab activeTab = Tab.PRAYER;
     private LevelCategory activeLevelCategory = LevelCategory.TOOLS;
+    /** First row shown in the Other mods list. */
+    private int moddedScroll;
+    /** 0 = every mod, otherwise the position of the mod in the sorted list of mods, from 1. */
+    private int moddedModFilter;
+    /** 0 = every type, otherwise {@link ModdedEquipment.Group} ordinal + 1. */
+    private int moddedGroupFilter;
+    private final Map<String, ItemStack> moddedStacks = new HashMap<>();
+    private int mouseScreenX;
+    private int mouseScreenY;
     private float uiScale = 1.0F;
     private int panelLeft;
     private int panelTop;
@@ -149,6 +187,8 @@ public final class ClientSettingsScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
         graphics.fill(0, 0, this.width, this.height, 0xB005070C);
+        this.mouseScreenX = mouseX;
+        this.mouseScreenY = mouseY;
 
         double localX = (mouseX - panelLeft) / uiScale;
         double localY = (mouseY - panelTop) / uiScale;
@@ -513,6 +553,10 @@ public final class ClientSettingsScreen extends Screen {
         JsonObject level = snapshot.getAsJsonObject("level");
         boolean editable = EquipmentSettingsClientState.canEdit();
         drawLevelCategories(graphics, localX, localY);
+        if (activeLevelCategory == LevelCategory.MODDED) {
+            drawModdedList(graphics, localX, localY);
+            return;
+        }
         graphics.text(this.font, Component.translatable("gui.simpleskills.settings.level.description"),
                 SIDE + 2, 77, MUTED, false);
 
@@ -783,6 +827,7 @@ public final class ClientSettingsScreen extends Screen {
             }
         }
 
+        if (activeLevelCategory == LevelCategory.MODDED) return clickModdedList(mouseX, mouseY);
         if (!EquipmentSettingsClientState.canEdit()) return false;
         JsonObject level = snapshot.getAsJsonObject("level");
         JsonObject category = level.getAsJsonObject(activeLevelCategory.jsonKey);
@@ -804,6 +849,225 @@ public final class ClientSettingsScreen extends Screen {
             return true;
         }
         return false;
+    }
+
+    // ------------------------------------------------------------------ Level > Other mods
+
+    private void drawModdedList(GuiGraphicsExtractor graphics, double localX, double localY) {
+        boolean editable = ModdedEquipmentClientState.canEdit();
+        boolean on = ModdedEquipmentClientState.isEnabled();
+        graphics.text(this.font, Component.translatable("gui.simpleskills.settings.level.modded.description"),
+                SIDE + 2, 77, MUTED, false);
+
+        boolean toggleHover = editable && inside(localX, localY, MODDED_TOGGLE_X, MODDED_BAR_Y, MODDED_TOGGLE_W, 18);
+        drawCustomButton(graphics, MODDED_TOGGLE_X, MODDED_BAR_Y, MODDED_TOGGLE_W, 18,
+                !editable ? DISABLED : (toggleHover ? GOLD_BRIGHT : GOLD_DARK), toggleHover);
+        centeredFitted(graphics, Component.translatable(on
+                        ? "gui.simpleskills.settings.level.modded.enabled"
+                        : "gui.simpleskills.settings.level.modded.disabled"),
+                MODDED_TOGGLE_X, MODDED_BAR_Y + 5, MODDED_TOGGLE_W, on ? ON_GREEN : OFF_RED);
+
+        List<ModdedEquipment.Entry> all = ModdedEquipmentClientState.entries();
+        List<String> mods = moddedNamespaces(all);
+        if (moddedModFilter > mods.size()) moddedModFilter = 0;
+        boolean modHover = inside(localX, localY, MODDED_MOD_X, MODDED_BAR_Y, MODDED_MOD_W, 18);
+        drawCustomButton(graphics, MODDED_MOD_X, MODDED_BAR_Y, MODDED_MOD_W, 18, modHover ? GOLD_BRIGHT : GOLD_DARK, modHover);
+        Component modLabel = moddedModFilter == 0
+                ? Component.translatable("gui.simpleskills.settings.level.modded.filter.all_mods")
+                : Component.literal(modName(mods.get(moddedModFilter - 1)));
+        centeredFitted(graphics, modLabel, MODDED_MOD_X, MODDED_BAR_Y + 5, MODDED_MOD_W, TEXT);
+
+        boolean typeHover = inside(localX, localY, MODDED_TYPE_X, MODDED_BAR_Y, MODDED_TYPE_W, 18);
+        drawCustomButton(graphics, MODDED_TYPE_X, MODDED_BAR_Y, MODDED_TYPE_W, 18, typeHover ? GOLD_BRIGHT : GOLD_DARK, typeHover);
+        String typeKey = moddedGroupFilter == 0 ? "all"
+                : ModdedEquipment.Group.values()[moddedGroupFilter - 1].name().toLowerCase(Locale.ROOT);
+        centeredFitted(graphics, Component.translatable("gui.simpleskills.settings.level.modded.filter." + typeKey),
+                MODDED_TYPE_X, MODDED_BAR_Y + 5, MODDED_TYPE_W, TEXT);
+
+        List<ModdedEquipment.Entry> list = visibleModded();
+        int maxScroll = Math.max(0, list.size() - MODDED_ROWS);
+        moddedScroll = Math.max(0, Math.min(maxScroll, moddedScroll));
+        if (!list.isEmpty()) {
+            String range = (moddedScroll + 1) + "–" + Math.min(list.size(), moddedScroll + MODDED_ROWS) + " / " + list.size();
+            graphics.text(this.font, range, PANEL_WIDTH - SIDE - this.font.width(range), MODDED_BAR_Y + 5, MUTED, false);
+        }
+
+        if (!ModdedEquipmentClientState.hasReceived()) {
+            drawWrapped(graphics, Component.translatable("gui.simpleskills.settings.server.loading"),
+                    SIDE + 2, MODDED_LIST_Y + 8, PANEL_WIDTH - (SIDE + 2) * 2, MUTED, 12);
+        } else if (all.isEmpty()) {
+            drawWrapped(graphics, Component.translatable("gui.simpleskills.settings.level.modded.empty"),
+                    SIDE + 2, MODDED_LIST_Y + 8, PANEL_WIDTH - (SIDE + 2) * 2, MUTED, 12);
+        } else if (list.isEmpty()) {
+            drawWrapped(graphics, Component.translatable("gui.simpleskills.settings.level.modded.none_here"),
+                    SIDE + 2, MODDED_LIST_Y + 8, PANEL_WIDTH - (SIDE + 2) * 2, MUTED, 12);
+        }
+
+        List<Component> tooltip = null;
+        for (int row = 0; row < MODDED_ROWS; row++) {
+            int index = moddedScroll + row;
+            if (index >= list.size()) break;
+            ModdedEquipment.Entry entry = list.get(index);
+            int y = MODDED_LIST_Y + row * MODDED_ROW_H;
+            boolean hovered = inside(localX, localY, SIDE, y, PANEL_WIDTH - SIDE * 2, MODDED_ROW_H - 1);
+            graphics.fill(SIDE, y, PANEL_WIDTH - SIDE, y + MODDED_ROW_H - 1,
+                    hovered ? 0xFF202838 : (row % 2 == 0 ? 0xFF151C29 : 0xFF192130));
+
+            ItemStack stack = stackFor(entry.id());
+            if (!stack.isEmpty()) graphics.item(stack, SIDE + 4, y + 1);
+            String name = stack.isEmpty() ? entry.id() : stack.getHoverName().getString();
+            graphics.text(this.font, fit(name, MODDED_META_X - SIDE - 32), SIDE + 25, y + 6, on ? TEXT : DIM, false);
+
+            String meta = Component.translatable("gui.simpleskills.settings.level.modded.kind." + entry.kind().key).getString()
+                    + " · " + Component.translatable("skill.simpleskills.name."
+                    + entry.kind().skill.name().toLowerCase(Locale.ROOT)).getString();
+            graphics.text(this.font, fit(meta, MODDED_RESET_X - MODDED_META_X - 8), MODDED_META_X, y + 6, MUTED, false);
+
+            Component auto = Component.translatable("gui.simpleskills.settings.level.modded.auto");
+            if (entry.custom()) {
+                boolean resetHover = inside(localX, localY, MODDED_RESET_X, y + 1, MODDED_RESET_W, STEP_H);
+                drawCustomButton(graphics, MODDED_RESET_X, y + 1, MODDED_RESET_W, STEP_H,
+                        !editable ? DISABLED : (resetHover ? GOLD_BRIGHT : GOLD_DARK), editable && resetHover);
+                centeredFitted(graphics, auto, MODDED_RESET_X, y + 5, MODDED_RESET_W,
+                        !editable ? DIM : (resetHover ? GOLD_BRIGHT : TEXT));
+                if (resetHover) {
+                    tooltip = List.of(Component.translatable("gui.simpleskills.settings.level.modded.reset", entry.suggested()));
+                }
+            } else {
+                centeredFitted(graphics, auto, MODDED_RESET_X, y + 5, MODDED_RESET_W, DIM);
+            }
+
+            boolean minusHover = inside(localX, localY, LEVEL_MINUS_X, y + 1, STEP_W, STEP_H);
+            boolean plusHover = inside(localX, localY, LEVEL_PLUS_X, y + 1, STEP_W, STEP_H);
+            drawStepButton(graphics, LEVEL_MINUS_X, y + 1, "−", editable, minusHover);
+            drawCustomButton(graphics, LEVEL_VALUE_X, y + 1, LEVEL_VALUE_W, STEP_H,
+                    editable ? GOLD_DARK : IRON_LIGHT, false);
+            centeredIn(graphics, Component.literal("Lv " + entry.level()), LEVEL_VALUE_X, y + 5,
+                    LEVEL_VALUE_W, !on ? DIM : (entry.custom() ? GOLD_BRIGHT : TEXT));
+            drawStepButton(graphics, LEVEL_PLUS_X, y + 1, "+", editable, plusHover);
+
+            if (inside(localX, localY, SIDE, y, MODDED_RESET_X - SIDE - 4, MODDED_ROW_H - 1)) {
+                List<Component> lines = new ArrayList<>();
+                lines.add(Component.literal(name));
+                lines.add(Component.literal(modName(namespaceOf(entry.id()))).withColor(0x7FB0FF));
+                lines.add(Component.literal(entry.id()).withColor(DIM & 0xFFFFFF));
+                lines.add(Component.translatable("gui.simpleskills.settings.level.modded.suggested", entry.suggested())
+                        .withColor(MUTED & 0xFFFFFF));
+                tooltip = lines;
+            }
+        }
+
+        if (list.size() > MODDED_ROWS) {
+            int trackX = PANEL_WIDTH - SIDE + 4;
+            int trackH = MODDED_ROWS * MODDED_ROW_H - 1;
+            graphics.fill(trackX, MODDED_LIST_Y, trackX + 3, MODDED_LIST_Y + trackH, 0xFF0D1018);
+            int thumbH = Math.max(12, trackH * MODDED_ROWS / list.size());
+            int thumbY = MODDED_LIST_Y + (trackH - thumbH) * moddedScroll / Math.max(1, maxScroll);
+            graphics.fill(trackX, thumbY, trackX + 3, thumbY + thumbH, GOLD_DARK);
+        }
+
+        graphics.text(this.font, Component.translatable(editable
+                        ? "gui.simpleskills.settings.server.changes_save"
+                        : "gui.simpleskills.settings.server.read_only"),
+                SIDE + 2, 284, editable ? MUTED : WARN, false);
+        if (tooltip != null) {
+            graphics.setTooltipForNextFrame(this.font, tooltip, Optional.empty(), mouseScreenX, mouseScreenY);
+        }
+    }
+
+    private boolean clickModdedList(double mouseX, double mouseY) {
+        List<String> mods = moddedNamespaces(ModdedEquipmentClientState.entries());
+        if (inside(mouseX, mouseY, MODDED_MOD_X, MODDED_BAR_Y, MODDED_MOD_W, 18)) {
+            moddedModFilter = (moddedModFilter + 1) % (mods.size() + 1);
+            moddedScroll = 0;
+            return true;
+        }
+        if (inside(mouseX, mouseY, MODDED_TYPE_X, MODDED_BAR_Y, MODDED_TYPE_W, 18)) {
+            moddedGroupFilter = (moddedGroupFilter + 1) % (ModdedEquipment.Group.values().length + 1);
+            moddedScroll = 0;
+            return true;
+        }
+        if (!ModdedEquipmentClientState.canEdit()) return false;
+        if (inside(mouseX, mouseY, MODDED_TOGGLE_X, MODDED_BAR_Y, MODDED_TOGGLE_W, 18)) {
+            ModdedEquipmentClientState.setEnabled(!ModdedEquipmentClientState.isEnabled());
+            return true;
+        }
+        List<ModdedEquipment.Entry> list = visibleModded();
+        for (int row = 0; row < MODDED_ROWS; row++) {
+            int index = moddedScroll + row;
+            if (index >= list.size()) break;
+            ModdedEquipment.Entry entry = list.get(index);
+            int y = MODDED_LIST_Y + row * MODDED_ROW_H + 1;
+            if (entry.custom() && inside(mouseX, mouseY, MODDED_RESET_X, y, MODDED_RESET_W, STEP_H)) {
+                ModdedEquipmentClientState.reset(entry.id());
+                return true;
+            }
+            int delta = inside(mouseX, mouseY, LEVEL_MINUS_X, y, STEP_W, STEP_H) ? -1
+                    : inside(mouseX, mouseY, LEVEL_PLUS_X, y, STEP_W, STEP_H) ? 1 : 0;
+            if (delta == 0) continue;
+            int updated = Math.max(0, Math.min(99, entry.level() + delta));
+            if (updated != entry.level()) ModdedEquipmentClientState.setLevel(entry.id(), updated);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (activeTab == Tab.LEVEL && activeLevelCategory == LevelCategory.MODDED && scrollY != 0.0) {
+            int maxScroll = Math.max(0, visibleModded().size() - MODDED_ROWS);
+            moddedScroll = Math.max(0, Math.min(maxScroll, moddedScroll - (int) Math.signum(scrollY)));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    /** The listed items that match the mod and type filters. */
+    private List<ModdedEquipment.Entry> visibleModded() {
+        List<ModdedEquipment.Entry> all = ModdedEquipmentClientState.entries();
+        List<String> mods = moddedNamespaces(all);
+        String mod = moddedModFilter > 0 && moddedModFilter <= mods.size() ? mods.get(moddedModFilter - 1) : null;
+        ModdedEquipment.Group group = moddedGroupFilter > 0 ? ModdedEquipment.Group.values()[moddedGroupFilter - 1] : null;
+        if (mod == null && group == null) return all;
+        List<ModdedEquipment.Entry> list = new ArrayList<>();
+        for (ModdedEquipment.Entry entry : all) {
+            if (mod != null && !namespaceOf(entry.id()).equals(mod)) continue;
+            if (group != null && entry.kind().group != group) continue;
+            list.add(entry);
+        }
+        return list;
+    }
+
+    private static List<String> moddedNamespaces(List<ModdedEquipment.Entry> entries) {
+        TreeSet<String> set = new TreeSet<>();
+        for (ModdedEquipment.Entry entry : entries) set.add(namespaceOf(entry.id()));
+        return new ArrayList<>(set);
+    }
+
+    private static String namespaceOf(String id) {
+        int colon = id.indexOf(':');
+        return colon > 0 ? id.substring(0, colon) : id;
+    }
+
+    /** The mod's own name when it is installed on this client, else its id. */
+    private static String modName(String namespace) {
+        return FabricLoader.getInstance().getModContainer(namespace)
+                .map(container -> container.getMetadata().getName())
+                .orElse(namespace);
+    }
+
+    private ItemStack stackFor(String id) {
+        return moddedStacks.computeIfAbsent(id, key -> {
+            Identifier identifier = Identifier.tryParse(key);
+            if (identifier == null || !BuiltInRegistries.ITEM.containsKey(identifier)) return ItemStack.EMPTY;
+            return new ItemStack(BuiltInRegistries.ITEM.getValue(identifier));
+        });
+    }
+
+    /** Cuts a label to a width, ending it with an ellipsis. */
+    private String fit(String text, int width) {
+        if (this.font.width(text) <= width) return text;
+        return this.font.plainSubstrByWidth(text, Math.max(0, width - this.font.width("…"))) + "…";
     }
 
     private static int getInt(JsonObject object, String key, int fallback) {

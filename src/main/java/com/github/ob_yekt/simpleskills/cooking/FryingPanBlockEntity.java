@@ -443,6 +443,9 @@ public final class FryingPanBlockEntity extends BlockEntity {
             level.playSound(null, worldPosition, SoundEvents.EXPERIENCE_ORB_PICKUP,
                     SoundSource.PLAYERS, 0.45F, 1.6F);
             sendActionBar(player, Component.translatable("message.simpleskills.frying_pan.perfect_flip"));
+            if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onPerfectFlip(serverPlayer);
+            }
         }
 
         setChanged();

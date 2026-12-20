@@ -143,6 +143,9 @@ public class SimpleskillsCommands {
                                         .executes(context -> {
                                             ConfigManager.initialize();
                                             XPManager.reloadConfig();
+                                            com.github.ob_yekt.simpleskills.managers.ModdedEquipment.recompute();
+                                            com.github.ob_yekt.simpleskills.settings.EquipmentSettingsNetworking
+                                                    .broadcastModded(context.getSource().getServer(), true);
                                             for (ServerPlayer onlinePlayer : context.getSource().getServer().getPlayerList().getPlayers()) {
                                                 AgilityManager.syncLevel(onlinePlayer,
                                                         XPManager.getSkillLevel(onlinePlayer.getStringUUID(), Skills.AGILITY));
@@ -267,6 +270,7 @@ public class SimpleskillsCommands {
         com.github.ob_yekt.simpleskills.managers.NamePrefixManager.updatePlayerNameDecorations(player);
 
         int newPrestige = db.getPrestige(playerUuid);
+        com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onPrestige(player);
         player.sendSystemMessage(Component.literal("§6[simpleskills]§f You prestiged to §6★" + newPrestige + "§f! Skills reset to 1."), false);
         Simpleskills.LOGGER.info("Player {} prestiged to {}", player.getName().getString(), newPrestige);
         return 1;
