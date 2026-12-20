@@ -239,12 +239,18 @@ public final class RuneTracingScreen extends Screen {
         g.fill(x0 - 8, y0 - 25, x1 + 8, y1 + 62, 0xFF6E6A63);
         g.fill(x0 - 7, y0 - 24, x1 + 7, y1 + 61, 0xFF34312D);
         g.fill(x0 - 7, y0 - 24, x1 + 7, y0 - 23, 0xFF4A4741);
-        g.centeredText(font, Component.translatable("gui.simpleskills.runic.trace.title"), (int) cx(), y0 - 16, 0xFFE2DED6);
-        // How hard this drawing is, and how much the player's Smithing helps.
-        g.text(font, Component.literal("\u25C6 ").append(RuneTooltips.complexity(complexity)), x0, y0 - 16, 0xFFE2DED6, false);
+        // How hard this drawing is (left) and how much the player's Smithing helps (right); the title sits
+        // between them when there is room for all three.
+        Component level = Component.literal("\u25C6 ").append(RuneTooltips.complexity(complexity));
         int bonus = (int) Math.round((tuning.toleranceScale(rune, smithingLevel) / tuning.toleranceScale(rune, 0) - 1.0) * 100.0);
         Component skill = Component.translatable("gui.simpleskills.runic.trace.smithing", smithingLevel, bonus);
+        Component title = Component.translatable("gui.simpleskills.runic.trace.title");
+        g.text(font, level, x0, y0 - 16, 0xFFE2DED6, false);
         g.text(font, skill, x1 - font.width(skill), y0 - 16, 0xFFB7A88D, false);
+        int titleHalf = font.width(title) / 2 + 8;
+        if (x0 + font.width(level) <= cx() - titleHalf && cx() + titleHalf <= x1 - font.width(skill)) {
+            g.centeredText(font, title, (int) cx(), y0 - 16, 0xFFE2DED6);
+        }
         g.fill(x0 - 2, y0 - 2, x1 + 2, y1 + 2, 0xFF55524C);
         g.fill(x0 - 1, y0 - 1, x1 + 1, y1 + 1, 0xFF161513);
         g.fill(x0, y0, x1, y1, 0xFF08090B);
