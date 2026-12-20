@@ -197,6 +197,11 @@ public class RuneRecordingTest implements FabricClientGameTest {
             frames(context, "tooltip_netherite_smithing99", 55);
             context.runOnClient(mc -> mc.gui.setScreen(null));
             printCooldowns(sp, "Smithing 99");
+            // 8. Both swords held in first person, standing still, to check the engraved letters up close.
+            context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(0));
+            frames(context, "hand_netherite", 70);
+            context.runOnClient(mc -> mc.player.getInventory().setSelectedSlot(1));
+            frames(context, "hand_diamond", 50);
         }
     }
 
