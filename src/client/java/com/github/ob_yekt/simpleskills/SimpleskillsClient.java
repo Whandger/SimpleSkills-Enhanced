@@ -145,6 +145,11 @@ public class SimpleskillsClient implements ClientModInitializer {
                 (payload, context) -> context.client().execute(() -> EquipmentSettingsClientState.accept(payload)));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
                 client.execute(EquipmentSettingsClientState::clear));
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.github.ob_yekt.simpleskills.settings.ModdedEquipmentPayload.TYPE,
+                (payload, context) -> context.client().execute(() -> ModdedEquipmentClientState.accept(payload)));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+                client.execute(ModdedEquipmentClientState::clear));
 
         ClientPlayNetworking.registerGlobalReceiver(KatanaStancePayload.TYPE, (payload, context) ->
                 context.client().execute(() -> KatanaClientStanceState.accept(payload)));

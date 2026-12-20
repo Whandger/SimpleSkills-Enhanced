@@ -201,6 +201,16 @@ public class Simpleskills implements ModInitializer {
 			LOGGER.info("Database and config initialized for server.");
 		});
 
+		// Equipment of other mods: found once every mod has registered its items and the tags are loaded,
+		// and again after /reload, since datapacks can change the tags (O menu > Level > Other mods).
+		ServerLifecycleEvents.SERVER_STARTED.register(server ->
+				com.github.ob_yekt.simpleskills.managers.ModdedEquipment.scan());
+		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
+			if (!success) return;
+			com.github.ob_yekt.simpleskills.managers.ModdedEquipment.scan();
+			EquipmentSettingsNetworking.broadcastModded(server, true);
+		});
+
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			PrayerLighting.clearAll();
 			com.github.ob_yekt.simpleskills.imbuement.RunicLighting.clearAll();
@@ -211,6 +221,7 @@ public class Simpleskills implements ModInitializer {
 
 		// Fecha em SERVER_STOPPED, depois que o stopServer desconectou os jogadores.
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			com.github.ob_yekt.simpleskills.managers.ModdedEquipment.clear();
 			db.close();
 			LOGGER.info("Database connection closed on server stop.");
 		});

@@ -1063,6 +1063,14 @@ To address this, I rebalanced the equipment requirements to make progression mor
 - Affected items display their requirements in their item lore (e.g., `Requires level 25 Defense`).
 - All requirements can be customized through `tool_requirements.json` and `armor_requirements.json`.
 
+#### Equipment from Other Mods
+
+- Tools, swords, bows, crossbows, tridents, armor and shields added by other mods show up by themselves in the settings menu (gear icon in the K menu) under **Level → Other mods**, with their icon, type and skill.
+- Each item gets a suggested level from its strength (durability, damage, attack speed, mining speed, armor, toughness), compared with the Minecraft tiers of the same kind and the levels set for them: a ruby pickaxe between Iron and Diamond lands between the Iron and Diamond tool levels, and follows them if they change.
+- Operators can change any item's level, send it back to its suggested level (**auto**), filter by mod or type, or turn the requirements for other mods off. Changes are saved in `config.json` under `modded_equipment`.
+- An item listed in `tool_requirements.json`, `weapon_requirements.json` or `armor_requirements.json` keeps the level written there as its suggestion.
+- As with the rest of the mod, only swords get a Slaying requirement: other melee weapons from mods (spears, maces, hammers) are not listed.
+
 ---
 
 ## 📜 Original SimpleSkills Features

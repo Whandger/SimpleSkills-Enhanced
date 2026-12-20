@@ -143,6 +143,9 @@ public class SimpleskillsCommands {
                                         .executes(context -> {
                                             ConfigManager.initialize();
                                             XPManager.reloadConfig();
+                                            com.github.ob_yekt.simpleskills.managers.ModdedEquipment.recompute();
+                                            com.github.ob_yekt.simpleskills.settings.EquipmentSettingsNetworking
+                                                    .broadcastModded(context.getSource().getServer(), true);
                                             for (ServerPlayer onlinePlayer : context.getSource().getServer().getPlayerList().getPlayers()) {
                                                 AgilityManager.syncLevel(onlinePlayer,
                                                         XPManager.getSkillLevel(onlinePlayer.getStringUUID(), Skills.AGILITY));
