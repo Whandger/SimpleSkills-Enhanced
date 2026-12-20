@@ -34,6 +34,43 @@ public final class SwordEngravingRenderer {
 
     private SwordEngravingRenderer() {}
 
+    /*
+     * Depth layout. The light pass is additive but still writes depth, so two light shapes lying in the same
+     * plane fight over each pixel: seen from the side (the held sword) that showed as stripes and torn
+     * triangles over the blade. Every light shape is therefore lifted a hair above the one drawn before it,
+     * so each always passes the depth test, and the solid letter sits above all of them, so it reads on top
+     * whichever pass the game draws first.
+     */
+    private static final double GLOW_BASE = 0.0010;
+    private static final double LIFT_STEP = 0.00006;
+    private static final int LIFT_CAP = 120;
+    /** Where the solid letter starts: above the highest light shape. */
+    private static final double LETTER_BASE = GLOW_BASE + LIFT_STEP * LIFT_CAP + 0.0008;
+    private static boolean lifting;
+    private static double liftSign;
+    private static int liftCount;
+
+    private static void startLift(double side) {
+        lifting = true;
+        liftSign = side >= 0.0 ? 1.0 : -1.0;
+        liftCount = 0;
+    }
+
+    private static void stopLift() {
+        lifting = false;
+    }
+
+    /** Height above the previous light shape for the next one (0 outside the light pass). */
+    private static double nextLift() {
+        if (!lifting) return 0.0;
+        return liftSign * LIFT_STEP * Math.min(LIFT_CAP, liftCount++);
+    }
+
+    /** How much busier than a simple three-stroke letter this glyph is (1 for the simple runes). */
+    private static double density(RuneType type) {
+        return Math.max(1.0, RuneGlyphs.length(type, 1.0, 1.0) / 4.6);
+    }
+
     /** Called when the item model is resolved: remembers the runes of this sword for its render state. */
     public static void capture(ItemStackRenderState state, ItemStack stack, ItemDisplayContext context) {
         if (state == null) return;
@@ -103,21 +140,34 @@ public final class SwordEngravingRenderer {
             double t = positionAlong(i);
             Vec3 center = new Vec3(start.x + bladeAxis.x * length * t, start.y + bladeAxis.y * length * t, centerZ);
             Appearance look = pending.usable()[i] ? appearance(type, time, i) : engraved();
+            // Busy glyphs (Advanced, Masterwork) get a little more room along the blade, thinner lines and a
+            // softer, tighter glow: with the simple runes' glow their many strokes melted into one bright blob.
+            double dens = density(type);
             double hx = halfWide * look.scale;
-            double hy = halfTall * look.scale;
-            // Each rune has its own glyph; busy ones get thinner strokes so they stay readable on the blade.
-            double runeStroke = stroke * RuneGlyphs.lineScale(type);
+            double hy = halfTall * look.scale * Math.min(1.15, Math.sqrt(dens));
+            double runeStroke = stroke * Math.max(0.55, Math.min(1.0, Math.sqrt(1.0 / dens)));
+            float bloom = (float) Math.pow(dens, -1.25);
+            double bloomWidth = Math.pow(dens, -0.5);
+            double coreWidth = 0.6 * Math.pow(dens, -0.35);
+            float coreAlpha = (float) Math.pow(dens, -0.25);
             for (double side : new double[]{face, -face}) {
                 // Seen from the back the sprite is mirrored, so the letter runs the other way there.
                 Vec3 ax = side > 0 ? axis : axis.scale(-1.0);
                 Vec3 lr = side > 0 ? letterRight : letterRight.scale(-1.0);
-                double s1 = side + Math.copySign(0.0012, side);
-                double s2 = side + Math.copySign(0.0024, side);
-                double s3 = side + Math.copySign(0.0036, side);
+                // Light shapes start just off the blade and climb one hair each; the letter sits above them.
+                double s3 = side + Math.copySign(GLOW_BASE, side);
+                double s0 = side + Math.copySign(LETTER_BASE, side);
+                double s1 = side + Math.copySign(LETTER_BASE + 0.0008, side);
+                double s2 = side + Math.copySign(LETTER_BASE + 0.0016, side);
+                if (glowPass) startLift(side);
                 for (double[] seg : RuneGlyphs.strokes(type)) {
                     for (int k = 0; k + 3 < seg.length; k += 2) {
-                        Vec3 a0 = point(center, lr, letterUp, seg[k] * hx, seg[k + 1] * hy, side);
-                        Vec3 b0 = point(center, lr, letterUp, seg[k + 2] * hx, seg[k + 3] * hy, side);
+                        Vec3 a0 = point(center, lr, letterUp, seg[k] * hx, seg[k + 1] * hy, s0);
+                        Vec3 b0 = point(center, lr, letterUp, seg[k + 2] * hx, seg[k + 3] * hy, s0);
+                        // Only the ends of a stroke get a rounded-off cap in the glow: caps at every joint piled
+                        // up into bright knots on the busy glyphs.
+                        boolean firstPiece = k == 0;
+                        boolean lastPiece = k + 4 >= seg.length;
                         Vec3 a1 = point(center, lr, letterUp, seg[k] * hx, seg[k + 1] * hy, s1);
                         Vec3 b1 = point(center, lr, letterUp, seg[k + 2] * hx, seg[k + 3] * hy, s1);
                         Vec3 a2 = point(center, lr, letterUp, seg[k] * hx, seg[k + 1] * hy, s2);
@@ -127,9 +177,10 @@ public final class SwordEngravingRenderer {
                                 // Neon bloom in three soft layers.
                                 Vec3 a3 = point(center, lr, letterUp, seg[k] * hx, seg[k + 1] * hy, s3);
                                 Vec3 b3 = point(center, lr, letterUp, seg[k + 2] * hx, seg[k + 3] * hy, s3);
-                                strip(matrix, out, a3, b3, runeStroke * 6.5, look.r, look.g, look.b, look.alpha * look.glow * 0.06F);
-                                strip(matrix, out, a3, b3, runeStroke * 3.6, look.r, look.g, look.b, look.alpha * look.glow * 0.14F);
-                                strip(matrix, out, a3, b3, runeStroke * 2.0, look.r, look.g, look.b, look.alpha * look.glow * 0.30F);
+                                float g0 = look.alpha * look.glow * bloom;
+                                strip(matrix, out, a3, b3, runeStroke * 6.5 * bloomWidth, look.r, look.g, look.b, g0 * 0.06F, firstPiece, lastPiece);
+                                strip(matrix, out, a3, b3, runeStroke * 3.6 * bloomWidth, look.r, look.g, look.b, g0 * 0.14F, firstPiece, lastPiece);
+                                strip(matrix, out, a3, b3, runeStroke * 2.0 * bloomWidth, look.r, look.g, look.b, g0 * 0.30F, firstPiece, lastPiece);
                             }
                             continue;
                         }
@@ -142,8 +193,8 @@ public final class SwordEngravingRenderer {
                         if (look.heat > 0.0F) {
                             // The bright body measured on the reference GIF.
                             int core = type.family().core();
-                            strip(matrix, out, a2, b2, runeStroke * 0.6, ((core >> 16) & 0xFF) / 255.0F,
-                                    ((core >> 8) & 0xFF) / 255.0F, (core & 0xFF) / 255.0F, look.alpha * look.heat);
+                            strip(matrix, out, a2, b2, runeStroke * coreWidth, ((core >> 16) & 0xFF) / 255.0F,
+                                    ((core >> 8) & 0xFF) / 255.0F, (core & 0xFF) / 255.0F, look.alpha * look.heat * coreAlpha);
                         }
                     }
                 }
@@ -154,6 +205,7 @@ public final class SwordEngravingRenderer {
                 if (glowPass && look.burst > 0.0F) {
                     burst(matrix, out, type.family(), center, ax, across, s3, hx, hy, stroke, time + i, look.burst);
                 }
+                stopLift();
             }
         }
     }
@@ -224,7 +276,7 @@ public final class SwordEngravingRenderer {
         float g = ((rgb >> 8) & 0xFF) / 255.0F;
         float b = (rgb & 0xFF) / 255.0F;
         // Soft glow pool behind the letter.
-        glowDisc(m, out, point(center, axis, across, 0, 0, z), z, Math.max(hx, hy) * 1.9, r, g, b, 0.10F * strength);
+        glowDisc(m, out, point(center, axis, across, 0, 0, z), z, Math.max(hx, hy) * 1.6, r, g, b, 0.10F * strength);
         switch (family) {
             case FIRE -> {
                 // Embers rising off the letter and flickering out.
@@ -305,7 +357,8 @@ public final class SwordEngravingRenderer {
                     // The beams swell and fade over a few seconds, as in the reference.
                     double wave = Math.max(0.0, Math.sin(time * 1.1));
                     float pulse = (float) (wave * wave * (0.7 + 0.3 * Math.sin(time * 1.4 + i * 2.0)));
-                    ray(m, out, center, axis, across, z, ang, hx * 0.5, len, stroke * 4.0, 0.88F, 0.82F, 0.54F, 0.24F * pulse * strength);
+                    // The beams start at the edge of the letter so they never wash it out.
+                    ray(m, out, center, axis, across, z, ang, Math.max(hx, hy) * 1.05, len, stroke * 4.0, 0.88F, 0.82F, 0.54F, 0.24F * pulse * strength);
                 }
             }
             case ARCANE, VOID -> {
@@ -459,7 +512,8 @@ public final class SwordEngravingRenderer {
     private static void glowDisc(Matrix4fc m, VertexConsumer out, Vec3 c, double z, double radius,
                                  float r, float g, float b, float alpha) {
         if (alpha <= 0.01F || radius <= 0) return;
-        Vec3 center = c;
+        double dz = nextLift();
+        Vec3 center = new Vec3(c.x, c.y, c.z + dz);
         int seg = 12;
         for (int i = 0; i < seg; i++) {
             double a0 = i * Math.PI * 2 / seg;
@@ -508,6 +562,7 @@ public final class SwordEngravingRenderer {
                             double ang, double inner, double length, double width, float r, float g, float b, float a) {
         double c = Math.cos(ang);
         double s = Math.sin(ang);
+        z += nextLift();
         Vec3 a0 = point(center, axis, across, c * inner - s * width, s * inner + c * width, z);
         Vec3 a1 = point(center, axis, across, c * inner + s * width, s * inner - c * width, z);
         Vec3 tip = point(center, axis, across, c * (inner + length), s * (inner + length), z);
@@ -525,6 +580,13 @@ public final class SwordEngravingRenderer {
     private static void quad2(Matrix4fc m, VertexConsumer out, Vec3 p1, Vec3 p2, Vec3 p3, Vec3 p4,
                               float r, float g, float b, float a) {
         float clamped = Math.max(0.0F, Math.min(1.0F, a));
+        double dz = nextLift();
+        if (dz != 0.0) {
+            p1 = p1.add(0, 0, dz);
+            p2 = p2.add(0, 0, dz);
+            p3 = p3.add(0, 0, dz);
+            p4 = p4.add(0, 0, dz);
+        }
         PrayerVfxGeometry.quad(m, out, p1, p2, p3, p4, r, g, b, clamped);
         PrayerVfxGeometry.quad(m, out, p4, p3, p2, p1, r, g, b, clamped);
     }
@@ -532,6 +594,12 @@ public final class SwordEngravingRenderer {
     /** A flat stroke on the blade face, drawn with both windings so it shows from either side. */
     private static void strip(Matrix4fc matrix, VertexConsumer out, Vec3 a, Vec3 b, double width,
                               float r, float g, float blue, float alpha) {
+        strip(matrix, out, a, b, width, r, g, blue, alpha, true, true);
+    }
+
+    /** As above; {@code capA}/{@code capB} say whether the stroke runs on past each end by half its width. */
+    private static void strip(Matrix4fc matrix, VertexConsumer out, Vec3 a, Vec3 b, double width,
+                              float r, float g, float blue, float alpha, boolean capA, boolean capB) {
         double dx = b.x - a.x;
         double dy = b.y - a.y;
         double len = Math.sqrt(dx * dx + dy * dy);
@@ -540,10 +608,12 @@ public final class SwordEngravingRenderer {
         double ny = dx / len * width * 0.5;
         double ex = dx / len * width * 0.5;
         double ey = dy / len * width * 0.5;
-        Vec3 p1 = new Vec3(a.x - ex + nx, a.y - ey + ny, a.z);
-        Vec3 p2 = new Vec3(b.x + ex + nx, b.y + ey + ny, b.z);
-        Vec3 p3 = new Vec3(b.x + ex - nx, b.y + ey - ny, b.z);
-        Vec3 p4 = new Vec3(a.x - ex - nx, a.y - ey - ny, a.z);
+        double ea = capA ? 1.0 : 0.0;
+        double eb = capB ? 1.0 : 0.0;
+        Vec3 p1 = new Vec3(a.x - ex * ea + nx, a.y - ey * ea + ny, a.z);
+        Vec3 p2 = new Vec3(b.x + ex * eb + nx, b.y + ey * eb + ny, b.z);
+        Vec3 p3 = new Vec3(b.x + ex * eb - nx, b.y + ey * eb - ny, b.z);
+        Vec3 p4 = new Vec3(a.x - ex * ea - nx, a.y - ey * ea - ny, a.z);
         quad2(matrix, out, p1, p2, p3, p4, r, g, blue, alpha);
     }
 }
