@@ -2,6 +2,7 @@ package com.github.ob_yekt.simpleskills.imbuement.vfx;
 
 import com.github.ob_yekt.simpleskills.imbuement.RuneFamily;
 import com.github.ob_yekt.simpleskills.imbuement.RuneGlyphs;
+import com.github.ob_yekt.simpleskills.imbuement.RuneType;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.List;
 import net.minecraft.world.phys.Vec3;
@@ -207,10 +208,21 @@ public final class RuneVfxDraw {
     /** A rune glyph drawn flat in the plane (axisX, axisY) around {@code center}. */
     public void glyph(Vec3 center, Vec3 axisX, Vec3 axisY, RuneFamily family, double halfX, double halfY,
                       double width, int rgb, float alpha) {
+        glyph(center, axisX, axisY, RuneGlyphs.strokes(family), halfX, halfY, width, rgb, alpha);
+    }
+
+    /** The glyph of one rune, drawn flat in the plane (axisX, axisY) around {@code center}. */
+    public void glyph(Vec3 center, Vec3 axisX, Vec3 axisY, RuneType type, double halfX, double halfY,
+                      double width, int rgb, float alpha) {
+        glyph(center, axisX, axisY, RuneGlyphs.strokes(type), halfX, halfY, width * RuneGlyphs.lineScale(type), rgb, alpha);
+    }
+
+    private void glyph(Vec3 center, Vec3 axisX, Vec3 axisY, double[][] strokes, double halfX, double halfY,
+                       double width, int rgb, float alpha) {
         Vec3 normal = axisX.cross(axisY);
         if (normal.lengthSqr() < 1.0E-10) return;
         normal = normal.normalize();
-        for (double[] stroke : RuneGlyphs.strokes(family)) {
+        for (double[] stroke : strokes) {
             for (int i = 0; i + 3 < stroke.length; i += 2) {
                 Vec3 a = center.add(axisX.scale(stroke[i] * halfX)).add(axisY.scale(stroke[i + 1] * halfY));
                 Vec3 b = center.add(axisX.scale(stroke[i + 2] * halfX)).add(axisY.scale(stroke[i + 3] * halfY));
@@ -218,6 +230,12 @@ public final class RuneVfxDraw {
                 flatLine(a, b, normal, width, hot(rgb, glow ? 0.55 : 0.0), alpha);
             }
         }
+    }
+
+    /** Camera-facing glyph of one rune floating at a point. */
+    public void floatingGlyph(Vec3 p, RuneType type, double size, int rgb, float alpha) {
+        Vec3[] bs = basis(p);
+        glyph(p, bs[0], bs[1], type, size * 0.6, size, size * 0.12, rgb, alpha);
     }
 
     /** Camera-facing glyph floating at a point. */
@@ -231,6 +249,16 @@ public final class RuneVfxDraw {
      * family glyph in the middle. {@code open} grows from 0 to 1 while the circle is drawn in.
      */
     public void sigil(Vec3 center, double radius, double rotation, RuneFamily family, int rgb, float alpha, double open) {
+        sigil(center, radius, rotation, family, null, rgb, alpha, open);
+    }
+
+    /** As above, with the rune's own glyph in the middle. */
+    public void sigil(Vec3 center, double radius, double rotation, RuneType type, int rgb, float alpha, double open) {
+        sigil(center, radius, rotation, type.family(), type, rgb, alpha, open);
+    }
+
+    private void sigil(Vec3 center, double radius, double rotation, RuneFamily family, RuneType type, int rgb,
+                       float alpha, double open) {
         if (!glow || alpha <= 0.01F) return;
         double k = Math.max(0.0, Math.min(1.0, open));
         Vec3 c = center.add(0, 0.03, 0);
@@ -273,7 +301,11 @@ public final class RuneVfxDraw {
         // central glyph
         Vec3 ax = new Vec3(Math.cos(rotation * 0.5), 0, Math.sin(rotation * 0.5));
         Vec3 ay = new Vec3(-Math.sin(rotation * 0.5), 0, Math.cos(rotation * 0.5));
-        glyph(c.add(0, 0.01, 0), ax, ay, family, radius * 0.26, radius * 0.38, lw * 1.3, rgb, inner);
+        if (type != null) {
+            glyph(c.add(0, 0.01, 0), ax, ay, type, radius * 0.26, radius * 0.38, lw * 1.3, rgb, inner);
+        } else {
+            glyph(c.add(0, 0.01, 0), ax, ay, family, radius * 0.26, radius * 0.38, lw * 1.3, rgb, inner);
+        }
         disc(c, radius * 0.5, 24, rgb, inner * 0.22F, 0.0F);
     }
 

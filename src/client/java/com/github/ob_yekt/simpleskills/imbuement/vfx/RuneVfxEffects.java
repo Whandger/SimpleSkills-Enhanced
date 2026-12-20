@@ -162,12 +162,12 @@ final class RuneVfxEffects {
         int col = family.color();
         Vec3 top = p[0].add(0, -0.08, 0);
         float env = envelope(age, 4, 18, fx.life);
-        d.sigil(top, 0.95, age * 0.12, family, col, env, easeOut(age / 8.0));
+        d.sigil(top, 0.95, age * 0.12, fx.type, col, env, easeOut(age / 8.0));
         double h = 4.0 * easeOut(age / 6.0);
         d.beam(top, top.add(0, h, 0), 0.9, 0.2, RuneVfxDraw.hot(col, 0.5), env * 0.8F, col, 0.0F);
         d.beam(top, top.add(0, h * 0.8, 0), 0.25, 0.05, 0xFFFFFF, env, col, 0.0F);
         double glyphY = age < 14 ? 0.4 + 1.4 * easeOut(age / 10.0) : Math.max(0.15, 1.8 - (age - 14) * 0.35);
-        d.floatingGlyph(top.add(0, glyphY, 0), family, 0.35, col, env);
+        d.floatingGlyph(top.add(0, glyphY, 0), fx.type, 0.35, col, env);
         if (age > 18 && age < 30) {
             float k = fade(age, 18, 12);
             d.flare(top.add(0, 0.3, 0), 1.4 * k + 0.2, age * 0.2, col, k);

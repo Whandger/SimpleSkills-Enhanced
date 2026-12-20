@@ -105,6 +105,8 @@ public final class SwordEngravingRenderer {
             Appearance look = pending.usable()[i] ? appearance(type, time, i) : engraved();
             double hx = halfWide * look.scale;
             double hy = halfTall * look.scale;
+            // Each rune has its own glyph; busy ones get thinner strokes so they stay readable on the blade.
+            double runeStroke = stroke * RuneGlyphs.lineScale(type);
             for (double side : new double[]{face, -face}) {
                 // Seen from the back the sprite is mirrored, so the letter runs the other way there.
                 Vec3 ax = side > 0 ? axis : axis.scale(-1.0);
@@ -112,7 +114,7 @@ public final class SwordEngravingRenderer {
                 double s1 = side + Math.copySign(0.0012, side);
                 double s2 = side + Math.copySign(0.0024, side);
                 double s3 = side + Math.copySign(0.0036, side);
-                for (double[] seg : RuneGlyphs.strokes(type.family())) {
+                for (double[] seg : RuneGlyphs.strokes(type)) {
                     for (int k = 0; k + 3 < seg.length; k += 2) {
                         Vec3 a0 = point(center, lr, letterUp, seg[k] * hx, seg[k + 1] * hy, side);
                         Vec3 b0 = point(center, lr, letterUp, seg[k + 2] * hx, seg[k + 3] * hy, side);
@@ -125,22 +127,22 @@ public final class SwordEngravingRenderer {
                                 // Neon bloom in three soft layers.
                                 Vec3 a3 = point(center, lr, letterUp, seg[k] * hx, seg[k + 1] * hy, s3);
                                 Vec3 b3 = point(center, lr, letterUp, seg[k + 2] * hx, seg[k + 3] * hy, s3);
-                                strip(matrix, out, a3, b3, stroke * 6.5, look.r, look.g, look.b, look.alpha * look.glow * 0.06F);
-                                strip(matrix, out, a3, b3, stroke * 3.6, look.r, look.g, look.b, look.alpha * look.glow * 0.14F);
-                                strip(matrix, out, a3, b3, stroke * 2.0, look.r, look.g, look.b, look.alpha * look.glow * 0.30F);
+                                strip(matrix, out, a3, b3, runeStroke * 6.5, look.r, look.g, look.b, look.alpha * look.glow * 0.06F);
+                                strip(matrix, out, a3, b3, runeStroke * 3.6, look.r, look.g, look.b, look.alpha * look.glow * 0.14F);
+                                strip(matrix, out, a3, b3, runeStroke * 2.0, look.r, look.g, look.b, look.alpha * look.glow * 0.30F);
                             }
                             continue;
                         }
                         // Thin dark rim (so the letter reads on light blades), the colour, then the hot core.
                         if (look.glow <= 0.0F) {
                             // Only the grey engraving gets a faint groove; lit letters are pure light, as in the GIF.
-                            strip(matrix, out, a0, b0, stroke * 1.5, 0.05F, 0.04F, 0.06F, 0.3F * look.alpha);
+                            strip(matrix, out, a0, b0, runeStroke * 1.5, 0.05F, 0.04F, 0.06F, 0.3F * look.alpha);
                         }
-                        strip(matrix, out, a1, b1, stroke, look.r, look.g, look.b, look.alpha);
+                        strip(matrix, out, a1, b1, runeStroke, look.r, look.g, look.b, look.alpha);
                         if (look.heat > 0.0F) {
                             // The bright body measured on the reference GIF.
                             int core = type.family().core();
-                            strip(matrix, out, a2, b2, stroke * 0.6, ((core >> 16) & 0xFF) / 255.0F,
+                            strip(matrix, out, a2, b2, runeStroke * 0.6, ((core >> 16) & 0xFF) / 255.0F,
                                     ((core >> 8) & 0xFF) / 255.0F, (core & 0xFF) / 255.0F, look.alpha * look.heat);
                         }
                     }

@@ -102,13 +102,13 @@ public final class RunicTableRenderer implements BlockEntityRenderer<RunicTableB
         collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vertices) -> {
             RuneVfxDraw d = new RuneVfxDraw(pose.pose(), vertices, true);
             Vec3 top = new Vec3(0.5, 1.012, 0.5);
-            d.sigil(top, 0.46, rot, state.rune.family(), color, strength * pulse, tracing ? 1.0 : 0.6);
+            d.sigil(top, 0.46, rot, state.rune, color, strength * pulse, tracing ? 1.0 : 0.6);
             if (tracing) {
                 Vec3 at = new Vec3(0.5, 1.0 + 0.55 + lift + Math.sin(state.time * 3.0) * 0.03, 0.5);
                 d.glyph(at, new Vec3(Math.cos(rot * 0.5), 0, Math.sin(rot * 0.5)), new Vec3(0, 1, 0),
-                        state.rune.family(), 0.11, 0.17, 0.022, color, strength * pulse);
+                        state.rune, 0.11, 0.17, 0.022, color, strength * pulse);
                 d.glyph(at, new Vec3(-Math.sin(rot * 0.5), 0, Math.cos(rot * 0.5)), new Vec3(0, 1, 0),
-                        state.rune.family(), 0.11, 0.17, 0.022, color, strength * pulse * 0.6F);
+                        state.rune, 0.11, 0.17, 0.022, color, strength * pulse * 0.6F);
                 d.beam(top, at, 0.05, 0.12, color, 0.0F, RuneVfxDraw.hot(color, 0.6), strength * 0.6F);
             }
         });

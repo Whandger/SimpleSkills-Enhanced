@@ -57,6 +57,66 @@ public final class RunicConfig {
         public double maxBonus = 0.30;
     }
 
+    /** Tracing difficulty of one complexity category. */
+    public static final class ComplexityTuning {
+        /** Multiplier on the tracing distances (follow, grab, falter); lower is stricter. */
+        public double toleranceMultiplier = 1.0;
+        /** Multiplier on the stability lost to slips and falters; higher is harsher. */
+        public double stabilityLossMultiplier = 1.0;
+
+        public ComplexityTuning() {}
+
+        ComplexityTuning(RuneComplexity complexity) {
+            this.toleranceMultiplier = complexity.defaultTolerance();
+            this.stabilityLossMultiplier = complexity.defaultStabilityLoss();
+        }
+    }
+
+    /**
+     * Smithing and rune engraving. Proficiency grows linearly with every Smithing level:
+     * {@code progress = (level / proficiencyMaxLevel) ^ proficiencyExponent}, from almost 0 at level 1 to 1 at 99.
+     */
+    public static final class Smithing {
+        public boolean enabled = true;
+        /** Smithing XP for a successful engraving, by the rune's rarity (before the quality multiplier). */
+        public Map<String, Integer> xpPerRuneRarity = new LinkedHashMap<>();
+        /** XP multiplier by engraving result: failed, unstable, stable, perfect. */
+        public Map<String, Double> qualityXpMultiplier = new LinkedHashMap<>();
+        /** 1.0 keeps the progression linear; above 1 back-loads it, below 1 front-loads it. */
+        public double proficiencyExponent = 1.0;
+        public int proficiencyMaxLevel = 99;
+        /** Extra tracing distance at full proficiency (0.60 = the window is 60% wider at Smithing 99). */
+        public double maxToleranceBonus = 0.60;
+        /** Stability lost to small slips is reduced by up to this share at full proficiency. */
+        public double maxStabilityProtection = 0.55;
+        /** Stability lost to a real falter is reduced by up to this share at full proficiency. */
+        public double maxMajorMistakeProtection = 0.20;
+        /** Stability won back from small slips by tracing cleanly again: up to this much faster at 99. */
+        public double maxRecoveryBonus = 1.0;
+        /** Rune cooldown reduction per Smithing level (0.001 = 0.1% per level). */
+        public double cooldownReductionPerLevel = 0.001;
+        /** Cap of the Smithing cooldown reduction (0.099 = 9.9%, reached at level 99). */
+        public double maxCooldownReduction = 0.099;
+    }
+
+    /** Engraving quality: how it is judged and its small efficiency effects. */
+    public static final class Quality {
+        /** Cooldown multiplier of runes engraved Unstable (1.06 = 6% longer). */
+        public double unstableCooldownMultiplier = 1.06;
+        /** Cooldown multiplier of runes engraved Perfect (0.95 = 5% shorter). */
+        public double perfectCooldownMultiplier = 0.95;
+        /** Smithing, quality and Rune Resonance together never cut a cooldown by more than this share. */
+        public double maxTotalCooldownReduction = 0.30;
+        /** Perfect needs at least this tracing accuracy (0..1), this much stability left and no more falters. */
+        public double perfectMinAccuracy = 0.82;
+        public double perfectMinStability = 0.85;
+        public int perfectMaxFalters = 0;
+        /** Below this accuracy or stability, or from this many falters, the engraving is Unstable. */
+        public double unstableBelowAccuracy = 0.50;
+        public double unstableBelowStability = 0.50;
+        public int unstableFromFalters = 2;
+    }
+
     public static final class Data {
         public boolean enabled = true;
         /** Chance that a slain mob drops a rune, by the mob's danger band. */
@@ -84,6 +144,14 @@ public final class RunicConfig {
         public double damagePerSlayingLevel = 0.004;
         public Map<String, Ability> abilities = new LinkedHashMap<>();
         public Resonance resonance = new Resonance();
+        public Smithing smithing = new Smithing();
+        public Quality quality = new Quality();
+        /** Drawing complexity of each rune: simple, intermediate, advanced or masterwork. */
+        public Map<String, String> runeComplexity = new LinkedHashMap<>();
+        /** Tracing difficulty of each complexity category. */
+        public Map<String, ComplexityTuning> complexityTuning = new LinkedHashMap<>();
+        /** Equipment each rune can be engraved on. Only "swords" can be engraved in this version. */
+        public Map<String, List<String>> runeEquipment = new LinkedHashMap<>();
     }
 
     private static Data data = defaults();
@@ -103,6 +171,7 @@ public final class RunicConfig {
         }
         data = merge(loaded);
         save();
+        RunicTuning.rebuild();
     }
 
     private static void save() {
@@ -139,6 +208,40 @@ public final class RunicConfig {
         return value == null ? 0.0 : Math.max(0.0, value);
     }
 
+    public static RuneComplexity complexity(RuneType type) {
+        RuneComplexity value = RuneComplexity.byId(data.runeComplexity.get(type.id()));
+        return value != null ? value : type.defaultComplexity();
+    }
+
+    public static ComplexityTuning complexityTuning(RuneComplexity complexity) {
+        ComplexityTuning tuning = data.complexityTuning.get(complexity.id());
+        return tuning != null ? tuning : new ComplexityTuning(complexity);
+    }
+
+    /** Equipment kinds the rune lists; unknown names are skipped. */
+    public static List<RuneEquipment> equipment(RuneType type) {
+        List<String> names = data.runeEquipment.get(type.id());
+        if (names == null) return type.defaultEquipment();
+        List<RuneEquipment> kinds = new ArrayList<>();
+        for (String name : names) {
+            RuneEquipment kind = RuneEquipment.byId(name);
+            if (kind != null && !kinds.contains(kind)) kinds.add(kind);
+        }
+        return kinds;
+    }
+
+    /** Smithing XP for engraving a rune of this rarity, before the quality multiplier. */
+    public static int smithingXp(RuneRarity rarity) {
+        Integer value = data.smithing.xpPerRuneRarity.get(rarity.id());
+        return Math.max(0, value == null ? 0 : value);
+    }
+
+    /** XP multiplier for an engraving result; {@code null} means a failed attempt. */
+    public static double qualityXpMultiplier(EngravingQuality quality) {
+        Double value = data.smithing.qualityXpMultiplier.get(quality == null ? "failed" : quality.id());
+        return Math.max(0.0, value == null ? 0.0 : value);
+    }
+
     // ------------------------------------------------------------------ defaults
 
     private static Data merge(Data loaded) {
@@ -152,6 +255,19 @@ public final class RunicConfig {
         if (loaded.slotsPerRarity == null) loaded.slotsPerRarity = new LinkedHashMap<>();
         if (loaded.abilities == null) loaded.abilities = new LinkedHashMap<>();
         if (loaded.resonance == null) loaded.resonance = new Resonance();
+        if (loaded.smithing == null) loaded.smithing = new Smithing();
+        if (loaded.smithing.xpPerRuneRarity == null) loaded.smithing.xpPerRuneRarity = new LinkedHashMap<>();
+        if (loaded.smithing.qualityXpMultiplier == null) loaded.smithing.qualityXpMultiplier = new LinkedHashMap<>();
+        if (loaded.quality == null) loaded.quality = new Quality();
+        if (loaded.runeComplexity == null) loaded.runeComplexity = new LinkedHashMap<>();
+        if (loaded.complexityTuning == null) loaded.complexityTuning = new LinkedHashMap<>();
+        if (loaded.runeEquipment == null) loaded.runeEquipment = new LinkedHashMap<>();
+        defaults.smithing.xpPerRuneRarity.forEach(loaded.smithing.xpPerRuneRarity::putIfAbsent);
+        defaults.smithing.qualityXpMultiplier.forEach(loaded.smithing.qualityXpMultiplier::putIfAbsent);
+        defaults.runeComplexity.forEach(loaded.runeComplexity::putIfAbsent);
+        defaults.complexityTuning.forEach(loaded.complexityTuning::putIfAbsent);
+        defaults.runeEquipment.forEach(loaded.runeEquipment::putIfAbsent);
+        sanitize(loaded);
         defaults.dropChance.forEach(loaded.dropChance::putIfAbsent);
         defaults.rarityWeights.forEach(loaded.rarityWeights::putIfAbsent);
         defaults.mobFamilies.forEach(loaded.mobFamilies::putIfAbsent);
@@ -162,6 +278,39 @@ public final class RunicConfig {
         loaded.lapisCost = Math.max(0, loaded.lapisCost);
         loaded.xpLevelCost = Math.max(0, loaded.xpLevelCost);
         return loaded;
+    }
+
+    /** Keeps hand-edited values inside sensible bounds. */
+    private static void sanitize(Data d) {
+        Smithing s = d.smithing;
+        s.proficiencyExponent = clamp(s.proficiencyExponent, 0.25, 4.0);
+        s.proficiencyMaxLevel = Math.max(1, s.proficiencyMaxLevel);
+        s.maxToleranceBonus = clamp(s.maxToleranceBonus, 0.0, 1.5);
+        s.maxStabilityProtection = clamp(s.maxStabilityProtection, 0.0, 0.9);
+        s.maxMajorMistakeProtection = clamp(s.maxMajorMistakeProtection, 0.0, 0.6);
+        s.maxRecoveryBonus = clamp(s.maxRecoveryBonus, 0.0, 3.0);
+        s.cooldownReductionPerLevel = clamp(s.cooldownReductionPerLevel, 0.0, 0.01);
+        s.maxCooldownReduction = clamp(s.maxCooldownReduction, 0.0, 0.5);
+        Quality q = d.quality;
+        q.unstableCooldownMultiplier = clamp(q.unstableCooldownMultiplier, 1.0, 1.5);
+        q.perfectCooldownMultiplier = clamp(q.perfectCooldownMultiplier, 0.5, 1.0);
+        q.maxTotalCooldownReduction = clamp(q.maxTotalCooldownReduction, 0.0, 0.8);
+        q.perfectMinAccuracy = clamp(q.perfectMinAccuracy, 0.0, 1.0);
+        q.perfectMinStability = clamp(q.perfectMinStability, 0.0, 1.0);
+        q.perfectMaxFalters = Math.max(0, q.perfectMaxFalters);
+        q.unstableBelowAccuracy = clamp(q.unstableBelowAccuracy, 0.0, 1.0);
+        q.unstableBelowStability = clamp(q.unstableBelowStability, 0.0, 1.0);
+        q.unstableFromFalters = Math.max(1, q.unstableFromFalters);
+        for (ComplexityTuning tuning : d.complexityTuning.values()) {
+            if (tuning == null) continue;
+            tuning.toleranceMultiplier = clamp(tuning.toleranceMultiplier, 0.4, 2.0);
+            tuning.stabilityLossMultiplier = clamp(tuning.stabilityLossMultiplier, 0.2, 3.0);
+        }
+        d.complexityTuning.values().removeIf(java.util.Objects::isNull);
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return Double.isNaN(value) ? min : Math.max(min, Math.min(max, value));
     }
 
     private static Data defaults() {
@@ -215,6 +364,26 @@ public final class RunicConfig {
         d.slotsPerRarity.put("transcendent", 5);
 
         for (RuneType type : RuneType.values()) d.abilities.put(type.id(), new Ability(type));
+
+        d.smithing.xpPerRuneRarity.put("common", 300);
+        d.smithing.xpPerRuneRarity.put("uncommon", 525);
+        d.smithing.xpPerRuneRarity.put("rare", 900);
+        d.smithing.xpPerRuneRarity.put("epic", 1500);
+        d.smithing.xpPerRuneRarity.put("legendary", 2400);
+        d.smithing.xpPerRuneRarity.put("mythic", 3600);
+        d.smithing.qualityXpMultiplier.put("failed", 0.0);
+        d.smithing.qualityXpMultiplier.put("unstable", 0.75);
+        d.smithing.qualityXpMultiplier.put("stable", 1.0);
+        d.smithing.qualityXpMultiplier.put("perfect", 1.25);
+        for (RuneType type : RuneType.values()) {
+            d.runeComplexity.put(type.id(), type.defaultComplexity().id());
+            List<String> kinds = new ArrayList<>();
+            for (RuneEquipment kind : type.defaultEquipment()) kinds.add(kind.id());
+            d.runeEquipment.put(type.id(), kinds);
+        }
+        for (RuneComplexity complexity : RuneComplexity.values()) {
+            d.complexityTuning.put(complexity.id(), new ComplexityTuning(complexity));
+        }
         return d;
     }
 

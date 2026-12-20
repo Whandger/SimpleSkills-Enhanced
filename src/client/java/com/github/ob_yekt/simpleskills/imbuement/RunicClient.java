@@ -48,21 +48,62 @@ public final class RunicClient {
             int capacity = SwordRunes.slotCount(stack);
             int used = SwordRunes.engravedCount(stack);
             if (capacity <= 0 && used <= 0) return;
-            List<RuneType> slots = SwordRunes.slots(stack);
-            List<Integer> usable = SwordRunes.filledSlots(stack);
-            lines.add(Component.translatable("tooltip.simpleskills.runic.slots", used, capacity)
-                    .withStyle(ChatFormatting.DARK_PURPLE));
-            for (int i = 0; i < SwordRunes.MAX_SLOTS; i++) {
-                RuneType rune = slots.get(i);
-                if (rune == null) continue;
-                boolean active = usable.contains(i);
-                lines.add(Component.literal(" " + (i + 1) + " ◆ ").append(Component.translatable(rune.translationKey()))
-                        .withStyle(style -> active ? style.withColor(rune.family().color()) : style.withColor(ChatFormatting.DARK_GRAY)));
+            if (used <= 0) {
+                // No runes yet: only say how many the sword can hold.
+                lines.add(Component.translatable("tooltip.simpleskills.runic.slots", used, capacity)
+                        .withStyle(ChatFormatting.DARK_PURPLE));
+                return;
             }
-            if (used > 0) {
-                lines.add(Component.translatable("tooltip.simpleskills.runic.controls",
-                        CYCLE_RUNE_KEY.getTranslatedKeyMessage()).withStyle(ChatFormatting.GRAY));
-            }
+            appendEngravedRunes(stack, capacity, used, lines);
         });
+    }
+
+    /**
+     * The "Engraved Runes" section of a sword tooltip: each installed rune with its rarity, engraving quality
+     * and the cooldown it really has for the player looking at it (Smithing, quality and Resonance included,
+     * from the same calculation the server uses when the rune is cast).
+     */
+    private static void appendEngravedRunes(ItemStack stack, int capacity, int used, List<Component> lines) {
+        RunicTuning tuning = RunicTuning.display();
+        int smithing = RunicClientState.smithingLevel();
+        List<RuneType> slots = SwordRunes.slots(stack);
+        List<Integer> usable = SwordRunes.filledSlots(stack);
+        lines.add(Component.empty());
+        lines.add(Component.translatable("tooltip.simpleskills.runic.engraved", used, capacity)
+                .withStyle(ChatFormatting.DARK_PURPLE));
+        for (int i = 0; i < SwordRunes.MAX_SLOTS; i++) {
+            RuneType rune = slots.get(i);
+            if (rune == null) continue;
+            boolean active = usable.contains(i);
+            EngravingQuality quality = SwordRunes.quality(stack, i);
+            String name = Component.translatable(rune.translationKey()).getString();
+            List<String> nameLines = RuneTooltips.wrap(name, RuneTooltips.WRAP - 6);
+            for (int k = 0; k < nameLines.size(); k++) {
+                String prefix = k == 0 ? " " + (i + 1) + " \u25C6 " : "      ";
+                Component line = Component.literal(prefix + nameLines.get(k))
+                        .withStyle(style -> active ? style.withColor(rune.family().color()) : style.withColor(ChatFormatting.DARK_GRAY));
+                if (k == nameLines.size() - 1) {
+                    line = line.copy().append(Component.literal(" (").withStyle(ChatFormatting.DARK_GRAY))
+                            .append(active ? RuneTooltips.rarity(rune)
+                                    : Component.translatable("rune_rarity.simpleskills." + rune.rarity().id()).withStyle(ChatFormatting.DARK_GRAY))
+                            .append(Component.literal(")").withStyle(ChatFormatting.DARK_GRAY));
+                }
+                lines.add(line);
+            }
+            if (active) {
+                double seconds = tuning.cooldownSeconds(stack, i, smithing);
+                lines.add(Component.literal("      ")
+                        .append(RuneTooltips.quality(quality == null ? EngravingQuality.STABLE : quality))
+                        .append(Component.literal(" \u00B7 ").withStyle(ChatFormatting.DARK_GRAY))
+                        .append(Component.translatable("tooltip.simpleskills.runic.cooldown_short",
+                                RuneTooltips.seconds(seconds)).withStyle(ChatFormatting.DARK_AQUA)));
+            } else {
+                lines.add(Component.literal("      ")
+                        .append(Component.translatable("tooltip.simpleskills.runic.inactive"))
+                        .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+            }
+        }
+        lines.add(Component.translatable("tooltip.simpleskills.runic.controls",
+                CYCLE_RUNE_KEY.getTranslatedKeyMessage()).withStyle(ChatFormatting.GRAY));
     }
 }

@@ -44,7 +44,12 @@ public final class RunicImbuementScreen extends Screen {
     private int runeInvSlot = -1;
     private int runeScroll;
     private boolean confirming;
+    /** Asking before a rune is shattered for good. */
+    private boolean confirmingShatter;
     private int status;
+    /** Quality and Smithing XP of the last engraving, shown with its status. */
+    private EngravingQuality lastQuality;
+    private int lastXp;
     /** Last selection sent to the server for the sword shown on the table. */
     private String lastShown = "";
 
@@ -59,7 +64,10 @@ public final class RunicImbuementScreen extends Screen {
         if (mc.gui.screen() instanceof RunicImbuementScreen screen) {
             screen.status = payload.status();
             screen.tablePos = payload.pos();
+            screen.lastQuality = EngravingQuality.byCode(payload.quality());
+            screen.lastXp = payload.xp();
             screen.confirming = false;
+            screen.confirmingShatter = false;
             screen.runeInvSlot = -1;
             screen.lastShown = "";
             return;
@@ -67,12 +75,18 @@ public final class RunicImbuementScreen extends Screen {
         if (mc.gui.screen() instanceof RuneTracingScreen tracing) {
             RunicImbuementScreen parent = tracing.parent();
             parent.status = payload.status();
+            parent.lastQuality = EngravingQuality.byCode(payload.quality());
+            parent.lastXp = payload.xp();
             parent.confirming = false;
+            parent.confirmingShatter = false;
             parent.runeInvSlot = -1;
             parent.lastShown = "";
             return;
         }
-        mc.gui.setScreen(new RunicImbuementScreen(payload.status(), payload.pos()));
+        RunicImbuementScreen screen = new RunicImbuementScreen(payload.status(), payload.pos());
+        screen.lastQuality = EngravingQuality.byCode(payload.quality());
+        screen.lastXp = payload.xp();
+        mc.gui.setScreen(screen);
     }
 
     @Override
@@ -337,10 +351,15 @@ public final class RunicImbuementScreen extends Screen {
                 boolean active = usable.contains(i);
                 float pulse = (float) (0.8 + 0.2 * Math.sin(time * 3.0 + i));
                 if (active) RunicGui.elementLife(g, type.family(), mx, my, 8.0, time + i * 0.37);
-                RunicGui.neonGlyph(g, type.family(), mx, my, ax, ay, bx, by, 7.2, 7.8, 2.6, active, pulse);
+                RunicGui.neonGlyph(g, type, mx, my, ax, ay, bx, by, 7.2, 7.8, 2.6, active, pulse);
+                // Engraving quality as a small gem under the rune: yellow unstable, white stable, gold perfect.
+                EngravingQuality grade = SwordRunes.quality(sword, i);
+                int gem = grade == EngravingQuality.PERFECT ? 0xFFFFC83C : grade == EngravingQuality.UNSTABLE ? 0xFFE0D040 : 0xFFE8E8E8;
+                g.fill((int) mx - 2, (int) my + 11, (int) mx + 3, (int) my + 14, 0xFF0A0908);
+                g.fill((int) mx - 1, (int) my + 12, (int) mx + 2, (int) my + 13, gem);
             } else if (selected && incoming != null) {
                 float pulse = (float) (0.35 + 0.25 * Math.sin(time * 5.0));
-                RunicGui.glyph(g, incoming.family(), mx, my, ax, ay, bx, by, 7.2, 7.8, 2.6,
+                RunicGui.glyph(g, incoming, mx, my, ax, ay, bx, by, 7.2, 7.8, 2.6 * RuneGlyphs.lineScale(incoming),
                         incoming.family().color(), pulse, false);
             } else {
                 g.fill((int) mx - 1, (int) my - 1, (int) mx + 2, (int) my + 2, hovered ? 0xCCE9CF7A : 0x66E9CF7A);
@@ -362,10 +381,13 @@ public final class RunicImbuementScreen extends Screen {
                 x0 + 5, y1 - 12, TEXT, false);
         if (position >= 0) {
             RuneType current = slots.get(position);
+            EngravingQuality grade = SwordRunes.quality(sword, position);
             Component line = current == null
                     ? Component.translatable("gui.simpleskills.runic.position_empty", position + 1)
                     : Component.translatable("gui.simpleskills.runic.position_holds", position + 1,
-                    Component.translatable(current.translationKey()));
+                    Component.translatable(current.translationKey()))
+                    .append(Component.literal(" (" + Component.translatable(
+                            (grade == null ? EngravingQuality.STABLE : grade).translationKey()).getString() + ")"));
             String shown = fit(line.getString(), room);
             g.text(font, Component.literal(shown), x1 - 5 - font.width(shown), y0 + 5,
                     current == null ? MUTED : 0xFF000000 | current.family().color(), false);
@@ -392,26 +414,77 @@ public final class RunicImbuementScreen extends Screen {
         Component statusLine = statusText();
         if (statusLine != null) {
             boolean good = status == RunicScreenPayload.STATUS_ENGRAVED || status == RunicScreenPayload.STATUS_REPLACED;
-            g.text(font, statusLine, x, y + 22, good ? GREEN : RED, false);
+            int statusColor = good ? GREEN : status == RunicScreenPayload.STATUS_SHATTERED ? MUTED : RED;
+            g.text(font, statusLine, x, y + 22, statusColor, false);
         }
 
         int by = top + HEIGHT - 28;
         int bx = stageX1() - 236;
+        if (confirmingShatter) {
+            RuneType doomed = !sword().isEmpty() && position >= 0 ? SwordRunes.slots(sword()).get(position) : null;
+            if (doomed != null) {
+                Component warning = Component.translatable("gui.simpleskills.runic.shatter_warning",
+                        Component.translatable(doomed.translationKey()));
+                warningLines(g, warning.getString(), bx, by);
+            }
+            dangerButton(g, mouseX, mouseY, bx, by, 112, Component.translatable("gui.simpleskills.runic.shatter_confirm"));
+            button(g, mouseX, mouseY, bx + 124, by, 112, Component.translatable("gui.simpleskills.runic.cancel"), true, false);
+            return;
+        }
         if (confirming) {
             RuneType old = !sword().isEmpty() && position >= 0 ? SwordRunes.slots(sword()).get(position) : null;
             RuneType incoming = ImbuementItems.runeOf(stack(runeInvSlot));
             if (old != null && incoming != null) {
                 Component warning = Component.translatable("gui.simpleskills.runic.replace_warning",
                         Component.translatable(old.translationKey()), Component.translatable(incoming.translationKey()));
-                g.text(font, Component.literal(font.plainSubstrByWidth(warning.getString(), 236)),
-                        bx, by - 12, RED, false);
+                warningLines(g, warning.getString(), bx, by);
             }
             button(g, mouseX, mouseY, bx, by, 112, Component.translatable("gui.simpleskills.runic.replace"), true, true);
             button(g, mouseX, mouseY, bx + 124, by, 112, Component.translatable("gui.simpleskills.runic.cancel"), true, false);
             return;
         }
+        if (canShatter()) {
+            // An occupied place: draw a new rune over it, shatter it, or close.
+            button(g, mouseX, mouseY, bx, by, 110, Component.translatable("gui.simpleskills.runic.engrave"), canEngrave(), true);
+            dangerButton(g, mouseX, mouseY, bx + 116, by, 72, Component.translatable("gui.simpleskills.runic.shatter"));
+            button(g, mouseX, mouseY, bx + 194, by, 42, Component.translatable("gui.simpleskills.runic.close"), true, false);
+            return;
+        }
         button(g, mouseX, mouseY, bx, by, 150, Component.translatable("gui.simpleskills.runic.engrave"), canEngrave(), true);
         button(g, mouseX, mouseY, bx + 162, by, 74, Component.translatable("gui.simpleskills.runic.close"), true, false);
+    }
+
+    /** A warning above the buttons, on up to two lines. */
+    private void warningLines(GuiGraphicsExtractor g, String text, int x, int buttonsY) {
+        List<String> lines = wrap(text, 236, 2);
+        for (int i = 0; i < lines.size(); i++) {
+            g.text(font, Component.literal(lines.get(i)), x, buttonsY - 10 * (lines.size() - i) - 2, RED, false);
+        }
+    }
+
+    /** The chosen place holds a rune that can be shattered. */
+    private boolean canShatter() {
+        ItemStack sword = sword();
+        return !sword.isEmpty() && position >= 0 && SwordRunes.slots(sword).get(position) != null;
+    }
+
+    private void dangerButton(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int w, Component label) {
+        boolean hovered = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 18;
+        RunicGui.dangerButton(g, x, y, w, 18, hovered, true);
+        g.centeredText(font, Component.literal(fit(label.getString(), w - 4)), x + w / 2, y + 5, 0xFFFFE8E0);
+    }
+
+    /** "Rune engraved: Perfect · +1,125 Smithing XP" (or replaced). */
+    private Component engravedText() {
+        Component base = Component.translatable(status == RunicScreenPayload.STATUS_REPLACED
+                ? "gui.simpleskills.runic.status.replaced" : "gui.simpleskills.runic.status.engraved");
+        if (lastQuality == null) return base;
+        Component text = base.copy().append(Component.literal(" ")).append(RuneTooltips.quality(lastQuality));
+        if (lastXp > 0) {
+            text = text.copy().append(Component.literal(" \u00B7 ")).append(Component.translatable(
+                    "gui.simpleskills.runic.status.xp", String.format(java.util.Locale.ROOT, "%,d", lastXp)));
+        }
+        return text;
     }
 
     private String fit(String text, int width) {
@@ -421,8 +494,8 @@ public final class RunicImbuementScreen extends Screen {
 
     private Component statusText() {
         return switch (status) {
-            case RunicScreenPayload.STATUS_ENGRAVED -> Component.translatable("gui.simpleskills.runic.status.engraved");
-            case RunicScreenPayload.STATUS_REPLACED -> Component.translatable("gui.simpleskills.runic.status.replaced");
+            case RunicScreenPayload.STATUS_ENGRAVED, RunicScreenPayload.STATUS_REPLACED -> engravedText();
+            case RunicScreenPayload.STATUS_SHATTERED -> Component.translatable("gui.simpleskills.runic.status.shattered");
             case RunicScreenPayload.STATUS_INVALID -> Component.translatable("gui.simpleskills.runic.status.invalid");
             case RunicScreenPayload.STATUS_NO_COST -> Component.translatable("gui.simpleskills.runic.status.no_cost");
             case RunicScreenPayload.STATUS_FULL -> Component.translatable("gui.simpleskills.runic.status.full");
@@ -454,6 +527,20 @@ public final class RunicImbuementScreen extends Screen {
         int by = top + HEIGHT - 28;
         int bx = stageX1() - 236;
 
+        if (confirmingShatter) {
+            if (inside(mx, my, bx, by, 112, 18)) {
+                confirmingShatter = false;
+                if (canShatter() && ClientPlayNetworking.canSend(RunicActionPayload.TYPE)) {
+                    ClientPlayNetworking.send(new RunicActionPayload(RunicActionPayload.SHATTER, 0, position, 0));
+                }
+                return true;
+            }
+            if (inside(mx, my, bx + 124, by, 112, 18)) {
+                confirmingShatter = false;
+                return true;
+            }
+            return true;
+        }
         if (confirming) {
             if (inside(mx, my, bx, by, 112, 18)) {
                 confirming = false;
@@ -475,12 +562,23 @@ public final class RunicImbuementScreen extends Screen {
                 if (Math.abs(mx - markerX(i)) < 8 && Math.abs(my - markerY(i)) < 8) {
                     position = i;
                     status = RunicScreenPayload.STATUS_NONE;
+                    confirmingShatter = false;
                     return true;
                 }
             }
         }
 
-        if (inside(mx, my, bx, by, 150, 18)) {
+        boolean occupied = canShatter();
+        if (occupied && inside(mx, my, bx + 116, by, 72, 18)) {
+            confirmingShatter = true;
+            status = RunicScreenPayload.STATUS_NONE;
+            return true;
+        }
+        if (occupied && inside(mx, my, bx + 194, by, 42, 18)) {
+            onClose();
+            return true;
+        }
+        if (inside(mx, my, bx, by, occupied ? 110 : 150, 18)) {
             if (!canEngrave()) {
                 if (!sword.isEmpty() && position >= 0 && !SwordRunes.canEngraveAt(sword, position)) {
                     status = RunicScreenPayload.STATUS_FULL;
@@ -497,7 +595,7 @@ public final class RunicImbuementScreen extends Screen {
             }
             return true;
         }
-        if (inside(mx, my, bx + 162, by, 74, 18)) {
+        if (!occupied && inside(mx, my, bx + 162, by, 74, 18)) {
             onClose();
             return true;
         }

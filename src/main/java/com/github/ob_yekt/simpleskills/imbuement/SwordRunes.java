@@ -24,6 +24,11 @@ public final class SwordRunes {
     private static final String DATA_RARITY = "simpleskills_crafting_rarity";
     private static final String DATA_SLOTS = "simpleskills_runic_slots";
     private static final String DATA_ID = "simpleskills_runic_id";
+    /**
+     * Engraving quality per slot, {@code "perfect||stable|..."}. Swords engraved before qualities existed
+     * have no entry, and their runes count as {@link EngravingQuality#STABLE}.
+     */
+    private static final String DATA_QUALITY = "simpleskills_runic_quality";
 
     /** Rune slots per crafting rarity ordinal. Filled from the server config (and synced to clients). */
     private static final int[] SLOT_TABLE = {0, 1, 1, 2, 3, 4, 5};
@@ -130,22 +135,82 @@ public final class SwordRunes {
         return tag(stack).getStringOr(DATA_ID, "");
     }
 
-    /** Writes {@code type} into {@code slot}, replacing (destroying) whatever was there. Server only. */
+    /** Engraving quality of the rune in {@code slot}, or {@code null} when the slot is empty. */
+    public static EngravingQuality quality(ItemStack stack, int slot) {
+        if (slot < 0 || slot >= MAX_SLOTS || slots(stack).get(slot) == null) return null;
+        return qualities(stack).get(slot);
+    }
+
+    /** Quality per slot (STABLE for runes engraved before qualities existed, null for empty slots). */
+    public static List<EngravingQuality> qualities(ItemStack stack) {
+        List<EngravingQuality> result = new ArrayList<>(Collections.nCopies(MAX_SLOTS, (EngravingQuality) null));
+        if (stack == null || stack.isEmpty()) return result;
+        List<RuneType> slots = slots(stack);
+        String[] parts = tag(stack).getStringOr(DATA_QUALITY, "").split("\\|", -1);
+        for (int i = 0; i < MAX_SLOTS; i++) {
+            if (slots.get(i) == null) continue;
+            EngravingQuality quality = i < parts.length ? EngravingQuality.byId(parts[i]) : null;
+            result.set(i, quality != null ? quality : EngravingQuality.STABLE);
+        }
+        return result;
+    }
+
+    /** Writes {@code type} into {@code slot} as a Stable engraving. Server only. */
     public static void engrave(ItemStack stack, int slot, RuneType type) {
+        engrave(stack, slot, type, EngravingQuality.STABLE);
+    }
+
+    /**
+     * Writes {@code type} into {@code slot} with its engraving quality. Whatever rune was there is destroyed
+     * for good: it never goes back to an inventory. Server only.
+     */
+    public static void engrave(ItemStack stack, int slot, RuneType type, EngravingQuality quality) {
         if (stack == null || stack.isEmpty() || slot < 0 || slot >= MAX_SLOTS || type == null) return;
         List<RuneType> slots = slots(stack);
+        List<EngravingQuality> qualities = qualities(stack);
         slots.set(slot, type);
-        StringBuilder encoded = new StringBuilder();
+        qualities.set(slot, quality == null ? EngravingQuality.STABLE : quality);
+        write(stack, slots, qualities);
+    }
+
+    /**
+     * Destroys the rune in {@code slot} for good and frees the place. Returns the rune that was there, or
+     * {@code null} when the place was already empty. Server only.
+     */
+    public static RuneType shatter(ItemStack stack, int slot) {
+        if (stack == null || stack.isEmpty() || slot < 0 || slot >= MAX_SLOTS) return null;
+        List<RuneType> slots = slots(stack);
+        RuneType old = slots.get(slot);
+        if (old == null) return null;
+        List<EngravingQuality> qualities = qualities(stack);
+        slots.set(slot, null);
+        qualities.set(slot, null);
+        write(stack, slots, qualities);
+        return old;
+    }
+
+    private static void write(ItemStack stack, List<RuneType> slots, List<EngravingQuality> qualities) {
+        StringBuilder runes = new StringBuilder();
+        StringBuilder grades = new StringBuilder();
         for (int i = 0; i < MAX_SLOTS; i++) {
-            if (i > 0) encoded.append('|');
+            if (i > 0) {
+                runes.append('|');
+                grades.append('|');
+            }
             RuneType value = slots.get(i);
-            if (value != null) encoded.append(value.id());
+            if (value != null) {
+                runes.append(value.id());
+                EngravingQuality quality = qualities.get(i);
+                grades.append((quality == null ? EngravingQuality.STABLE : quality).id());
+            }
         }
-        String value = encoded.toString();
+        String runeValue = runes.toString();
+        String qualityValue = grades.toString();
         boolean needsId = swordId(stack).isEmpty();
         String newId = needsId ? UUID.randomUUID().toString() : null;
         CustomData.update(DataComponents.CUSTOM_DATA, stack, data -> {
-            data.putString(DATA_SLOTS, value);
+            data.putString(DATA_SLOTS, runeValue);
+            data.putString(DATA_QUALITY, qualityValue);
             if (newId != null) data.putString(DATA_ID, newId);
         });
     }

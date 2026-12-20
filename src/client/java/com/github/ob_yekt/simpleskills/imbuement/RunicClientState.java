@@ -20,6 +20,8 @@ public final class RunicClientState {
     private static boolean enabled = true;
     private static int lapisCost = 3;
     private static int xpLevelCost = 3;
+    /** The player's Smithing level, as the server last sent it. */
+    private static int smithingLevel = 1;
 
     private RunicClientState() {}
 
@@ -58,6 +60,10 @@ public final class RunicClientState {
                 lapisCost = Math.max(0, root.getAsJsonArray("cost").get(0).getAsInt());
                 xpLevelCost = Math.max(0, root.getAsJsonArray("cost").get(1).getAsInt());
             }
+            if (root.has("smith")) smithingLevel = Math.max(0, root.get("smith").getAsInt());
+            if (root.has("tuning") && root.get("tuning").isJsonObject()) {
+                RunicTuning.setSynced(RunicTuning.fromJson(root.getAsJsonObject("tuning")));
+            }
         } catch (RuntimeException ignored) {
             // A malformed state is ignored; the next sync replaces it.
         }
@@ -69,6 +75,8 @@ public final class RunicClientState {
         activatedId = "";
         activatedAt = 0L;
         enabled = true;
+        smithingLevel = 1;
+        RunicTuning.setSynced(null);
     }
 
     public static boolean enabled() {
@@ -108,6 +116,10 @@ public final class RunicClientState {
 
     public static RuneType lastActivated() {
         return activatedId.isEmpty() ? null : RuneType.byId(activatedId);
+    }
+
+    public static int smithingLevel() {
+        return smithingLevel;
     }
 
     public static int lapisCost() {
