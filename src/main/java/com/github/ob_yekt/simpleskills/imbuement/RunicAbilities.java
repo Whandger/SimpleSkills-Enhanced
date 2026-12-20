@@ -722,14 +722,16 @@ public final class RunicAbilities {
 
     /**
      * Thunder Execution. For a few seconds the swordsman holds a draw stance and every enemy they aim at is
-     * marked, up to three; then they cut through the marked enemies one after the other, in the order they
-     * were marked, faster than they can react, and reappear behind the last one. Targets that died, left,
-     * or cannot be reached are skipped. With nothing marked the technique ends without executing and the
-     * rune's cooldown is given back.
+     * marked, up to three (Lightning Rune Resonance adds one more per extra Lightning rune on the sword, as
+     * it added jumps to the old Chain Lightning); then they cut through the marked enemies one after the
+     * other, in the order they were marked, faster than they can react, and reappear behind the last one.
+     * Targets that died, left, or cannot be reached are skipped. With nothing marked the technique ends
+     * without executing and the rune's cooldown is given back.
      */
     private static void thunderExecution(Context c) {
         int window = Math.max(20, c.duration);
-        extendCasting(c.player, window + EXECUTION_HOP * 3 + 6);
+        int maxMarks = 3 + c.res.extraChains(RuneFamily.LIGHTNING);
+        extendCasting(c.player, window + EXECUTION_HOP * maxMarks + 6);
         List<LivingEntity> marked = new ArrayList<>();
         vfx(c, 0, c.player.getId(), new double[]{window}, c.player.position());
         lightningSound(c, c.player.position(), SimpleSkillsSounds.RUNE_LIGHTNING_CHARGE, 0.9F, 1.0F);
@@ -741,7 +743,7 @@ public final class RunicAbilities {
                     return;
                 }
                 marked.removeIf(e -> !validTarget(c, e, EXECUTION_REACH + 8.0));
-                if (marked.size() < 3 && age < window) {
+                if (marked.size() < maxMarks && age < window) {
                     LivingEntity aimed = aimedEnemy(c, EXECUTION_REACH);
                     if (aimed != null && !marked.contains(aimed)) {
                         marked.add(aimed);

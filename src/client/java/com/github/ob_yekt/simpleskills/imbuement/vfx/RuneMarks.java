@@ -121,7 +121,7 @@ public final class RuneMarks {
             float f = RuneFxKit.flash(age, 0.0, 6.0);
             d.flare(chest, 1.4 * f + 0.2, age * 0.4, HOT, f * a);
         }
-        // The order of the mark: one, two or three diamonds over the head.
+        // The order of the mark: one diamond over the head for the first, two for the second, and so on.
         Vec3 over = feet.add(0, h + 0.45 + 0.05 * Math.sin(age * 0.6), 0);
         for (int i = 0; i < m.index(); i++) {
             double off = (i - (m.index() - 1) * 0.5) * 0.28;
