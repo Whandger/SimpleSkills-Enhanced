@@ -18,7 +18,12 @@ import net.minecraft.world.item.ItemStack;
  * The engraving minigame: the blade is shown up close and the rune appears as a dotted path of light.
  * Hold the left button on the glowing point and follow each line with the wand. Straying too far makes the
  * magic falter and costs stability; at zero the rune comes apart and nothing is spent. When every line is
- * traced, the rune flares and the engraving request goes to the server.
+ * traced, the rune flares and the engraving request goes to the server with the quality of the tracing.
+ *
+ * <p>Every rune has its own drawing, and elaborate runes give a tighter window. Smithing widens the window,
+ * softens small slips and helps win back stability lost to them, level by level; it never shortens the
+ * drawing, never traces any part of it and never decides the quality, which comes from how the player
+ * actually traced: accuracy, falters and the stability left.
  */
 public final class RuneTracingScreen extends Screen {
     private static final int CANVAS_W = 340;
@@ -28,10 +33,19 @@ public final class RuneTracingScreen extends Screen {
     private static final double GLYPH_HX = 21.0;
     private static final double GLYPH_HY = 33.0;
     private static final double SAMPLE_STEP = 2.0;
-    private static final double GRAB_RADIUS = 13.0;
-    private static final double FOLLOW_RADIUS = 13.0;
-    private static final double FALTER_RADIUS = 30.0;
+    /** Tracing distances for a Simple rune at Smithing 0; complexity and Smithing scale them. */
+    private static final double BASE_GRAB_RADIUS = 13.0;
+    private static final double BASE_FOLLOW_RADIUS = 13.0;
+    private static final double BASE_FALTER_RADIUS = 30.0;
     private static final double LOOKAHEAD = 34.0;
+    /** Inside this share of the follow radius the wand counts as on the line. */
+    private static final double ON_LINE = 0.45;
+    /** Stability lost per pixel traced at the very edge of the window, before complexity and Smithing. */
+    private static final double SLIP_DRAIN = 0.0014;
+    /** Stability won back per pixel traced cleanly, before Smithing (only what slips took). */
+    private static final double RECOVERY = 0.0007;
+    /** Stability lost to a real falter, before complexity and Smithing. */
+    private static final double FALTER_LOSS = 0.25;
 
     private static final int GOLD = 0xFFE9CF7A;
     private static final int GOLD_DARK = 0xFF80612A;
@@ -49,6 +63,25 @@ public final class RuneTracingScreen extends Screen {
     private final int runeInvSlot;
     private final RuneType rune;
     private final int color;
+    private final RunicTuning tuning;
+    private final RuneComplexity complexity;
+    private final int smithingLevel;
+    private final double grabRadius;
+    private final double followRadius;
+    private final double falterRadius;
+    private final double slipLoss;
+    private final double falterLoss;
+    private final double recovery;
+
+    /** Accuracy bookkeeping: summed distance from the line (in follow radii) per pixel traced. */
+    private double deviationSum;
+    private double tracedPixels;
+    private double lastX = Double.NaN;
+    private double lastY = Double.NaN;
+    private double slipDrain;
+    private int falters;
+    private double accuracy = 1.0;
+    private EngravingQuality quality;
 
     /** Samples of each stroke, in screen pixels relative to the canvas centre: x, y pairs. */
     private final List<double[]> strokes = new ArrayList<>();
@@ -80,6 +113,20 @@ public final class RuneTracingScreen extends Screen {
         this.runeInvSlot = runeInvSlot;
         this.rune = rune;
         this.color = rune.family().color();
+        this.tuning = RunicTuning.display();
+        this.complexity = tuning.complexity(rune);
+        this.smithingLevel = RunicClientState.smithingLevel();
+        double tolerance = tuning.toleranceScale(rune, smithingLevel);
+        this.followRadius = Math.min(LOOKAHEAD * 0.75, BASE_FOLLOW_RADIUS * tolerance);
+        this.grabRadius = BASE_GRAB_RADIUS * tolerance;
+        this.falterRadius = BASE_FALTER_RADIUS * tolerance;
+        this.slipLoss = tuning.slipLossScale(rune, smithingLevel);
+        this.falterLoss = FALTER_LOSS * tuning.falterLossScale(rune, smithingLevel);
+        this.recovery = tuning.recoveryScale(smithingLevel);
+        // Busy glyphs are drawn larger so their strokes stay apart; the path itself is never simplified.
+        double glyphScale = RuneGlyphs.traceScale(rune);
+        double hx = GLYPH_HX * glyphScale;
+        double hy = GLYPH_HY * glyphScale;
         // The glyph lies along the blade: x towards the tip, y across the blade (upper edge).
         double ax = RunicGui.BLADE_TIP_X - RunicGui.BLADE_START_X;
         double ay = RunicGui.BLADE_TIP_Y - RunicGui.BLADE_START_Y;
@@ -89,14 +136,14 @@ public final class RuneTracingScreen extends Screen {
         double bx = ay;
         double by = -ax;
         if (by > 0) { bx = -bx; by = -by; }
-        for (double[] stroke : RuneGlyphs.strokes(rune.family())) {
+        for (double[] stroke : RuneGlyphs.strokes(rune)) {
             List<Double> pts = new ArrayList<>();
             double length = 0.0;
             for (int i = 0; i + 3 < stroke.length; i += 2) {
-                double x0 = ax * stroke[i] * GLYPH_HX + bx * stroke[i + 1] * GLYPH_HY;
-                double y0 = ay * stroke[i] * GLYPH_HX + by * stroke[i + 1] * GLYPH_HY;
-                double x1 = ax * stroke[i + 2] * GLYPH_HX + bx * stroke[i + 3] * GLYPH_HY;
-                double y1 = ay * stroke[i + 2] * GLYPH_HX + by * stroke[i + 3] * GLYPH_HY;
+                double x0 = ax * stroke[i] * hx + bx * stroke[i + 1] * hy;
+                double y0 = ay * stroke[i] * hx + by * stroke[i + 1] * hy;
+                double x1 = ax * stroke[i + 2] * hx + bx * stroke[i + 3] * hy;
+                double y1 = ay * stroke[i + 2] * hx + by * stroke[i + 3] * hy;
                 double seg = Math.hypot(x1 - x0, y1 - y0);
                 int n = Math.max(1, (int) Math.ceil(seg / SAMPLE_STEP));
                 for (int k = (i == 0 ? 0 : 1); k <= n; k++) {
@@ -174,6 +221,11 @@ public final class RuneTracingScreen extends Screen {
         g.fill(x0 - 7, y0 - 24, x1 + 7, y1 + 61, 0xFF34312D);
         g.fill(x0 - 7, y0 - 24, x1 + 7, y0 - 23, 0xFF4A4741);
         g.centeredText(font, Component.translatable("gui.simpleskills.runic.trace.title"), (int) cx(), y0 - 16, 0xFFE2DED6);
+        // How hard this drawing is, and how much the player's Smithing helps.
+        g.text(font, Component.literal("\u25C6 ").append(RuneTooltips.complexity(complexity)), x0, y0 - 16, 0xFFE2DED6, false);
+        int bonus = (int) Math.round((tuning.toleranceScale(rune, smithingLevel) / tuning.toleranceScale(rune, 0) - 1.0) * 100.0);
+        Component skill = Component.translatable("gui.simpleskills.runic.trace.smithing", smithingLevel, bonus);
+        g.text(font, skill, x1 - font.width(skill), y0 - 16, 0xFFB7A88D, false);
         g.fill(x0 - 2, y0 - 2, x1 + 2, y1 + 2, 0xFF55524C);
         g.fill(x0 - 1, y0 - 1, x1 + 1, y1 + 1, 0xFF161513);
         g.fill(x0, y0, x1, y1, 0xFF08090B);
@@ -402,6 +454,11 @@ public final class RuneTracingScreen extends Screen {
             g.fill(bx + 1, y, bx + 9, y + 8, alive ? 0xFFF2CC6A : 0xFF2A2724);
             if (alive) g.fill(bx + 1, y, bx + 4, y + 2, 0xFFFFF4C8);
         }
+        // The exact stability under the stones, so small slips show before a stone cracks.
+        int stoneX = x0 + CANVAS_W - 55;
+        g.fill(stoneX, y + 11, stoneX + 54, y + 13, 0xFF1C1B19);
+        g.fill(stoneX, y + 11, stoneX + (int) Math.round(54 * Math.max(0.0F, stability)), y + 13,
+                stability > 0.5F ? 0xFFF2CC6A : stability > 0.25F ? 0xFFE08A3C : 0xFFE45A4A);
 
         Component hint;
         int hintColor = MUTED;
@@ -409,8 +466,10 @@ public final class RuneTracingScreen extends Screen {
             hint = Component.translatable("gui.simpleskills.runic.trace.failed");
             hintColor = RED;
         } else if (finished()) {
-            hint = Component.translatable("gui.simpleskills.runic.trace.done");
-            hintColor = 0xFF000000 | RunicGui.mix(color, 0xFFFFFF, 0.4);
+            EngravingQuality grade = quality == null ? EngravingQuality.STABLE : quality;
+            hint = Component.translatable("gui.simpleskills.runic.trace.quality", RuneTooltips.quality(grade),
+                    (int) Math.round(accuracy * 100.0));
+            hintColor = 0xFFE2DED6;
         } else if (falterAt > 0 && now - falterAt < 900) {
             hint = Component.translatable("gui.simpleskills.runic.trace.falter");
             hintColor = RED;
@@ -437,7 +496,8 @@ public final class RuneTracingScreen extends Screen {
         if (finishedAt > 0 && !sent && now - finishedAt > 1100) {
             sent = true;
             if (ClientPlayNetworking.canSend(RunicActionPayload.TYPE)) {
-                ClientPlayNetworking.send(new RunicActionPayload(RunicActionPayload.ENGRAVE, swordSlot, position, runeInvSlot));
+                EngravingQuality grade = quality == null ? EngravingQuality.STABLE : quality;
+                ClientPlayNetworking.send(new RunicActionPayload(RunicActionPayload.ENGRAVE, grade.code(), position, runeInvSlot));
             }
             Minecraft.getInstance().gui.setScreen(parent);
         }
@@ -466,11 +526,18 @@ public final class RuneTracingScreen extends Screen {
         int n = sampleCount(strokeIndex);
         int start = progressIndex();
         int end = Math.min(n - 1, start + (int) (LOOKAHEAD / SAMPLE_STEP));
+        double moved = Double.isNaN(lastX) ? 0.0 : Math.min(25.0, Math.hypot(mx - lastX, my - lastY));
+        lastX = mx;
+        lastY = my;
         int best = -1;
-        for (int i = start; i <= end; i++) {
+        double nearest = Double.MAX_VALUE;
+        for (int i = Math.max(0, start - 3); i <= end; i++) {
             double d = Math.hypot(mx - sampleX(strokeIndex, i), my - sampleY(strokeIndex, i));
-            if (d <= FOLLOW_RADIUS) best = i;
+            nearest = Math.min(nearest, d);
+            if (i >= start && d <= followRadius) best = i;
         }
+        judge(nearest, moved, mx, my);
+        if (failedAt > 0) return;
         if (best > start) {
             int before = start;
             progress = best * SAMPLE_STEP;
@@ -481,11 +548,36 @@ public final class RuneTracingScreen extends Screen {
             return;
         }
         double away = Math.hypot(mx - sampleX(strokeIndex, start), my - sampleY(strokeIndex, start));
-        double nearest = Double.MAX_VALUE;
-        for (int i = start; i <= end; i++) {
-            nearest = Math.min(nearest, Math.hypot(mx - sampleX(strokeIndex, i), my - sampleY(strokeIndex, i)));
+        if (away > falterRadius && nearest > followRadius * 1.6) falter(mx, my);
+    }
+
+    /**
+     * Accuracy and small slips: how far the wand is from the line, weighted by how far it moved. Drifting
+     * towards the edge of the window drains a little stability; tracing cleanly again wins back what the
+     * slips took (never what a falter took).
+     */
+    private void judge(double distance, double moved, double mx, double my) {
+        if (moved <= 0.0) return;
+        deviationSum += Math.min(distance, followRadius * 1.5) / followRadius * moved;
+        tracedPixels += moved;
+        double onLine = followRadius * ON_LINE;
+        if (distance > onLine) {
+            double severity = Math.min(1.5, (distance - onLine) / Math.max(1.0, followRadius - onLine));
+            float drain = (float) (SLIP_DRAIN * moved * severity * slipLoss);
+            stability = Math.max(0.0F, stability - drain);
+            slipDrain += drain;
+            if (stability <= 0.001F) {
+                falters++;
+                failedAt = Util.getMillis();
+                tracing = false;
+                addSparks(mx, my, 16, 0xFF5040, 1.3);
+                play(SoundEvents.GLASS_BREAK, 0.8F, 0.8F);
+            }
+        } else if (distance < onLine * 0.6 && slipDrain > 0.0) {
+            double back = Math.min(slipDrain, RECOVERY * moved * recovery);
+            slipDrain -= back;
+            stability = (float) Math.min(1.0, stability + back);
         }
-        if (away > FALTER_RADIUS && nearest > FOLLOW_RADIUS * 1.6) falter(mx, my);
     }
 
     private void completeStroke() {
@@ -496,6 +588,9 @@ public final class RuneTracingScreen extends Screen {
         tracing = false;
         if (finished()) {
             finishedAt = Util.getMillis();
+            double meanDeviation = tracedPixels > 0.0 ? deviationSum / tracedPixels : 0.0;
+            accuracy = Math.max(0.0, Math.min(1.0, 1.0 - meanDeviation));
+            quality = tuning.grade(accuracy, stability, falters);
             play(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.1F, 1.0F);
             play(SoundEvents.ENCHANTMENT_TABLE_USE, 1.0F, 1.0F);
             for (int s = 0; s < strokes.size(); s++) {
@@ -509,7 +604,8 @@ public final class RuneTracingScreen extends Screen {
     private void falter(double mx, double my) {
         tracing = false;
         falterAt = Util.getMillis();
-        stability = Math.max(0.0F, stability - 0.25F);
+        falters++;
+        stability = (float) Math.max(0.0, stability - falterLoss);
         addSparks(mx, my, 16, 0xFF5040, 1.3);
         play(SoundEvents.AMETHYST_BLOCK_BREAK, 0.7F, 0.9F);
         if (stability <= 0.001F) {
@@ -525,8 +621,10 @@ public final class RuneTracingScreen extends Screen {
         if (event.button() != 0 || finished() || failedAt > 0) return super.mouseClicked(event, doubleClick);
         int idx = progressIndex();
         double d = Math.hypot(event.x() - sampleX(strokeIndex, idx), event.y() - sampleY(strokeIndex, idx));
-        if (d <= GRAB_RADIUS) {
+        if (d <= grabRadius) {
             tracing = true;
+            lastX = event.x();
+            lastY = event.y();
             play(SoundEvents.AMETHYST_BLOCK_HIT, 1.4F, 0.6F);
             addSparks(event.x(), event.y(), 8, color, 1.0);
             return true;

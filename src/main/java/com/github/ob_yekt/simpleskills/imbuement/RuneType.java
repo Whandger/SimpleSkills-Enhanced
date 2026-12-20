@@ -61,6 +61,24 @@ public enum RuneType {
     public float defaultDamage() { return damage; }
     public int defaultDurationSeconds() { return durationSeconds; }
 
+    /**
+     * How elaborate this rune's drawing is, from its power: common runes are simple, the boss runes are
+     * masterworks. {@link RunicConfig} can override it per rune.
+     */
+    public RuneComplexity defaultComplexity() {
+        return switch (this) {
+            case INFERNO_SLASH, FLAMEBURST, ICE_LANCE, VOID_SLASH, ENTANGLE, STORM_DASH -> RuneComplexity.SIMPLE;
+            case PHOENIX_STRIKE, FROST_NOVA, GLACIAL_STEP, BLINK, ARCANE_NOVA, THORN_PRISON, EARTHSHATTER, THUNDERCLAP, CHAIN_LIGHTNING -> RuneComplexity.INTERMEDIATE;
+            case METEOR_BRAND, ABSOLUTE_ZERO, GRAVITON, RIFT, NATURES_EMBRACE, OVERCHARGE -> RuneComplexity.ADVANCED;
+            case CRIMSON_HARVEST, RADIANT_JUDGMENT, SINGULARITY, SOUL_WAVE -> RuneComplexity.MASTERWORK;
+        };
+    }
+
+    /** Equipment this rune can be engraved on by default. Only swords for now. */
+    public java.util.List<RuneEquipment> defaultEquipment() {
+        return java.util.List.of(RuneEquipment.SWORDS);
+    }
+
     /** Stable id used in item ids, saved sword data, config and translations. */
     public String id() { return name().toLowerCase(Locale.ROOT); }
 

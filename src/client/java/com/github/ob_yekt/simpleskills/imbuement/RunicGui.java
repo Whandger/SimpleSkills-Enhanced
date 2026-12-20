@@ -63,9 +63,9 @@ final class RunicGui {
      * Draws a glyph with its x axis along (ax, ay) and its y axis along (bx, by), both unit vectors in
      * screen space; {@code hx}/{@code hy} are the half sizes in pixels.
      */
-    static void glyph(GuiGraphicsExtractor g, RuneFamily family, double cx, double cy, double ax, double ay,
+    static void glyph(GuiGraphicsExtractor g, RuneType type, double cx, double cy, double ax, double ay,
                       double bx, double by, double hx, double hy, double thickness, int rgb, float alpha, boolean hot) {
-        for (double[] stroke : RuneGlyphs.strokes(family)) {
+        for (double[] stroke : RuneGlyphs.strokes(type)) {
             for (int i = 0; i + 3 < stroke.length; i += 2) {
                 double x0 = cx + ax * stroke[i] * hx + bx * stroke[i + 1] * hy;
                 double y0 = cy + ay * stroke[i] * hx + by * stroke[i + 1] * hy;
@@ -84,21 +84,23 @@ final class RunicGui {
      * Neon rune as in the reference: a dark rim so the letter reads on any blade, then either light grey
      * (inactive) or a wide coloured bloom, the coloured stroke and a white-hot core (active).
      */
-    static void neonGlyph(GuiGraphicsExtractor g, RuneFamily family, double cx, double cy, double ax, double ay,
+    static void neonGlyph(GuiGraphicsExtractor g, RuneType type, double cx, double cy, double ax, double ay,
                           double bx, double by, double hx, double hy, double thickness, boolean active, float pulse) {
-        int rgb = family.color();
+        int rgb = type.family().color();
+        // Busy glyphs get thinner strokes so they stay readable at this size.
+        thickness *= RuneGlyphs.lineScale(type);
         // A soft shadow keeps the letter readable on light blades such as diamond, then the glow around it.
-        glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness + 2.0, 0x101014, active ? 0.35F : 0.5F, false);
+        glyph(g, type, cx, cy, ax, ay, bx, by, hx, hy, thickness + 2.0, 0x101014, active ? 0.35F : 0.5F, false);
         if (active) {
-            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness * 4.5, rgb, 0.12F * pulse, false);
-            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness * 2.6, rgb, 0.30F * pulse, false);
+            glyph(g, type, cx, cy, ax, ay, bx, by, hx, hy, thickness * 4.5, rgb, 0.12F * pulse, false);
+            glyph(g, type, cx, cy, ax, ay, bx, by, hx, hy, thickness * 2.6, rgb, 0.30F * pulse, false);
         }
         if (active) {
-            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness, rgb, 1.0F, false);
-            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, Math.max(1.0, thickness * 0.5), mix(rgb, 0xFFFFFF, 0.22), 1.0F, false);
+            glyph(g, type, cx, cy, ax, ay, bx, by, hx, hy, thickness, rgb, 1.0F, false);
+            glyph(g, type, cx, cy, ax, ay, bx, by, hx, hy, Math.max(1.0, thickness * 0.5), mix(rgb, 0xFFFFFF, 0.22), 1.0F, false);
         } else {
-            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, thickness, 0xBDBDC4, 1.0F, false);
-            glyph(g, family, cx, cy, ax, ay, bx, by, hx, hy, Math.max(1.0, thickness * 0.4), 0xE2E2E6, 0.7F, false);
+            glyph(g, type, cx, cy, ax, ay, bx, by, hx, hy, thickness, 0xBDBDC4, 1.0F, false);
+            glyph(g, type, cx, cy, ax, ay, bx, by, hx, hy, Math.max(1.0, thickness * 0.4), 0xE2E2E6, 0.7F, false);
         }
     }
 
@@ -172,6 +174,20 @@ final class RunicGui {
             }
             g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x40FFFFFF);
         }
+    }
+
+    /** A red button for actions that destroy something (shattering a rune). */
+    static void dangerButton(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hovered, boolean active) {
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF0C0A08);
+        if (!active) {
+            g.fill(x, y, x + w, y + h, 0xFF3A342C);
+            return;
+        }
+        for (int i = 0; i < h; i++) {
+            int c = mix(hovered ? 0xE0675A : 0xB8433A, hovered ? 0x8E2A22 : 0x6E1F19, i / (double) h);
+            g.fill(x, y + i, x + w, y + i + 1, 0xFF000000 | c);
+        }
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x50FFFFFF);
     }
 
     private static double frac(double v) {

@@ -1,6 +1,7 @@
 package com.github.ob_yekt.simpleskills.imbuement;
 
 import com.github.ob_yekt.simpleskills.Simpleskills;
+import com.github.ob_yekt.simpleskills.Skills;
 import com.github.ob_yekt.simpleskills.managers.DatabaseManager;
 import com.github.ob_yekt.simpleskills.shields.GlowstoneShields;
 import com.google.gson.JsonArray;
@@ -47,7 +48,19 @@ public final class RunicImbuement {
     /** Sword each player has resting on a Rune Table, shown to nearby players. */
     private static final Map<UUID, TableDisplay> DISPLAYS = new ConcurrentHashMap<>();
 
+    /**
+     * A tracing the player started at the Rune Table. The engraving request must answer it, which makes
+     * every engraving (and its Smithing XP) happen at most once, however many times a payload arrives.
+     */
+    private static final Map<UUID, PendingTrace> TRACES = new ConcurrentHashMap<>();
+    /** Fastest believable tracing; anything quicker is not a real drawing. */
+    private static final long MIN_TRACE_MS = 400L;
+    /** A tracing older than this is dropped. */
+    private static final long MAX_TRACE_MS = 10L * 60L * 1000L;
+
     private record TableDisplay(ServerLevel level, BlockPos pos) {}
+
+    private record PendingTrace(BlockPos table, int position, int runeSlot, RuneType rune, long startedAt) {}
     /** The 36 main inventory slots (hotbar included). */
     private static final int MAIN_INVENTORY_SLOTS = 36;
 
@@ -71,6 +84,7 @@ public final class RunicImbuement {
             SELECTION.clear();
             TABLES.clear();
             DISPLAYS.clear();
+            TRACES.clear();
             RunicAbilities.clear();
         });
 
@@ -82,7 +96,7 @@ public final class RunicImbuement {
             if (player == null) return;
             server.execute(() -> {
                 loadCooldowns(player);
-                sendState(player, null);
+                sendState(player, null, true);
             });
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -91,6 +105,7 @@ public final class RunicImbuement {
             COOLDOWNS.remove(player.getUUID());
             SELECTION.remove(player.getUUID());
             TABLES.remove(player.getUUID());
+            TRACES.remove(player.getUUID());
             hideTable(player.getUUID());
         });
 
@@ -127,6 +142,12 @@ public final class RunicImbuement {
             if (level.isClientSide()) return InteractionResult.SUCCESS;
             if (player instanceof ServerPlayer serverPlayer) activate(serverPlayer, stack);
             return InteractionResult.SUCCESS;
+        });
+
+        // Smithing changes the tracing tolerance and every rune cooldown: keep the client's copy current.
+        // (The XP listener slot is otherwise unused.)
+        com.github.ob_yekt.simpleskills.managers.XPManager.setOnXPChangeListener((player, skill) -> {
+            if (skill == Skills.SMITHING) sendState(player, null);
         });
 
         ServerTickEvents.END_SERVER_TICK.register(RunicAbilities::tick);
@@ -171,11 +192,15 @@ public final class RunicImbuement {
         if (player == null || payload == null) return;
         switch (payload.action()) {
             case RunicActionPayload.CYCLE -> cycle(player);
-            case RunicActionPayload.ENGRAVE -> engrave(player, payload.b(), payload.c());
+            case RunicActionPayload.ENGRAVE -> engrave(player, payload.a(), payload.b(), payload.c());
+            case RunicActionPayload.SHATTER -> shatter(player, payload.b());
             case RunicActionPayload.REQUEST_STATE -> sendState(player, null);
             case RunicActionPayload.TABLE_SHOW -> showTable(player, payload.b(), payload.c(), false);
-            case RunicActionPayload.TABLE_TRACE -> showTable(player, payload.b(), payload.c(), true);
-            case RunicActionPayload.TABLE_HIDE -> hideTable(player.getUUID());
+            case RunicActionPayload.TABLE_TRACE -> startTrace(player, payload.b(), payload.c());
+            case RunicActionPayload.TABLE_HIDE -> {
+                TRACES.remove(player.getUUID());
+                hideTable(player.getUUID());
+            }
             default -> { }
         }
     }
@@ -228,7 +253,9 @@ public final class RunicImbuement {
             return;
         }
 
-        double seconds = RunicConfig.ability(type).cooldownSeconds * resonance.cooldownMultiplier(type.family());
+        // One calculation for the server and the tooltips: base, Resonance, engraving quality and Smithing.
+        double seconds = RunicTuning.current().cooldownSeconds(type, SwordRunes.quality(sword, slot),
+                smithingLevel(player), SwordRunes.familyCounts(sword));
         long total = Math.max(500L, Math.round(seconds * 1000.0));
         long endsAt = now + total;
         cooldowns.put(type.id(), new long[]{endsAt, total});
@@ -310,8 +337,57 @@ public final class RunicImbuement {
         return player.position().distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
     }
 
-    private static void engrave(ServerPlayer player, int position, int runeInvSlot) {
+    /** The player starts drawing a rune: show it on the table and remember the attempt. */
+    private static void startTrace(ServerPlayer player, int position, int runeInvSlot) {
+        showTable(player, position, runeInvSlot, true);
+        RunicTableBlockEntity tableEntity = table(player);
+        if (tableEntity == null || runeInvSlot < 0 || runeInvSlot >= MAIN_INVENTORY_SLOTS) {
+            TRACES.remove(player.getUUID());
+            return;
+        }
+        RuneType rune = ImbuementItems.runeOf(player.getInventory().getItem(runeInvSlot));
+        if (rune == null || position < 0 || position >= SwordRunes.MAX_SLOTS) {
+            TRACES.remove(player.getUUID());
+            return;
+        }
+        TRACES.put(player.getUUID(), new PendingTrace(tableEntity.getBlockPos().immutable(), position, runeInvSlot,
+                rune, System.currentTimeMillis()));
+    }
+
+    public static int smithingLevel(ServerPlayer player) {
+        try {
+            return com.github.ob_yekt.simpleskills.managers.XPManager.getSkillLevel(player.getStringUUID(), Skills.SMITHING);
+        } catch (Exception e) {
+            return 1;
+        }
+    }
+
+    private static int smithingXp(ServerPlayer player) {
+        try {
+            var skills = com.github.ob_yekt.simpleskills.managers.DatabaseManager.getInstance()
+                    .getAllSkills(player.getStringUUID());
+            var data = skills.get(Skills.SMITHING.getId());
+            return data == null ? 0 : data.xp();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /**
+     * Engraves the traced rune. {@code qualityCode} is the grade of the finished tracing; a failed tracing
+     * never sends this request, so nothing is ever spent on a failure.
+     */
+    private static void engrave(ServerPlayer player, int qualityCode, int position, int runeInvSlot) {
         Inventory inventory = player.getInventory();
+        // Every engraving answers exactly one tracing: a repeated or forged request finds nothing here.
+        PendingTrace trace = TRACES.remove(player.getUUID());
+        EngravingQuality quality = EngravingQuality.byCode(qualityCode);
+        long elapsed = trace == null ? -1L : System.currentTimeMillis() - trace.startedAt();
+        if (trace == null || quality == null || trace.position() != position || trace.runeSlot() != runeInvSlot
+                || elapsed < MIN_TRACE_MS || elapsed > MAX_TRACE_MS) {
+            openScreen(player, RunicScreenPayload.STATUS_INVALID);
+            return;
+        }
         RunicTableBlockEntity tableEntity = table(player);
         if (tableEntity == null) {
             openScreen(player, RunicScreenPayload.STATUS_NO_TABLE);
@@ -332,7 +408,8 @@ public final class RunicImbuement {
         }
         ItemStack runeStack = inventory.getItem(runeInvSlot);
         RuneType type = ImbuementItems.runeOf(runeStack);
-        if (type == null) {
+        if (type == null || type != trace.rune() || !tableEntity.getBlockPos().equals(trace.table())
+                || !RunicTuning.current().canEngrave(type, RuneEquipment.of(sword))) {
             openScreen(player, RunicScreenPayload.STATUS_INVALID);
             return;
         }
@@ -344,8 +421,9 @@ public final class RunicImbuement {
             return;
         }
 
+        // Replacing destroys the old rune for good: it is overwritten, never handed back.
         boolean replacing = SwordRunes.slots(sword).get(position) != null;
-        SwordRunes.engrave(sword, position, type);
+        SwordRunes.engrave(sword, position, type, quality);
         if (!creative) runeStack.shrink(1);
         consumeLapis(inventory, lapisNeeded);
         if (levelsNeeded > 0) player.giveExperienceLevels(-levelsNeeded);
@@ -364,7 +442,49 @@ public final class RunicImbuement {
             level.sendParticles(ParticleTypes.END_ROD, x, y + 0.3, z, 18, 0.3, 0.4, 0.3, 0.06);
             RunicVfx.send(level, x, y, z, RunicVfx.ENGRAVE, type, 0, new double[]{x, y, z}, new double[0]);
         }
-        openScreen(player, replacing ? RunicScreenPayload.STATUS_REPLACED : RunicScreenPayload.STATUS_ENGRAVED);
+        // Smithing XP: rarer runes give more, scaled by how well the rune was traced. The usual XP path keeps
+        // multipliers, Ironman rules, notifications and level-up effects.
+        int gained = 0;
+        int xp = (int) Math.round(RunicConfig.smithingXp(type.rarity()) * RunicConfig.qualityXpMultiplier(quality));
+        if (RunicConfig.get().smithing.enabled && xp > 0) {
+            int before = smithingXp(player);
+            com.github.ob_yekt.simpleskills.managers.XPManager.addXPWithNotification(player, Skills.SMITHING, xp);
+            gained = Math.max(0, smithingXp(player) - before);
+        }
+        openScreen(player, replacing ? RunicScreenPayload.STATUS_REPLACED : RunicScreenPayload.STATUS_ENGRAVED,
+                quality, gained);
+        sendState(player, null);
+    }
+
+    /**
+     * Destroys the rune in {@code position} of the sword on the table for good, freeing the place. The rune
+     * never returns to the inventory, nothing is refunded and no XP is given.
+     */
+    private static void shatter(ServerPlayer player, int position) {
+        RunicTableBlockEntity tableEntity = table(player);
+        if (tableEntity == null) {
+            openScreen(player, RunicScreenPayload.STATUS_NO_TABLE);
+            return;
+        }
+        ItemStack sword = tableEntity.sword();
+        if (!SwordRunes.isEligibleSword(sword) || position < 0 || position >= SwordRunes.MAX_SLOTS
+                || SwordRunes.slots(sword).get(position) == null) {
+            openScreen(player, RunicScreenPayload.STATUS_INVALID);
+            return;
+        }
+        RuneType old = SwordRunes.shatter(sword, position);
+        tableEntity.changed();
+        BlockPos table = tableEntity.getBlockPos();
+        if (player.level() instanceof ServerLevel level && old != null) {
+            double x = table.getX() + 0.5;
+            double y = table.getY() + 1.1;
+            double z = table.getZ() + 0.5;
+            level.playSound(null, x, y, z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.BLOCKS, 1.0F, 0.7F);
+            level.playSound(null, x, y, z, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 0.7F, 0.6F);
+            level.sendParticles(ParticleTypes.SMOKE, x, y + 0.1, z, 18, 0.25, 0.1, 0.25, 0.02);
+            level.sendParticles(ParticleTypes.CRIT, x, y + 0.1, z, 24, 0.3, 0.15, 0.3, 0.25);
+        }
+        openScreen(player, RunicScreenPayload.STATUS_SHATTERED);
         sendState(player, null);
     }
 
@@ -436,10 +556,15 @@ public final class RunicImbuement {
     // ------------------------------------------------------------------ sync
 
     public static void openScreen(ServerPlayer player, int status) {
-        sendState(player, null);
+        openScreen(player, status, null, 0);
+    }
+
+    private static void openScreen(ServerPlayer player, int status, EngravingQuality quality, int xpGained) {
+        sendState(player, null, true);
         if (ServerPlayNetworking.canSend(player, RunicScreenPayload.TYPE)) {
             BlockPos table = TABLES.get(player.getUUID());
-            ServerPlayNetworking.send(player, new RunicScreenPayload(status, table == null ? BlockPos.ZERO : table));
+            ServerPlayNetworking.send(player, new RunicScreenPayload(status, table == null ? BlockPos.ZERO : table,
+                    quality == null ? 0 : quality.code(), xpGained));
         }
     }
 
@@ -455,6 +580,11 @@ public final class RunicImbuement {
 
     /** Sends slots, selection and cooldowns. {@code activated} marks the rune that was just used. */
     public static void sendState(ServerPlayer player, RuneType activated) {
+        sendState(player, activated, false);
+    }
+
+    /** As above; {@code withTuning} also sends the engraving and cooldown tuning (on join and at the table). */
+    public static void sendState(ServerPlayer player, RuneType activated, boolean withTuning) {
         if (player == null || !ServerPlayNetworking.canSend(player, RunicStatePayload.TYPE)) return;
         JsonObject root = new JsonObject();
         JsonArray slots = new JsonArray();
@@ -486,6 +616,8 @@ public final class RunicImbuement {
         cost.add(RunicConfig.get().lapisCost);
         cost.add(RunicConfig.get().xpLevelCost);
         root.add("cost", cost);
+        root.addProperty("smith", smithingLevel(player));
+        if (withTuning) root.add("tuning", RunicTuning.current().toJson());
         ServerPlayNetworking.send(player, new RunicStatePayload(root.toString()));
     }
 }
