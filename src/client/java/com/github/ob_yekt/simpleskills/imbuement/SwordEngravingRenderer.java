@@ -1,5 +1,11 @@
 package com.github.ob_yekt.simpleskills.imbuement;
 
+import com.github.ob_yekt.simpleskills.imbuement.anim.BladeTracker;
+import com.github.ob_yekt.simpleskills.imbuement.anim.FirstPersonBlade;
+import com.github.ob_yekt.simpleskills.imbuement.anim.RuneMotionClient;
+import com.github.ob_yekt.simpleskills.imbuement.anim.ThirdPersonBlade;
+import com.github.ob_yekt.simpleskills.imbuement.vfx.RuneBuffsClient;
+import com.github.ob_yekt.simpleskills.imbuement.vfx.RuneClock;
 import com.github.ob_yekt.simpleskills.prayer.PrayerVfxGeometry;
 import com.github.ob_yekt.simpleskills.runes.RuneEquipmentVfxRenderer;
 import com.github.ob_yekt.simpleskills.runes.RuneVfxPrimitives.ItemGeometryInfo;
@@ -10,27 +16,47 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.util.Util;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.ItemOwner;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
+import org.joml.Vector3f;
 
 /**
  * Draws the engraved runes on the five places along the blade, on both faces, written along the blade
  * like letters and as tall as the blade is wide. A ready rune burns in neon light in its element's
  * colour with its element's life around it (embers, snow, sparks, leaves, rays of light...). A rune on
  * cooldown, or one the sword's rarity cannot power, is engraved in light grey.
+ *
+ * <p>While its owner performs a rune technique the blade itself carries the power: it charges with the
+ * element's light during the wind-up, flashes on the strike, and under Thunder God lightning crawls along it.
  */
 public final class SwordEngravingRenderer {
     private static final Map<ItemStackRenderState, Pending> PENDING =
             Collections.synchronizedMap(new WeakHashMap<>());
 
-    /** Runes by place (null = empty), which of them are powered, and whether this is an inventory icon. */
-    private record Pending(List<RuneType> slots, boolean[] usable, boolean icon) {}
+    /**
+     * Runes by place (null = empty), which of them are powered, whether this is an inventory icon, and the
+     * light the blade carries right now (null when its owner is not using a rune).
+     */
+    private record Pending(List<RuneType> slots, boolean[] usable, boolean icon, Aura aura, int owner,
+                           ItemDisplayContext context) {}
+
+    /**
+     * The power on the blade: {@code charge} of the technique being performed (0..1, in {@code family}'s
+     * colours), {@code flash} of its strike, Thunder God's lightning and Nature's Embrace's breath.
+     */
+    private record Aura(RuneFamily family, float charge, float flash, float thunder, float embrace, double time,
+                        int seed) {}
 
     private SwordEngravingRenderer() {}
 
@@ -41,19 +67,31 @@ public final class SwordEngravingRenderer {
      * so each always passes the depth test, and the solid letter sits above all of them, so it reads on top
      * whichever pass the game draws first.
      */
-    private static final double GLOW_BASE = 0.0010;
+    private static final double GLOW_BASE = 0.0014;
     private static final double LIFT_STEP = 0.00006;
     private static final int LIFT_CAP = 120;
+    /** The blade's own light sits in a thinner band under the letters' light, with its own small steps. */
+    private static final double AURA_BASE = 0.0003;
+    private static final double AURA_STEP = 0.00002;
+    private static final int AURA_CAP = 48;
     /** Where the solid letter starts: above the highest light shape. */
     private static final double LETTER_BASE = GLOW_BASE + LIFT_STEP * LIFT_CAP + 0.0008;
     private static boolean lifting;
     private static double liftSign;
     private static int liftCount;
+    private static double liftStep = LIFT_STEP;
+    private static int liftCap = LIFT_CAP;
 
     private static void startLift(double side) {
+        startLift(side, LIFT_STEP, LIFT_CAP);
+    }
+
+    private static void startLift(double side, double step, int cap) {
         lifting = true;
         liftSign = side >= 0.0 ? 1.0 : -1.0;
         liftCount = 0;
+        liftStep = step;
+        liftCap = cap;
     }
 
     private static void stopLift() {
@@ -63,7 +101,7 @@ public final class SwordEngravingRenderer {
     /** Height above the previous light shape for the next one (0 outside the light pass). */
     private static double nextLift() {
         if (!lifting) return 0.0;
-        return liftSign * LIFT_STEP * Math.min(LIFT_CAP, liftCount++);
+        return liftSign * liftStep * Math.min(liftCap, liftCount++);
     }
 
     /** How much busier than a simple three-stroke letter this glyph is (1 for the simple runes). */
@@ -72,7 +110,8 @@ public final class SwordEngravingRenderer {
     }
 
     /** Called when the item model is resolved: remembers the runes of this sword for its render state. */
-    public static void capture(ItemStackRenderState state, ItemStack stack, ItemDisplayContext context) {
+    public static void capture(ItemStackRenderState state, ItemStack stack, ItemDisplayContext context,
+                               ItemOwner owner) {
         if (state == null) return;
         PENDING.remove(state);
         if (!SwordRunes.isEligibleSword(stack) || SwordRunes.engravedCount(stack) <= 0) return;
@@ -82,7 +121,57 @@ public final class SwordEngravingRenderer {
         // Inventory icons stay clean; the Rune Table screens draw their own big letters over the sword.
         if (context == ItemDisplayContext.GUI) return;
         boolean icon = false;
-        PENDING.put(state, new Pending(all, usable, icon));
+        LivingEntity living = owner == null ? null : owner.asLivingEntity();
+        PENDING.put(state, new Pending(all, usable, icon, aura(context, owner), living == null ? -1 : living.getId(),
+                context));
+    }
+
+    /** The light the blade carries for its owner right now, or null. Only the sword in the main hand. */
+    private static Aura aura(ItemDisplayContext context, ItemOwner owner) {
+        LivingEntity living = owner == null ? null : owner.asLivingEntity();
+        if (living == null) return null;
+        boolean right = living.getMainArm() == HumanoidArm.RIGHT;
+        boolean mainHand = switch (context) {
+            case FIRST_PERSON_RIGHT_HAND, THIRD_PERSON_RIGHT_HAND -> right;
+            case FIRST_PERSON_LEFT_HAND, THIRD_PERSON_LEFT_HAND -> !right;
+            default -> false;
+        };
+        if (!mainHand) return null;
+        int id = living.getId();
+        RuneFamily family = null;
+        float charge = 0.0F;
+        float flash = 0.0F;
+        RuneMotionClient.Active active = RuneMotionClient.get(id);
+        if (active != null) {
+            family = active.type().family();
+            double age = active.age();
+            int impact = Math.max(1, active.motion().impactTick());
+            if (age < impact) {
+                charge = (float) smoothStep(age / impact);
+            } else {
+                double after = age - impact;
+                charge = (float) Math.max(0.0, 1.0 - after / 7.0);
+                flash = (float) Math.max(0.0, 1.0 - after / 4.0);
+            }
+            // The marking stance keeps the blade charged for as long as it lasts.
+            if (active.motion() == RuneMotion.MARK_STANCE) charge = Math.max(charge, (float) Math.min(1.0, 0.55 + age / 60.0 * 0.45));
+        }
+        float thunder = 0.0F;
+        if (RuneBuffsClient.thunderGod(id)) {
+            double age = RuneBuffsClient.thunderGodAge(id);
+            double left = RuneBuffsClient.thunderGodLeft(id);
+            thunder = (float) Math.min(1.0, Math.max(0.0, age) / 3.0);
+            // In its last second the power stutters before it runs out.
+            if (left < 20.0) thunder *= (float) (0.45 + 0.55 * Math.abs(Math.sin(left * 1.9)));
+        }
+        float embrace = RuneBuffsClient.embraceAge(id) >= 0.0 ? 1.0F : 0.0F;
+        if (family == null && thunder <= 0.0F && embrace <= 0.0F) return null;
+        return new Aura(family, charge, flash, thunder, embrace, RuneClock.now(), id);
+    }
+
+    private static double smoothStep(double t) {
+        double k = Math.max(0.0, Math.min(1.0, t));
+        return k * k * (3.0 - 2.0 * k);
     }
 
     /** Called after the sword model is submitted, with the item's display transform active. */
@@ -92,12 +181,37 @@ public final class SwordEngravingRenderer {
         if (pending == null) return;
         ItemGeometryInfo info = RuneEquipmentVfxRenderer.swordGeometry(state);
         if (info == null) return;
+        track(poseStack, info, pending);
         // Solid pass (normal blending) keeps the letters readable on light blades;
         // the light pass (additive) adds the neon bloom and the element's effects.
         collector.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, vertices) ->
                 draw(pose.pose(), vertices, info, pending, false));
         collector.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vertices) ->
                 draw(pose.pose(), vertices, info, pending, true));
+    }
+
+    /**
+     * Where the blade is drawn: in a swordsman's hand seen from outside, its world position is recorded while
+     * a technique runs (the slash trails follow it); in first person at rest, its place is measured.
+     */
+    private static void track(PoseStack poseStack, ItemGeometryInfo info, Pending pending) {
+        double centerZ = (info.bounds().minZ() + info.bounds().maxZ()) * 0.5;
+        Matrix4f pose = new Matrix4f(poseStack.last().pose());
+        switch (pending.context()) {
+            case FIRST_PERSON_RIGHT_HAND, FIRST_PERSON_LEFT_HAND ->
+                    FirstPersonBlade.measure(pose, info.bladeStart(), info.bladeTip(), centerZ);
+            case THIRD_PERSON_RIGHT_HAND, THIRD_PERSON_LEFT_HAND -> {
+                ThirdPersonBlade.measure(pose, info.bladeStart(), info.bladeTip(), centerZ);
+                if (pending.aura() == null || pending.owner() < 0) return;
+                Vector3f hilt = pose.transformPosition((float) info.bladeStart().x, (float) info.bladeStart().y,
+                        (float) centerZ, new Vector3f());
+                Vector3f tip = pose.transformPosition((float) info.bladeTip().x, (float) info.bladeTip().y,
+                        (float) centerZ, new Vector3f());
+                Vec3 cam = Minecraft.getInstance().gameRenderer.mainCamera().position();
+                BladeTracker.record(pending.owner(), cam.add(hilt.x, hilt.y, hilt.z), cam.add(tip.x, tip.y, tip.z));
+            }
+            default -> { }
+        }
     }
 
     /** Fraction of the blade (from the hilt) at the middle of each of the five places. */
@@ -207,6 +321,112 @@ public final class SwordEngravingRenderer {
                 }
                 stopLift();
             }
+        }
+        if (glowPass && pending.aura() != null) {
+            for (double side : new double[]{face, -face}) {
+                drawAura(matrix, out, pending.aura(), start, tip, centerZ + side + Math.copySign(AURA_BASE, side),
+                        side, halfWide);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ the blade's own light
+
+    private static void drawAura(Matrix4fc m, VertexConsumer out, Aura aura, Vec3 start, Vec3 tip, double z,
+                                 double side, double halfWide) {
+        Vec3 axis = new Vec3(tip.x - start.x, tip.y - start.y, 0.0);
+        double length = axis.length();
+        if (length < 1.0E-4) return;
+        Vec3 dir = axis.scale(1.0 / length);
+        Vec3 across = new Vec3(-dir.y, dir.x, 0.0);
+        Vec3 s = new Vec3(start.x, start.y, z);
+        Vec3 t = new Vec3(tip.x, tip.y, z);
+        double blade = Math.max(0.035, halfWide * 1.4);
+        startLift(side, AURA_STEP, AURA_CAP);
+        if (aura.family() != null && (aura.charge() > 0.01F || aura.flash() > 0.01F)) {
+            int col = aura.family().color();
+            int core = aura.family().core();
+            float r = ((col >> 16) & 0xFF) / 255.0F;
+            float g = ((col >> 8) & 0xFF) / 255.0F;
+            float b = (col & 0xFF) / 255.0F;
+            float cr = ((core >> 16) & 0xFF) / 255.0F;
+            float cg = ((core >> 8) & 0xFF) / 255.0F;
+            float cb = (core & 0xFF) / 255.0F;
+            float charge = aura.charge();
+            // The light climbs from the guard to the tip as the technique winds up.
+            double fill = 0.25 + 0.75 * charge;
+            int pieces = 8;
+            for (int i = 0; i < pieces; i++) {
+                double u0 = i / (double) pieces;
+                double u1 = (i + 1) / (double) pieces;
+                if (u0 > fill) break;
+                float k = (float) Math.min(1.0, (fill - u0) / 0.2) * charge;
+                Vec3 a = s.add(axis.scale(u0));
+                Vec3 e = s.add(axis.scale(Math.min(u1, fill)));
+                strip(m, out, a, e, blade * (2.6 + 1.6 * charge), r, g, b, k * 0.22F, i == 0, false);
+                strip(m, out, a, e, blade * 1.2, r, g, b, k * 0.45F, i == 0, false);
+                strip(m, out, a, e, blade * 0.35, cr, cg, cb, k * 0.9F, i == 0, false);
+            }
+            Vec3 front = s.add(axis.scale(fill));
+            glowDisc(m, out, front, 0.0, blade * (1.6 + 1.4 * charge), r, g, b, charge * 0.6F);
+            if (charge > 0.6F) glowDisc(m, out, t, 0.0, blade * 2.4 * charge, cr, cg, cb, (charge - 0.6F) * 1.6F);
+            if (aura.family() == RuneFamily.LIGHTNING) arcs(m, out, aura, s, axis, across, length, blade, charge);
+            float flash = aura.flash();
+            if (flash > 0.01F) {
+                strip(m, out, s, t, blade * 4.0, 1.0F, 1.0F, 1.0F, flash * 0.35F);
+                strip(m, out, s, t, blade * 1.2, 1.0F, 1.0F, 1.0F, flash * 0.9F);
+                glowDisc(m, out, t, 0.0, blade * 4.5 * flash + blade, cr, cg, cb, flash);
+            }
+        }
+        if (aura.thunder() > 0.01F) {
+            float k = aura.thunder();
+            double pulse = 0.75 + 0.25 * Math.sin(aura.time() * 2.3);
+            strip(m, out, s, t, blade * 3.2, 1.0F, 0.91F, 0.35F, k * 0.18F * (float) pulse);
+            strip(m, out, s, t, blade * 0.9, 1.0F, 0.96F, 0.7F, k * 0.5F);
+            arcs(m, out, aura, s, axis, across, length, blade, k);
+            glowDisc(m, out, t, 0.0, blade * (1.6 + 0.6 * pulse), 1.0F, 0.97F, 0.75F, k * 0.8F);
+        }
+        if (aura.embrace() > 0.01F) {
+            double breath = 0.5 + 0.5 * Math.sin(aura.time() * 0.25);
+            strip(m, out, s, t, blade * 2.4, 0.44F, 0.83F, 0.35F, 0.16F + 0.12F * (float) breath);
+            for (int i = 0; i < 3; i++) {
+                double u = frac(aura.time() * 0.02 + i / 3.0);
+                Vec3 p = s.add(axis.scale(u)).add(across.scale(Math.sin(aura.time() * 0.3 + i * 2.0) * blade * 1.4));
+                leaf(m, out, p, dir, across, blade * 0.9, aura.time() * 0.2 + i, 0.55F, 0.92F, 0.38F,
+                        (float) Math.sin(u * Math.PI) * 0.9F);
+            }
+        }
+        stopLift();
+    }
+
+    /** Lightning crawling along the blade: two jagged arcs and a few that leap off its edges. */
+    private static void arcs(Matrix4fc m, VertexConsumer out, Aura aura, Vec3 s, Vec3 axis, Vec3 across,
+                             double length, double blade, float strength) {
+        if (strength <= 0.01F) return;
+        int flicker = (int) Math.floor(aura.time() * 2.5);
+        for (int arc = 0; arc < 2; arc++) {
+            int seed = aura.seed() * 31 + flicker * 7 + arc * 101;
+            Vec3 prev = s.add(across.scale((hash(seed, 0) - 0.5) * blade));
+            int segs = 7;
+            for (int i = 1; i <= segs; i++) {
+                double u = i / (double) segs;
+                double off = i == segs ? 0.0 : (hash(seed, i) - 0.5) * blade * 2.2;
+                Vec3 next = s.add(axis.scale(u)).add(across.scale(off));
+                strip(m, out, prev, next, blade * 0.9, 1.0F, 0.88F, 0.3F, strength * 0.35F);
+                strip(m, out, prev, next, blade * 0.28, 1.0F, 1.0F, 0.95F, strength);
+                prev = next;
+            }
+        }
+        for (int j = 0; j < 3; j++) {
+            int seed = aura.seed() * 17 + flicker * 13 + j * 53;
+            if (hash(seed, 9) < 0.35) continue;
+            double u = 0.15 + 0.8 * hash(seed, 1);
+            double sign = hash(seed, 2) > 0.5 ? 1.0 : -1.0;
+            Vec3 base = s.add(axis.scale(u)).add(across.scale(sign * blade * 0.5));
+            Vec3 mid = base.add(across.scale(sign * blade * (1.2 + hash(seed, 3)))).add(axis.scale((hash(seed, 4) - 0.5) * 0.08 * length));
+            Vec3 end = mid.add(across.scale(sign * blade * (0.8 + hash(seed, 5)))).add(axis.scale((hash(seed, 6) - 0.5) * 0.1 * length));
+            strip(m, out, base, mid, blade * 0.22, 1.0F, 0.98F, 0.85F, strength * 0.9F);
+            strip(m, out, mid, end, blade * 0.16, 1.0F, 0.92F, 0.5F, strength * 0.7F);
         }
     }
 

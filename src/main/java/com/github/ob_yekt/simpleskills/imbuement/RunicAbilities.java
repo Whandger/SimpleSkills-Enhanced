@@ -1,5 +1,7 @@
 package com.github.ob_yekt.simpleskills.imbuement;
 
+import com.github.ob_yekt.simpleskills.DefenseCombat;
+import com.github.ob_yekt.simpleskills.SimpleSkillsSounds;
 import com.github.ob_yekt.simpleskills.Slaying;
 import com.github.ob_yekt.simpleskills.prayer.PrayerManager;
 import com.github.ob_yekt.simpleskills.summoning.ShadowTier;
@@ -7,51 +9,58 @@ import com.github.ob_yekt.simpleskills.summoning.SummoningTags;
 import com.github.ob_yekt.simpleskills.summoning.WorldMobScaling;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ColorParticleOption;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Server-authoritative rune abilities. Damage goes through the Prayer damage path, so magic defenses,
- * boss resistances and friendly-fire rules apply exactly as they do for spells. Entity searches happen
- * once per cast or once every few ticks for lingering effects, never every tick for every player.
+ * Server-authoritative rune abilities. Every rune is a sword technique: the caster first performs the
+ * rune's {@link RuneMotion} (sent to every nearby client so they see the swing, thrust or strike), and the
+ * power is released when that motion lands. Damage goes through the Prayer damage path, so magic
+ * defenses, boss resistances and friendly-fire rules apply exactly as they do for spells. Entity searches
+ * happen once per cast or once every few ticks for lingering effects, never every tick for every player.
  */
 public final class RunicAbilities {
     private static final List<Task> TASKS = new ArrayList<>();
+    /** Game time until which a player is busy with a rune technique and cannot start another one. */
+    private static final Map<UUID, Long> CASTING_UNTIL = new HashMap<>();
+    /** Game time until which an entity shrugs off hard control (roots, freezes, stuns) after one ended. */
+    private static final Map<UUID, Long> CONTROL_IMMUNE_UNTIL = new HashMap<>();
+    /** How long, after a root, freeze or stun ends, the same target only gets a light slow from new ones. */
+    private static final int CONTROL_IMMUNITY_TICKS = 40;
 
     private RunicAbilities() {}
 
     static void clear() {
         TASKS.clear();
+        CASTING_UNTIL.clear();
+        CONTROL_IMMUNE_UNTIL.clear();
+        LAST_GOD_SLASH.clear();
+        RunicLightningState.clear();
     }
 
     // ------------------------------------------------------------------ resonance
@@ -100,11 +109,6 @@ public final class RunicAbilities {
             if (!enabled() || family != RuneFamily.LIGHTNING) return 0;
             return Math.max(0, Math.min(3, RunicConfig.get().resonance.lightningExtraChainsPerExtraRune * extra(family)));
         }
-
-        public double cooldownMultiplier(RuneFamily family) {
-            if (!enabled() || family != RuneFamily.ARCANE || counts.getOrDefault(family, 0) < 3) return 1.0;
-            return 1.0 - capped(RunicConfig.get().resonance.arcaneCooldownReductionAtThree);
-        }
     }
 
     public static Resonance resonance(Map<RuneFamily, Integer> counts) {
@@ -113,15 +117,60 @@ public final class RunicAbilities {
 
     // ------------------------------------------------------------------ entry point
 
-    /** Casts the rune. Returns false when nothing happened (no cooldown is started then). */
+    /** True while the player is still in the windup or the strike of a rune technique. */
+    public static boolean isCasting(ServerPlayer player) {
+        Long until = CASTING_UNTIL.get(player.getUUID());
+        return until != null && until > player.level().getGameTime();
+    }
+
+    /**
+     * Starts the rune: the sword technique begins at once on every client and the power is released when
+     * it lands. Returns false when nothing happened (no cooldown is started then): the caster is still in
+     * another technique, Blink has nowhere safe to go or Chain Lightning has nothing to strike.
+     */
     public static boolean cast(ServerPlayer player, RuneType type, Resonance res) {
         if (!(player.level() instanceof ServerLevel level) || !player.isAlive()) return false;
+        if (isCasting(player)) return false;
         Context c = new Context(player, level, type, res);
-        return switch (type) {
-            case INFERNO_SLASH -> infernoSlash(c);
-            case FLAMEBURST -> flameburst(c);
+        if (!canRelease(c)) return false;
+        RuneMotion motion = type.motion();
+        CASTING_UNTIL.put(player.getUUID(), level.getGameTime() + motion.lockTicks());
+        RunicVfx.sendMotion(player, type, motion);
+        int delay = motion.impactTick();
+        schedule(new Task(c, delay + 1) {
+            @Override void step(int age) {
+                if (age < delay) return;
+                finish();
+                if (c.player.isAlive()) release(c);
+            }
+        });
+        return true;
+    }
+
+    /** Checks that need an answer before the cooldown starts. */
+    private static boolean canRelease(Context c) {
+        return switch (c.type) {
+            case BLINK -> {
+                if (blinkDestination(c) != null) yield true;
+                c.player.sendSystemMessage(Component.translatable("message.simpleskills.runic.blink_blocked"), true);
+                yield false;
+            }
+            case OVERCHARGE -> {
+                if (!RunicLightningState.thunderGodRunning(c.player)) yield true;
+                c.player.sendSystemMessage(Component.translatable("message.simpleskills.runic.thunder_god_active"), true);
+                yield false;
+            }
+            default -> true;
+        };
+    }
+
+    /** The moment the technique lands. */
+    private static void release(Context c) {
+        switch (c.type) {
+            case INFERNO_SLASH -> infernalStrike(c);
+            case FLAMEBURST -> blazingExplosion(c);
             case PHOENIX_STRIKE -> phoenixStrike(c);
-            case METEOR_BRAND -> meteorBrand(c);
+            case METEOR_BRAND -> meteorMark(c);
             case ICE_LANCE -> iceLance(c);
             case FROST_NOVA -> frostNova(c);
             case GLACIAL_STEP -> glacialStep(c);
@@ -133,20 +182,20 @@ public final class RunicAbilities {
             case RIFT -> rift(c);
             case ENTANGLE -> entangle(c);
             case THORN_PRISON -> thornPrison(c);
-            case EARTHSHATTER -> earthshatter(c);
+            case EARTHSHATTER -> earthRend(c);
             case NATURES_EMBRACE -> naturesEmbrace(c);
-            case STORM_DASH -> stormDash(c);
+            case STORM_DASH -> flashStrike(c);
             case THUNDERCLAP -> thunderclap(c);
-            case CHAIN_LIGHTNING -> chainLightning(c);
-            case OVERCHARGE -> overcharge(c);
+            case CHAIN_LIGHTNING -> thunderExecution(c);
+            case OVERCHARGE -> thunderGod(c);
             case CRIMSON_HARVEST -> crimsonHarvest(c);
             case RADIANT_JUDGMENT -> radiantJudgment(c);
             case SINGULARITY -> singularity(c);
             case SOUL_WAVE -> soulWave(c);
-        };
+        }
     }
 
-    /** Per-cast values. */
+    /** Per-cast values. Positions are read live, so a power leaves from where the caster is when it lands. */
     private static final class Context {
         final ServerPlayer player;
         final ServerLevel level;
@@ -171,103 +220,111 @@ public final class RunicAbilities {
 
         Vec3 chest() { return player.position().add(0.0, player.getBbHeight() * 0.6, 0.0); }
 
+        Vec3 look() { return player.getLookAngle(); }
+
         Vec3 flatLook() {
             Vec3 look = player.getLookAngle();
             Vec3 flat = new Vec3(look.x, 0.0, look.z);
             return flat.lengthSqr() < 1.0E-4 ? new Vec3(0.0, 0.0, 1.0) : flat.normalize();
         }
+
+        /** Where the point of the sword is, roughly, when the arm is stretched forward. */
+        Vec3 bladeTip() { return chest().add(look().scale(1.1)); }
     }
 
     // ------------------------------------------------------------------ fire
 
-    private static boolean infernoSlash(Context c) {
+    /** Infernal Strike: the diagonal slash ends on the ground and a wave of fire runs on from there. */
+    private static void infernalStrike(Context c) {
         Vec3 dir = c.flatLook();
-        Vec3 start = c.player.position().add(0.0, 0.2, 0.0);
-        double length = clipLength(c, start.add(0.0, 0.5, 0.0), dir, 11.0);
+        Vec3 contact = groundAhead(c, 1.6);
+        double length = clipLength(c, contact.add(0.0, 0.5, 0.0), dir, 11.0);
         Set<UUID> hit = new HashSet<>();
-        sound(c, SoundEvents.FLINTANDSTEEL_USE, 1.0F, 0.8F);
-        vfx(c, 0, -1, new double[]{length}, start, start.add(dir.scale(length)));
-        schedule(new Task(c, 11) {
+        sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 0.7F);
+        sound(c, SoundEvents.FIRECHARGE_USE, 0.9F, 0.8F);
+        vfx(c, 0, -1, new double[]{length}, contact, contact.add(dir.scale(length)));
+        int ticks = (int) Math.ceil(length) + 1;
+        schedule(new Task(c, ticks) {
             @Override void step(int age) {
-                double from = Math.min(length, age);
+                double from = Math.max(0.0, age - 0.5);
                 double to = Math.min(length, age + 1.0);
                 if (from >= length) { finish(); return; }
-                Vec3 a = start.add(dir.scale(from));
-                Vec3 b = start.add(dir.scale(to));
-                line(c.level, ParticleTypes.FLAME, a, b, 6, 0.35, 0.15);
-                line(c.level, ParticleTypes.LAVA, a, b, 1, 0.3, 0.1);
-                for (LivingEntity e : enemiesOnSegment(c, a.add(0, 0.6, 0), b.add(0, 0.6, 0), 1.3)) {
+                Vec3 a = contact.add(dir.scale(from)).add(0.0, 0.6, 0.0);
+                Vec3 b = contact.add(dir.scale(to)).add(0.0, 0.6, 0.0);
+                for (LivingEntity e : enemiesOnSegment(c, a, b, 1.3)) {
                     if (hit.add(e.getUUID()) && damage(c, e, c.damage)) e.igniteForSeconds(4.0F);
+                }
+                if (age % 3 == 0) {
+                    Vec3 p = contact.add(dir.scale(to));
+                    c.level.playSound(null, p.x, p.y, p.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 0.35F, 1.2F);
                 }
             }
         });
-        return true;
     }
 
-    private static boolean flameburst(Context c) {
-        Vec3 center = c.player.position().add(0.0, 0.8, 0.0);
-        ring(c.level, ParticleTypes.FLAME, center, 4.5, 48, 0.05);
-        vfx(c, 0, -1, new double[]{5.0}, c.player.position());
-        ring(c.level, ParticleTypes.SMALL_FLAME, center, 2.5, 24, 0.05);
-        c.level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z, 2, 0.6, 0.3, 0.6, 0.0);
+    /** Blazing Explosion: the blade strikes the ground and the fire bursts out all around the caster. */
+    private static void blazingExplosion(Context c) {
+        Vec3 feet = c.player.position();
+        Vec3 contact = groundAhead(c, 1.5);
+        Vec3 center = feet.add(0.0, 0.8, 0.0);
+        double radius = 5.0;
+        vfx(c, 0, -1, new double[]{radius}, feet, contact);
+        sound(c, SoundEvents.MACE_SMASH_GROUND, 1.0F, 0.9F);
         c.level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(),
-                SoundSource.PLAYERS, 0.8F, 1.3F);
-        for (LivingEntity e : enemiesAround(c, center, 5.0)) {
+                SoundSource.PLAYERS, 0.7F, 1.3F);
+        for (LivingEntity e : enemiesAround(c, center, radius)) {
             if (damage(c, e, c.damage)) {
                 e.igniteForSeconds(Math.max(1, c.duration / 20));
                 push(e, center, 0.6, 0.25);
             }
         }
-        return true;
     }
 
-    private static boolean phoenixStrike(Context c) {
+    /** Phoenix Strike: a step in with a burning strike; part of the damage dealt returns as health. */
+    private static void phoenixStrike(Context c) {
+        lunge(c.player, c.flatLook(), 0.75);
         Vec3 origin = c.chest();
-        Vec3 look = c.player.getLookAngle();
-        vfx(c, 0, c.player.getId(), new double[]{6.0}, origin, origin.add(look.scale(6.0)));
+        Vec3 look = c.look();
+        double range = 6.0;
         float dealt = 0.0F;
-        for (LivingEntity e : enemiesInCone(c, origin, look, 6.0, 0.5)) {
+        for (LivingEntity e : enemiesInCone(c, origin, look, range, 0.5)) {
             float before = e.getHealth();
             if (damage(c, e, c.damage)) {
                 dealt += Math.max(0.0F, before - e.getHealth());
                 e.igniteForSeconds(Math.max(1, c.duration / 20));
             }
         }
-        cone(c.level, ParticleTypes.FLAME, origin, look, 6.0, 40);
-        c.level.sendParticles(ParticleTypes.FIREWORK, origin.x, origin.y, origin.z, 20, 0.6, 0.6, 0.6, 0.15);
-        sound(c, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.0F, 0.7F);
         float heal = Math.min(8.0F, dealt * 0.3F);
-        if (heal > 0.0F) {
-            c.player.heal(heal);
-            c.level.sendParticles(ParticleTypes.HEART, c.player.getX(), c.player.getY() + 2.0, c.player.getZ(),
-                    3, 0.3, 0.2, 0.3, 0.0);
-        }
-        return true;
+        if (heal > 0.0F) c.player.heal(heal);
+        vfx(c, 0, c.player.getId(), new double[]{range, heal}, origin, origin.add(look.scale(range)));
+        sound(c, SoundEvents.PLAYER_ATTACK_STRONG, 1.0F, 0.8F);
+        sound(c, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.0F, 0.7F);
     }
 
-    private static boolean meteorBrand(Context c) {
+    /**
+     * Meteor Mark: the rising slash ends pointing at the sky; a streak of fire leaves the blade, the aimed
+     * ground is marked and a small meteor falls onto the mark.
+     */
+    private static void meteorMark(Context c) {
         Vec3 target = groundBelow(c, aimPoint(c, 24.0));
         Vec3 sky = target.add(0.0, 16.0, 0.0);
-        vfx(c, 0, -1, new double[]{4.0}, target, sky);
-        sound(c, SoundEvents.FLINTANDSTEEL_USE, 0.9F, 0.5F);
-        schedule(new Task(c, 32) {
+        double radius = 4.0;
+        int markTicks = 16;
+        int fallTicks = 14;
+        vfx(c, 0, -1, new double[]{radius, markTicks, fallTicks}, target, sky, c.chest().add(0.0, 1.4, 0.0));
+        sound(c, SoundEvents.BLAZE_SHOOT, 0.9F, 0.6F);
+        c.level.playSound(null, target.x, target.y, target.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.0F, 0.6F);
+        schedule(new Task(c, markTicks + fallTicks + 1) {
             @Override void step(int age) {
-                if (age < 16) {
-                    if (age % 3 == 0) ring(c.level, dust(RuneFamily.FIRE.color(), 1.4F), target.add(0, 0.15, 0), 3.5, 24, 0.0);
-                    return;
+                if (age == markTicks) {
+                    c.level.playSound(null, sky.x, sky.y - 4.0, sky.z, SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.2F, 0.5F);
                 }
-                if (age < 30) {
-                    double t = (age - 16) / 14.0;
-                    Vec3 p = sky.add(target.subtract(sky).scale(t));
-                    c.level.sendParticles(ParticleTypes.FLAME, p.x, p.y, p.z, 14, 0.35, 0.35, 0.35, 0.02);
-                    c.level.sendParticles(ParticleTypes.LARGE_SMOKE, p.x, p.y + 0.6, p.z, 4, 0.3, 0.3, 0.3, 0.01);
-                    return;
-                }
-                c.level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, target.x, target.y + 0.5, target.z, 1, 0, 0, 0, 0);
-                ring(c.level, ParticleTypes.FLAME, target.add(0, 0.3, 0), 4.0, 40, 0.08);
+                if (age < markTicks + fallTicks) return;
                 c.level.playSound(null, target.x, target.y, target.z, SoundEvents.GENERIC_EXPLODE.value(),
                         SoundSource.PLAYERS, 1.4F, 0.8F);
-                for (LivingEntity e : enemiesAround(c, target, 4.0)) {
+                c.level.playSound(null, target.x, target.y, target.z, SoundEvents.MACE_SMASH_GROUND_HEAVY,
+                        SoundSource.PLAYERS, 1.0F, 0.7F);
+                for (LivingEntity e : enemiesAround(c, target.add(0.0, 0.5, 0.0), radius)) {
                     if (damage(c, e, c.damage)) {
                         e.igniteForSeconds(Math.max(1, c.duration / 20));
                         push(e, target, 0.7, 0.4);
@@ -276,57 +333,67 @@ public final class RunicAbilities {
                 finish();
             }
         });
-        return true;
     }
 
     // ------------------------------------------------------------------ frost
 
-    private static boolean iceLance(Context c) {
-        Vec3 start = c.player.getEyePosition();
-        Vec3 look = c.player.getLookAngle();
+    /** Ice Lance: the thrust launches a lance of ice from the point of the blade; it pierces and slows. */
+    private static void iceLance(Context c) {
+        Vec3 look = c.look();
+        Vec3 start = c.player.getEyePosition().add(look.scale(0.9)).add(0.0, -0.25, 0.0);
         double length = clipLength(c, start, look, 20.0);
         Vec3 end = start.add(look.scale(length));
+        int travel = 4;
         int pierce = 4;
         int slowTicks = (int) Math.round(60 * c.res.durationMultiplier(RuneFamily.FROST));
         List<LivingEntity> targets = enemiesOnSegment(c, start, end, 0.5);
-        targets.sort((a, b) -> Double.compare(a.distanceToSqr(c.player), b.distanceToSqr(c.player)));
-        List<Vec3> lancePoints = new ArrayList<>();
-        lancePoints.add(start.add(0.0, -0.25, 0.0));
-        lancePoints.add(end);
+        targets.sort((a, b) -> Double.compare(a.distanceToSqr(start), b.distanceToSqr(start)));
+        List<Vec3> points = new ArrayList<>();
+        points.add(start);
+        points.add(end);
+        List<LivingEntity> pierced = new ArrayList<>();
         for (int i = 0; i < targets.size() && i < pierce; i++) {
-            LivingEntity e = targets.get(i);
-            if (damage(c, e, c.damage)) effect(e, MobEffects.SLOWNESS, slowTicks, 1);
-            lancePoints.add(e.getBoundingBox().getCenter());
+            pierced.add(targets.get(i));
+            points.add(targets.get(i).getBoundingBox().getCenter());
         }
-        vfx(c, 0, -1, new double[]{length}, lancePoints.toArray(new Vec3[0]));
-        sound(c, SoundEvents.GLASS_BREAK, 0.8F, 1.6F);
-        schedule(new Task(c, 4) {
+        vfx(c, 0, -1, new double[]{length, travel}, points.toArray(new Vec3[0]));
+        sound(c, SoundEvents.TRIDENT_THROW.value(), 1.0F, 1.5F);
+        Set<UUID> hit = new HashSet<>();
+        schedule(new Task(c, travel + 1) {
             @Override void step(int age) {
-                double from = length * age / 4.0;
-                double to = length * (age + 1) / 4.0;
-                line(c.level, ParticleTypes.SNOWFLAKE, start.add(look.scale(from)), start.add(look.scale(to)), 8, 0.05, 0.0);
-                line(c.level, dust(RuneFamily.FROST.color(), 1.0F), start.add(look.scale(from)), start.add(look.scale(to)), 4, 0.03, 0.0);
+                double reach = length * (age + 1) / (double) travel;
+                for (LivingEntity e : pierced) {
+                    if (hit.contains(e.getUUID()) || !e.isAlive()) continue;
+                    if (e.getBoundingBox().getCenter().distanceTo(start) > reach + 0.6) continue;
+                    hit.add(e.getUUID());
+                    if (damage(c, e, c.damage)) effect(e, MobEffects.SLOWNESS, resisted(e, slowTicks), 1);
+                    c.level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.GLASS_BREAK,
+                            SoundSource.PLAYERS, 0.6F, 1.6F);
+                }
+                if (age >= travel) finish();
             }
         });
-        return true;
     }
 
-    private static boolean frostNova(Context c) {
-        Vec3 center = c.player.position().add(0.0, 0.6, 0.0);
-        ring(c.level, ParticleTypes.SNOWFLAKE, center, 4.5, 56, 0.08);
-        vfx(c, 0, -1, new double[]{5.0}, c.player.position());
-        c.level.sendParticles(ParticleTypes.CLOUD, center.x, center.y, center.z, 24, 2.0, 0.3, 2.0, 0.02);
+    /** Frost Nova: a reverse-grip stab into the ground at the feet and the ice bursts out around the caster. */
+    private static void frostNova(Context c) {
+        Vec3 feet = c.player.position();
+        Vec3 center = feet.add(0.0, 0.6, 0.0);
+        double radius = 5.0;
+        vfx(c, 0, -1, new double[]{radius}, feet, groundAhead(c, 0.45));
+        sound(c, SoundEvents.MACE_SMASH_GROUND, 0.8F, 1.2F);
         sound(c, SoundEvents.GLASS_BREAK, 1.0F, 0.7F);
-        for (LivingEntity e : enemiesAround(c, center, 5.0)) {
+        for (LivingEntity e : enemiesAround(c, center, radius)) {
             if (damage(c, e, c.damage)) effect(e, MobEffects.SLOWNESS, resisted(e, c.duration), 2);
         }
-        return true;
     }
 
-    private static boolean glacialStep(Context c) {
-        Vec3 dir = movementDirection(c);
+    /** Glacial Step: a dash forward with the blade wrapped in ice, leaving a freezing trail. */
+    private static void glacialStep(Context c) {
+        Vec3 dir = c.flatLook();
         dash(c.player, dir, 1.6, 0.12);
-        sound(c, SoundEvents.GLASS_BREAK, 0.6F, 1.8F);
+        sound(c, SoundEvents.BREEZE_JUMP, 0.9F, 1.4F);
+        sound(c, SoundEvents.GLASS_BREAK, 0.5F, 1.8F);
         List<Vec3> trail = new ArrayList<>();
         Set<UUID> hit = new HashSet<>();
         int trailTicks = Math.max(20, c.duration);
@@ -335,442 +402,684 @@ public final class RunicAbilities {
             @Override void step(int age) {
                 if (age < 10) {
                     trail.add(c.player.position());
-                    c.level.sendParticles(ParticleTypes.SNOWFLAKE, c.player.getX(), c.player.getY() + 0.2,
-                            c.player.getZ(), 6, 0.3, 0.1, 0.3, 0.01);
                     c.player.resetFallDistance();
                 }
                 if (age % 5 != 0 || trail.isEmpty()) return;
-                for (Vec3 p : trail) {
-                    c.level.sendParticles(dust(RuneFamily.FROST.color(), 1.2F), p.x, p.y + 0.1, p.z, 2, 0.4, 0.05, 0.4, 0.0);
-                }
                 for (LivingEntity e : enemiesNearPoints(c, trail, 1.4)) {
                     effect(e, MobEffects.SLOWNESS, resisted(e, 50), 2);
                     if (hit.add(e.getUUID())) damage(c, e, c.damage);
                 }
             }
         });
-        return true;
     }
 
-    private static boolean absoluteZero(Context c) {
-        Vec3 center = c.player.position().add(0.0, 0.8, 0.0);
-        boolean any = false;
-        List<Vec3> frozen = new ArrayList<>();
-        List<Double> extra = new ArrayList<>();
-        extra.add(6.0);
-        extra.add((double) c.duration);
-        frozen.add(c.player.position());
-        for (LivingEntity e : enemiesAround(c, center, 6.0)) {
-            if (frozen.size() < 24) {
-                frozen.add(e.position());
-                extra.add((double) e.getBbWidth());
-                extra.add((double) e.getBbHeight());
-            }
-            int ticks = resisted(e, c.duration);
-            boolean strong = isBoss(e);
-            effect(e, MobEffects.SLOWNESS, ticks, strong ? 2 : 9);
-            e.setTicksFrozen(Math.max(e.getTicksFrozen(), e.getTicksRequiredToFreeze() + ticks * 2));
-            if (!strong) e.setDeltaMovement(0.0, Math.min(0.0, e.getDeltaMovement().y), 0.0);
-            damage(c, e, c.damage);
-            c.level.sendParticles(ParticleTypes.SNOWFLAKE, e.getX(), e.getY() + e.getBbHeight() * 0.5, e.getZ(),
-                    14, 0.4, 0.6, 0.4, 0.01);
-            any = true;
+    /**
+     * Absolute Zero: the sword is driven into the ground and a wave of extreme cold runs out from it,
+     * freezing what it reaches. Bosses and elites resist the freeze.
+     */
+    private static void absoluteZero(Context c) {
+        Vec3 plant = groundAhead(c, 1.4);
+        double radius = 6.0;
+        int wave = 8;
+        Vec3 center = plant.add(0.0, 0.8, 0.0);
+        List<Vec3> points = new ArrayList<>();
+        List<Double> params = new ArrayList<>();
+        params.add(radius);
+        params.add((double) c.duration);
+        params.add((double) wave);
+        points.add(plant);
+        for (LivingEntity e : enemiesAround(c, center, radius + 1.0)) {
+            if (points.size() >= 24) break;
+            double dist = Math.min(radius, horizontalDistance(e.position(), plant));
+            points.add(e.position());
+            params.add((double) e.getBbWidth());
+            params.add((double) e.getBbHeight());
+            params.add(Math.floor(dist / radius * wave));
         }
-        ring(c.level, ParticleTypes.SNOWFLAKE, center, 6.0, 64, 0.02);
-        ring(c.level, dust(0xDFF6FF, 1.6F), center.add(0, -0.6, 0), 5.0, 40, 0.0);
-        vfx(c, 0, -1, toArray(extra), frozen.toArray(new Vec3[0]));
+        vfx(c, 0, -1, toArray(params), points.toArray(new Vec3[0]));
+        sound(c, SoundEvents.MACE_SMASH_GROUND_HEAVY, 0.9F, 1.1F);
         sound(c, SoundEvents.GLASS_BREAK, 1.2F, 0.5F);
-        return any || true;
+        Set<UUID> frozen = new HashSet<>();
+        schedule(new Task(c, wave + 1) {
+            @Override void step(int age) {
+                double reach = radius * Math.min(1.0, (age + 1) / (double) wave);
+                for (LivingEntity e : enemiesAround(c, center, radius + 1.0)) {
+                    if (frozen.contains(e.getUUID()) || horizontalDistance(e.position(), plant) > reach) continue;
+                    frozen.add(e.getUUID());
+                    int ticks = hardControl(c, e, c.duration, true);
+                    if (ticks > 0) e.setTicksFrozen(Math.max(e.getTicksFrozen(), e.getTicksRequiredToFreeze() + ticks * 2));
+                    damage(c, e, c.damage);
+                }
+            }
+        });
     }
 
     // ------------------------------------------------------------------ arcane
 
-    private static boolean voidSlash(Context c) {
-        Vec3 start = c.chest();
+    /** Void Slash: the horizontal slash leaves the blade as a crescent of purple energy. */
+    private static void voidSlash(Context c) {
         Vec3 dir = c.flatLook();
+        Vec3 start = c.chest().add(dir.scale(0.6));
         double length = clipLength(c, start, dir, 12.0);
         Set<UUID> hit = new HashSet<>();
         sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 0.6F);
+        sound(c, SoundEvents.ILLUSIONER_MIRROR_MOVE, 0.8F, 1.2F);
         vfx(c, 0, -1, new double[]{length}, start, start.add(dir.scale(length)));
         schedule(new Task(c, 6) {
             @Override void step(int age) {
-                double from = length * age / 6.0;
-                double to = length * (age + 1) / 6.0;
-                Vec3 a = start.add(dir.scale(from));
-                Vec3 b = start.add(dir.scale(to));
-                Vec3 side = new Vec3(-dir.z, 0.0, dir.x).scale(1.4);
-                line(c.level, ParticleTypes.WITCH, b.subtract(side), b.add(side), 10, 0.05, 0.0);
-                line(c.level, dust(RuneFamily.ARCANE.color(), 1.3F), b.subtract(side), b.add(side), 8, 0.05, 0.0);
-                c.level.sendParticles(ParticleTypes.SWEEP_ATTACK, b.x, b.y, b.z, 1, 0, 0, 0, 0);
+                Vec3 a = start.add(dir.scale(length * age / 6.0));
+                Vec3 b = start.add(dir.scale(length * (age + 1) / 6.0));
                 for (LivingEntity e : enemiesOnSegment(c, a, b, 1.8)) {
                     if (hit.add(e.getUUID())) damage(c, e, c.damage);
                 }
             }
         });
-        return true;
     }
 
-    private static boolean blink(Context c) {
+    private static Vec3 blinkDestination(Context c) {
         Vec3 eye = c.player.getEyePosition();
-        Vec3 look = c.player.getLookAngle();
+        Vec3 look = c.look();
         double length = clipLength(c, eye, look, 8.0);
-        Vec3 dest = null;
-        for (double back = 0.6; back <= 3.6 && dest == null; back += 1.0) {
+        for (double back = 0.6; back <= 3.6; back += 1.0) {
             Vec3 point = eye.add(look.scale(Math.max(0.0, length - back)));
             Vec3 feet = point.subtract(0.0, c.player.getEyeHeight(), 0.0);
             for (double dy : new double[]{0.0, 1.0, -1.0, 2.0}) {
                 Vec3 candidate = feet.add(0.0, dy, 0.0);
                 if (candidate.distanceToSqr(c.player.position()) < 1.0) continue;
                 AABB box = c.player.getBoundingBox().move(candidate.subtract(c.player.position()));
-                if (c.level.noCollision(c.player, box)) {
-                    dest = candidate;
-                    break;
-                }
+                if (c.level.noCollision(c.player, box)) return candidate;
             }
         }
+        return null;
+    }
+
+    /** Blink: arcane energy runs through the sword and the caster reappears where they look. */
+    private static void blink(Context c) {
+        Vec3 dest = blinkDestination(c);
         if (dest == null) {
-            c.player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
-                    "message.simpleskills.runic.blink_blocked"), true);
-            return false;
+            c.player.sendSystemMessage(Component.translatable("message.simpleskills.runic.blink_blocked"), true);
+            return;
         }
-        c.level.sendParticles(ParticleTypes.PORTAL, c.player.getX(), c.player.getY() + 1.0, c.player.getZ(),
-                30, 0.3, 0.6, 0.3, 0.3);
-        vfx(c, 0, -1, new double[0], c.player.position(), dest);
+        Vec3 from = c.player.position();
+        vfx(c, 0, -1, new double[0], from, dest);
+        c.level.playSound(null, from.x, from.y, from.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.7F, 1.5F);
         c.player.stopRiding();
         c.player.resetFallDistance();
         c.player.teleportTo(dest.x, dest.y, dest.z);
-        c.level.sendParticles(ParticleTypes.REVERSE_PORTAL, dest.x, dest.y + 1.0, dest.z, 30, 0.3, 0.6, 0.3, 0.05);
         c.level.playSound(null, dest.x, dest.y, dest.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.9F, 1.3F);
-        return true;
     }
 
-    private static boolean arcaneNova(Context c) {
-        Vec3 center = c.player.position().add(0.0, 0.9, 0.0);
-        ring(c.level, ParticleTypes.END_ROD, center, 5.5, 60, 0.04);
-        vfx(c, 0, -1, new double[]{6.0}, c.player.position());
-        c.level.sendParticles(ParticleTypes.ENCHANT, center.x, center.y, center.z, 80, 2.5, 1.0, 2.5, 0.8);
-        c.level.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFB05CFF), center.x, center.y, center.z,
-                1, 0, 0, 0, 0);
+    /** Arcane Nova: a full turn and a strike to the ground release an arcane blast that throws enemies back. */
+    private static void arcaneNova(Context c) {
+        Vec3 feet = c.player.position();
+        Vec3 center = feet.add(0.0, 0.9, 0.0);
+        double radius = 6.0;
+        vfx(c, 0, -1, new double[]{radius}, feet, groundAhead(c, 1.4));
+        sound(c, SoundEvents.MACE_SMASH_GROUND, 1.0F, 1.0F);
         sound(c, SoundEvents.ILLUSIONER_CAST_SPELL, 1.0F, 1.2F);
-        for (LivingEntity e : enemiesAround(c, center, 6.0)) {
+        for (LivingEntity e : enemiesAround(c, center, radius)) {
             if (damage(c, e, c.damage)) push(e, center, 0.9, 0.3);
         }
-        return true;
     }
 
-    private static boolean graviton(Context c) {
-        Vec3 center = aimPoint(c, 16.0).add(0.0, 0.8, 0.0);
+    /**
+     * Graviton: the sword is driven into the ground and its place becomes a gravity core that pulls enemies
+     * towards it. A spectral copy of the blade stays planted at the core while the field lasts.
+     */
+    private static void graviton(Context c) {
+        Vec3 core = groundAhead(c, 1.6);
+        Vec3 center = core.add(0.0, 0.8, 0.0);
+        double reach = 7.0;
+        vfx(c, 0, -1, new double[]{c.duration, reach}, core);
+        sound(c, SoundEvents.MACE_SMASH_GROUND, 0.9F, 0.7F);
         sound(c, SoundEvents.EVOKER_PREPARE_ATTACK, 0.9F, 0.6F);
-        vfx(c, 0, -1, new double[]{c.duration, 7.0}, center);
         schedule(new Task(c, c.duration) {
             @Override void step(int age) {
-                spiral(c.level, ParticleTypes.PORTAL, center, 3.0, age, 12);
                 if (age % 4 == 0) {
-                    for (LivingEntity e : enemiesAround(c, center, 7.0)) pull(e, center, isBoss(e) ? 0.04 : 0.16);
+                    for (LivingEntity e : enemiesAround(c, center, reach)) pull(e, center, isBoss(e) ? 0.04 : 0.16);
                 }
-                if (age % 20 == 0) {
+                if (age % 20 == 10) {
                     for (LivingEntity e : enemiesAround(c, center, 2.5)) damage(c, e, c.damage);
                 }
             }
         });
-        return true;
     }
 
-    private static boolean rift(Context c) {
-        Vec3 center = aimPoint(c, 12.0).add(0.0, 1.0, 0.0);
-        sound(c, SoundEvents.END_PORTAL_SPAWN, 0.4F, 1.6F);
-        vfx(c, 0, -1, new double[]{c.duration, 4.0}, center);
+    /** Rift: a vertical cut tears space open in front of the caster; the tear keeps hurting what is near it. */
+    private static void rift(Context c) {
+        Vec3 chest = c.chest();
+        Vec3 aim = aimPoint(c, 8.0);
+        Vec3 offset = aim.subtract(c.player.getEyePosition());
+        if (offset.length() < 2.5) aim = c.player.getEyePosition().add(c.look().scale(2.5));
+        Vec3 center = groundBelow(c, aim).add(0.0, 1.2, 0.0);
+        double radius = 4.0;
+        sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 0.5F);
+        c.level.playSound(null, center.x, center.y, center.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.4F, 1.6F);
+        vfx(c, 0, -1, new double[]{c.duration, radius}, center, chest);
         schedule(new Task(c, c.duration) {
             @Override void step(int age) {
-                line(c.level, ParticleTypes.REVERSE_PORTAL, center.add(0, -1.2, 0), center.add(0, 1.2, 0), 8, 0.08, 0.0);
-                c.level.sendParticles(ParticleTypes.WITCH, center.x, center.y, center.z, 3, 0.6, 0.8, 0.6, 0.0);
-                if (age % 10 == 0) {
-                    ring(c.level, dust(RuneFamily.ARCANE.color(), 1.0F), center.add(0, -0.9, 0), 4.0, 24, 0.0);
-                    for (LivingEntity e : enemiesAround(c, center, 4.0)) damage(c, e, c.damage);
+                if (age % 10 == 4) {
+                    for (LivingEntity e : enemiesAround(c, center, radius)) damage(c, e, c.damage);
                 }
             }
         });
-        return true;
     }
 
     // ------------------------------------------------------------------ nature
 
-    private static boolean entangle(Context c) {
-        Vec3 center = groundBelow(c, aimPoint(c, 14.0));
-        sound(c, SoundEvents.WARDEN_DIG, 1.0F, 0.6F);
-        vfx(c, 0, -1, new double[]{4.5, c.duration}, center);
-        schedule(new Task(c, c.duration) {
+    /** Entangle: the low sweep sends vines along the ground; the first enemies they reach are bound. */
+    private static void entangle(Context c) {
+        Vec3 dir = c.flatLook();
+        Vec3 start = groundAhead(c, 1.2);
+        double length = clipLength(c, start.add(0.0, 0.5, 0.0), dir, 12.0);
+        int travel = 8;
+        vfx(c, 0, -1, new double[]{length, travel}, start, start.add(dir.scale(length)));
+        sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 0.9F);
+        sound(c, SoundEvents.ROOTS_BREAK, 1.0F, 0.7F);
+        Set<UUID> hit = new HashSet<>();
+        schedule(new Task(c, travel + 1) {
             @Override void step(int age) {
-                if (age % 5 == 0) {
-                    ring(c.level, dust(RuneFamily.NATURE.color(), 1.3F), center.add(0, 0.2, 0), 4.5, 30, 0.0);
-                    c.level.sendParticles(ParticleTypes.HAPPY_VILLAGER, center.x, center.y + 0.3, center.z, 8, 2.5, 0.2, 2.5, 0.0);
+                double from = length * age / (double) travel;
+                double to = length * (age + 1) / (double) travel;
+                Vec3 a = start.add(dir.scale(from)).add(0.0, 0.5, 0.0);
+                Vec3 b = start.add(dir.scale(Math.min(length, to))).add(0.0, 0.5, 0.0);
+                for (LivingEntity e : enemiesOnSegment(c, a, b, 1.4)) {
+                    if (!hit.add(e.getUUID())) continue;
+                    damage(c, e, c.damage);
+                    int ticks = hardControl(c, e, c.duration, false);
+                    vfx(c, 1, e.getId(), new double[]{Math.max(10, ticks), e.getBbWidth(), e.getBbHeight()}, e.position());
+                    c.level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.ROOTS_BREAK, SoundSource.PLAYERS, 0.8F, 1.1F);
                 }
-                if (age % 10 == 0) {
-                    for (LivingEntity e : enemiesAround(c, center.add(0, 1.0, 0), 5.0)) {
-                        effect(e, MobEffects.SLOWNESS, resisted(e, 30), 3);
-                        if (age % 20 == 0) damage(c, e, c.damage);
-                    }
-                }
+                if (age >= travel) finish();
             }
         });
-        return true;
     }
 
-    private static boolean thornPrison(Context c) {
-        Vec3 center = c.player.position().add(0.0, 0.8, 0.0);
-        boolean any = false;
+    /** Thorn Prison: a stab into the ground; roots and thorns burst up around nearby enemies and hold them. */
+    private static void thornPrison(Context c) {
+        Vec3 feet = c.player.position();
+        Vec3 center = feet.add(0.0, 0.8, 0.0);
+        double radius = 6.0;
         List<Vec3> caged = new ArrayList<>();
-        List<Double> extra = new ArrayList<>();
-        extra.add(6.0);
-        extra.add((double) c.duration);
-        caged.add(c.player.position());
-        for (LivingEntity e : enemiesAround(c, center, 6.0)) {
-            if (caged.size() < 24) {
-                caged.add(e.position());
-                extra.add((double) e.getBbWidth());
-                extra.add((double) e.getBbHeight());
-            }
-            int ticks = resisted(e, c.duration);
-            effect(e, MobEffects.SLOWNESS, ticks, isBoss(e) ? 2 : 9);
-            if (!isBoss(e)) e.setDeltaMovement(0.0, Math.min(0.0, e.getDeltaMovement().y), 0.0);
+        List<Double> params = new ArrayList<>();
+        params.add(radius);
+        params.add((double) c.duration);
+        caged.add(feet);
+        for (LivingEntity e : enemiesAround(c, center, radius)) {
+            int ticks = hardControl(c, e, c.duration, false);
             damage(c, e, c.damage);
-            Vec3 base = e.position();
-            for (int i = 0; i < 6; i++) {
-                double ang = i * Math.PI / 3.0;
-                Vec3 p = base.add(Math.cos(ang) * 0.7, 0.0, Math.sin(ang) * 0.7);
-                line(c.level, dust(0x3E7A2A, 1.2F), p, p.add(0.0, e.getBbHeight() + 0.3, 0.0), 6, 0.02, 0.0);
+            if (caged.size() < 24 && ticks > 0) {
+                caged.add(e.position());
+                params.add((double) e.getBbWidth());
+                params.add((double) e.getBbHeight());
             }
-            any = true;
         }
-        c.level.sendParticles(ParticleTypes.HAPPY_VILLAGER, center.x, center.y, center.z, 20, 3.0, 0.4, 3.0, 0.0);
-        sound(c, SoundEvents.WARDEN_DIG, 1.0F, 0.5F);
-        vfx(c, 0, -1, toArray(extra), caged.toArray(new Vec3[0]));
-        return any || true;
+        sound(c, SoundEvents.MACE_SMASH_GROUND, 0.8F, 1.1F);
+        sound(c, SoundEvents.ROOTS_BREAK, 1.2F, 0.5F);
+        vfx(c, 0, -1, toArray(params), caged.toArray(new Vec3[0]));
     }
 
-    private static boolean earthshatter(Context c) {
+    /** Earth Rend: the sword hits the ground and stone spikes burst out in a line ahead. */
+    private static void earthRend(Context c) {
         Vec3 dir = c.flatLook();
-        Vec3 start = c.player.position();
+        Vec3 start = groundAhead(c, 1.4);
         double length = clipLength(c, start.add(0, 0.5, 0), dir, 12.0);
         Set<UUID> hit = new HashSet<>();
-        BlockParticleOption stone = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE.defaultBlockState());
-        sound(c, SoundEvents.STONE_BREAK, 1.2F, 0.6F);
+        sound(c, SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.0F, 0.8F);
         vfx(c, 0, -1, new double[]{length}, start, start.add(dir.scale(length)));
         schedule(new Task(c, 13) {
             @Override void step(int age) {
                 double d = age + 1.0;
                 if (d > length) { finish(); return; }
                 Vec3 p = start.add(dir.scale(d));
-                c.level.sendParticles(stone, p.x, p.y + 0.3, p.z, 18, 0.35, 0.5, 0.35, 0.15);
-                line(c.level, dust(0x8A7A66, 1.6F), p, p.add(0, 1.4, 0), 5, 0.1, 0.0);
-                if (age % 3 == 0) c.level.playSound(null, p.x, p.y, p.z, SoundEvents.STONE_BREAK, SoundSource.PLAYERS, 0.6F, 0.7F);
+                if (age % 3 == 0) c.level.playSound(null, p.x, p.y, p.z, SoundEvents.STONE_BREAK, SoundSource.PLAYERS, 0.7F, 0.7F);
                 for (LivingEntity e : enemiesAround(c, p.add(0, 0.8, 0), 1.6)) {
                     if (hit.add(e.getUUID()) && damage(c, e, c.damage)) {
                         e.setDeltaMovement(e.getDeltaMovement().add(0.0, isBoss(e) ? 0.1 : 0.55, 0.0));
-                        e.needsSync = true;
+                        impulse(e);
                     }
                 }
             }
         });
-        return true;
     }
 
-    private static boolean naturesEmbrace(Context c) {
-        double heal = c.res.healingMultiplier(RuneFamily.NATURE);
-        c.player.heal((float) (c.damage <= 0.0F ? 2.0 : Math.min(6.0, c.damage) * heal));
-        effect(c.player, MobEffects.REGENERATION, (int) Math.round(c.duration * heal), 1);
-        vfx(c, 0, c.player.getId(), new double[]{60.0}, c.player.position());
-        c.level.sendParticles(ParticleTypes.HAPPY_VILLAGER, c.player.getX(), c.player.getY() + 1.0, c.player.getZ(),
-                24, 0.6, 0.8, 0.6, 0.0);
-        c.level.sendParticles(ParticleTypes.HEART, c.player.getX(), c.player.getY() + 2.1, c.player.getZ(),
-                4, 0.4, 0.2, 0.4, 0.0);
+    /**
+     * Nature's Embrace: natural energy runs through the sword and wraps the caster in an aura that restores
+     * health a little at a time. Healing goes through the normal healing path, so effects that block or
+     * reduce healing still apply. Casting again only replaces the aura, it never stacks.
+     */
+    private static void naturesEmbrace(Context c) {
+        double perSecond = Math.max(0.5, c.damage * 0.5) * c.res.healingMultiplier(RuneFamily.NATURE);
+        int duration = c.duration;
+        TASKS.removeIf(task -> task.c.type == RuneType.NATURES_EMBRACE && task.c.player == c.player);
+        vfx(c, 0, c.player.getId(), new double[]{duration}, c.player.position());
         sound(c, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0F, 0.8F);
-        return true;
+        sound(c, SoundEvents.ZOMBIE_VILLAGER_CURE, 0.25F, 1.8F);
+        schedule(new Task(c, duration + 1) {
+            @Override void step(int age) {
+                if (age == 0 || age % 20 != 0) return;
+                if (c.player.getHealth() < c.player.getMaxHealth()) {
+                    c.player.heal((float) perSecond);
+                    vfx(c, 1, c.player.getId(), new double[]{perSecond}, c.player.position());
+                    c.level.playSound(null, c.player.getX(), c.player.getY(), c.player.getZ(),
+                            SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.35F, 1.6F);
+                }
+            }
+        });
     }
 
     // ------------------------------------------------------------------ lightning
+    //
+    // The Lightning runes are a swordsman's arts of speed: every one of them is a cut, a dash or the blade
+    // itself charged with power. Their look and sound are entirely the mod's own (custom geometry on the
+    // client, custom samples), never vanilla particles or sounds.
 
-    private static boolean stormDash(Context c) {
-        Vec3 dir = movementDirection(c);
-        dash(c.player, dir, 2.4, 0.1);
-        vfx(c, 0, c.player.getId(), new double[]{12.0}, c.player.position());
-        sound(c, SoundEvents.LIGHTNING_BOLT_IMPACT, 0.6F, 1.6F);
-        Set<UUID> hit = new HashSet<>();
-        schedule(new Task(c, 9) {
+    /** Ticks between two cuts of Thunder Execution. */
+    private static final int EXECUTION_HOP = 3;
+    /** How far a target can be marked from, and how far an execution dash may reach for the next target. */
+    private static final double EXECUTION_REACH = 24.0;
+
+    /**
+     * Flash Strike: from a low draw stance the swordsman crosses up to 8 blocks towards where they aim in a
+     * single flash, cutting every enemy on the way once and stopping before any wall.
+     */
+    private static void flashStrike(Context c) {
+        Vec3 start = c.player.position();
+        Vec3 dest = dashDestination(c, start, flashTarget(c, 8.0));
+        RunicLightningState.phase(c.player, 6);
+        List<LivingEntity> crossed = dest.distanceToSqr(start) < 0.04 ? List.of()
+                : enemiesOnSegment(c, start.add(0.0, 0.9, 0.0), dest.add(0.0, 0.9, 0.0), 0.9);
+        List<Vec3> points = new ArrayList<>();
+        points.add(start);
+        points.add(dest);
+        lightningSound(c, start, SimpleSkillsSounds.RUNE_LIGHTNING_DASH, 1.0F, 1.0F);
+        moveTo(c.player, dest);
+        for (LivingEntity e : crossed) {
+            if (!swordStrike(c, e, c.damage)) continue;
+            if (points.size() < 20) points.add(e.getBoundingBox().getCenter());
+            lightningSound(c, e.position(), SimpleSkillsSounds.RUNE_LIGHTNING_SLASH, 0.9F, 0.9F + c.level.getRandom().nextFloat() * 0.25F);
+        }
+        vfx(c, 0, c.player.getId(), new double[]{points.size() - 2}, points.toArray(new Vec3[0]));
+        lightningSound(c, dest, SimpleSkillsSounds.RUNE_LIGHTNING_ACTIVATE, 0.6F, 1.25F);
+    }
+
+    /** Thunderclap: the sword comes down on the ground and an electric shockwave runs out, stunning briefly. */
+    private static void thunderclap(Context c) {
+        Vec3 feet = c.player.position();
+        Vec3 center = feet.add(0.0, 0.8, 0.0);
+        double radius = 5.0;
+        List<Vec3> points = new ArrayList<>();
+        points.add(feet);
+        points.add(groundAhead(c, 1.4));
+        for (LivingEntity e : enemiesAround(c, center, radius)) {
+            if (!damage(c, e, c.damage)) continue;
+            hardControl(c, e, c.duration, true);
+            if (points.size() < 18) points.add(e.getBoundingBox().getCenter());
+        }
+        vfx(c, 0, -1, new double[]{radius, c.duration}, points.toArray(new Vec3[0]));
+        lightningSound(c, feet, SimpleSkillsSounds.RUNE_THUNDERCLAP, 1.2F, 1.0F);
+    }
+
+    /**
+     * Thunder Execution. For a few seconds the swordsman holds a draw stance and every enemy they aim at is
+     * marked, up to three; then they cut through the marked enemies one after the other, in the order they
+     * were marked, faster than they can react, and reappear behind the last one. Targets that died, left,
+     * or cannot be reached are skipped. With nothing marked the technique ends without executing and the
+     * rune's cooldown is given back.
+     */
+    private static void thunderExecution(Context c) {
+        int window = Math.max(20, c.duration);
+        extendCasting(c.player, window + EXECUTION_HOP * 3 + 6);
+        List<LivingEntity> marked = new ArrayList<>();
+        vfx(c, 0, c.player.getId(), new double[]{window}, c.player.position());
+        lightningSound(c, c.player.position(), SimpleSkillsSounds.RUNE_LIGHTNING_CHARGE, 0.9F, 1.0F);
+        schedule(new Task(c, window + 1) {
             @Override void step(int age) {
-                Vec3 p = c.player.position().add(0.0, 1.0, 0.0);
-                c.level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 14, 0.5, 0.7, 0.5, 0.1);
-                c.player.resetFallDistance();
-                for (LivingEntity e : enemiesAround(c, p, 2.4)) {
-                    if (hit.add(e.getUUID())) damage(c, e, c.damage);
+                if (!canKeepTechnique(c)) {
+                    clearMarks(c);
+                    finish();
+                    return;
                 }
+                marked.removeIf(e -> !validTarget(c, e, EXECUTION_REACH + 8.0));
+                if (marked.size() < 3 && age < window) {
+                    LivingEntity aimed = aimedEnemy(c, EXECUTION_REACH);
+                    if (aimed != null && !marked.contains(aimed)) {
+                        marked.add(aimed);
+                        vfx(c, 1, aimed.getId(), new double[]{marked.size(), c.player.getId(), window - age + 30},
+                                aimed.position());
+                        lightningSound(c, aimed.position(), SimpleSkillsSounds.RUNE_LIGHTNING_MARK, 0.9F,
+                                0.9F + marked.size() * 0.1F);
+                        c.level.playSound(null, c.player.getX(), c.player.getY(), c.player.getZ(),
+                                SimpleSkillsSounds.RUNE_LIGHTNING_MARK, SoundSource.PLAYERS, 0.35F, 1.3F);
+                    }
+                }
+                if (age < window) return;
+                finish();
+                if (marked.isEmpty()) {
+                    clearMarks(c);
+                    RunicImbuement.refundCooldown(c.player, c.type);
+                    c.player.sendSystemMessage(Component.translatable("message.simpleskills.runic.no_marks"), true);
+                    return;
+                }
+                execute(c, new ArrayList<>(marked));
             }
         });
-        return true;
     }
 
-    private static boolean thunderclap(Context c) {
-        Vec3 center = c.player.position().add(0.0, 0.8, 0.0);
-        ring(c.level, ParticleTypes.ELECTRIC_SPARK, center, 4.5, 60, 0.2);
-        vfx(c, 0, -1, new double[]{5.0}, c.player.position());
-        c.level.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFE14D), center.x, center.y, center.z,
-                1, 0, 0, 0, 0);
-        c.level.playSound(null, center.x, center.y, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS,
-                0.5F, 1.4F);
-        for (LivingEntity e : enemiesAround(c, center, 5.0)) {
-            if (damage(c, e, c.damage)) effect(e, MobEffects.SLOWNESS, resisted(e, Math.max(10, c.duration * 15)), isBoss(e) ? 1 : 9);
-        }
-        return true;
-    }
+    private static void execute(Context c, List<LivingEntity> order) {
+        int hops = order.size();
+        RunicLightningState.phase(c.player, hops * EXECUTION_HOP + 10);
+        extendCasting(c.player, hops * EXECUTION_HOP + 6);
+        c.player.stopRiding();
+        vfx(c, 4, c.player.getId(), new double[]{hops}, c.player.position());
+        lightningSound(c, c.player.position(), SimpleSkillsSounds.RUNE_LIGHTNING_ACTIVATE, 1.0F, 1.0F);
+        schedule(new Task(c, hops * EXECUTION_HOP + 2) {
+            int index = 0;
+            int done = 0;
 
-    private static boolean chainLightning(Context c) {
-        Vec3 eye = c.player.getEyePosition();
-        Vec3 look = c.player.getLookAngle();
-        LivingEntity first = null;
-        double best = Double.MAX_VALUE;
-        for (LivingEntity e : enemiesAround(c, eye, 16.0)) {
-            Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
-            double dist = to.length();
-            if (dist < 1.0E-3 || to.scale(1.0 / dist).dot(look) < 0.93) continue;
-            if (dist < best && hasLineOfSight(c, eye, e.getBoundingBox().getCenter())) {
-                best = dist;
-                first = e;
-            }
-        }
-        if (first == null) {
-            c.player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
-                    "message.simpleskills.runic.no_target"), true);
-            return false;
-        }
-        int jumps = 4 + c.res.extraChains(RuneFamily.LIGHTNING);
-        List<Vec3> chain = new ArrayList<>();
-        chain.add(c.chest().add(c.player.getLookAngle().scale(0.6)));
-        Set<UUID> hit = new HashSet<>();
-        Vec3 from = eye;
-        LivingEntity current = first;
-        float dmg = c.damage;
-        for (int i = 0; i <= jumps && current != null; i++) {
-            Vec3 to = current.getBoundingBox().getCenter();
-            chain.add(to);
-            zigzag(c.level, from, to);
-            damage(c, current, dmg);
-            hit.add(current.getUUID());
-            dmg *= 0.85F;
-            from = to;
-            LivingEntity next = null;
-            double nearest = Double.MAX_VALUE;
-            for (LivingEntity e : enemiesAround(c, to, 6.0)) {
-                if (hit.contains(e.getUUID())) continue;
-                double d = e.distanceToSqr(to);
-                if (d < nearest) { nearest = d; next = e; }
-            }
-            current = next;
-        }
-        vfx(c, 0, -1, new double[0], chain.toArray(new Vec3[0]));
-        c.level.playSound(null, first.getX(), first.getY(), first.getZ(), SoundEvents.LIGHTNING_BOLT_IMPACT,
-                SoundSource.PLAYERS, 0.8F, 1.3F);
-        return true;
-    }
-
-    private static boolean overcharge(Context c) {
-        effect(c.player, MobEffects.HASTE, c.duration, 2);
-        effect(c.player, MobEffects.SPEED, c.duration, 0);
-        vfx(c, 0, c.player.getId(), new double[]{Math.min(400, c.duration)}, c.player.position());
-        c.level.sendParticles(ParticleTypes.ELECTRIC_SPARK, c.player.getX(), c.player.getY() + 1.0, c.player.getZ(),
-                30, 0.5, 0.8, 0.5, 0.15);
-        sound(c, SoundEvents.BEACON_ACTIVATE, 0.6F, 1.8F);
-        return true;
-    }
-
-    // ------------------------------------------------------------------ special
-
-    private static boolean crimsonHarvest(Context c) {
-        Vec3 origin = c.chest();
-        Vec3 look = c.player.getLookAngle();
-        float dealt = 0.0F;
-        List<Vec3> harvest = new ArrayList<>();
-        harvest.add(origin);
-        harvest.add(origin.add(look.scale(6.0)));
-        for (LivingEntity e : enemiesInCone(c, origin, look, 6.0, 0.25)) {
-            float before = e.getHealth();
-            if (damage(c, e, c.damage)) {
-                if (harvest.size() < 26) harvest.add(e.getBoundingBox().getCenter());
-                dealt += Math.max(0.0F, before - e.getHealth());
-                line(c.level, dust(RuneFamily.BLOOD.color(), 1.2F), e.getBoundingBox().getCenter(), origin, 10, 0.05, 0.0);
-            }
-        }
-        cone(c.level, dust(RuneFamily.BLOOD.color(), 1.6F), origin, look, 6.0, 50);
-        vfx(c, 0, c.player.getId(), new double[]{6.0}, harvest.toArray(new Vec3[0]));
-        c.level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, origin.x, origin.y, origin.z, 10, 0.8, 0.5, 0.8, 0.1);
-        sound(c, SoundEvents.WARDEN_HURT, 0.6F, 1.5F);
-        float heal = Math.min(10.0F, dealt * 0.35F);
-        if (heal > 0.0F) c.player.heal(heal);
-        return true;
-    }
-
-    private static boolean radiantJudgment(Context c) {
-        Vec3 center = c.player.position().add(0.0, 1.0, 0.0);
-        ring(c.level, ParticleTypes.END_ROD, center, 6.5, 72, 0.06);
-        vfx(c, 0, -1, new double[]{7.0}, c.player.position());
-        c.level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, center.x, center.y, center.z, 60, 2.5, 1.2, 2.5, 0.4);
-        c.level.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFE7A0), center.x, center.y, center.z,
-                1, 0, 0, 0, 0);
-        sound(c, SoundEvents.TOTEM_USE, 0.6F, 1.4F);
-        for (LivingEntity e : enemiesAround(c, center, 7.0)) damage(c, e, c.damage);
-        AABB area = new AABB(center.x - 7, center.y - 7, center.z - 7, center.x + 7, center.y + 7, center.z + 7);
-        for (Player ally : c.level.getEntitiesOfClass(Player.class, area, p -> p.isAlive() && !p.isSpectator())) {
-            ally.heal(6.0F);
-            effect(ally, MobEffects.REGENERATION, Math.max(40, c.duration), 0);
-            c.level.sendParticles(ParticleTypes.HEART, ally.getX(), ally.getY() + 2.0, ally.getZ(), 3, 0.3, 0.2, 0.3, 0.0);
-        }
-        return true;
-    }
-
-    private static boolean singularity(Context c) {
-        Vec3 center = aimPoint(c, 14.0).add(0.0, 1.2, 0.0);
-        sound(c, SoundEvents.WARDEN_SONIC_CHARGE, 0.8F, 0.6F);
-        int pullTicks = Math.max(20, c.duration);
-        vfx(c, 0, -1, new double[]{pullTicks, 9.0}, center);
-        schedule(new Task(c, pullTicks + 1) {
             @Override void step(int age) {
-                spiral(c.level, ParticleTypes.REVERSE_PORTAL, center, 4.0, age, 16);
-                c.level.sendParticles(ParticleTypes.SQUID_INK, center.x, center.y, center.z, 4, 0.2, 0.2, 0.2, 0.0);
-                if (age % 2 == 0 && age < pullTicks) {
-                    for (LivingEntity e : enemiesAround(c, center, 9.0)) pull(e, center, isBoss(e) ? 0.05 : 0.22);
+                if (age % EXECUTION_HOP != 0) return;
+                if (index >= hops || !canKeepTechnique(c)) {
+                    clearMarks(c);
+                    finish();
+                    return;
                 }
-                if (age >= pullTicks) {
-                    c.level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y, center.z, 1, 0, 0, 0, 0);
-                    ring(c.level, dust(RuneFamily.VOID.color(), 2.0F), center, 5.0, 60, 0.0);
-                    c.level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(),
-                            SoundSource.PLAYERS, 1.5F, 0.6F);
-                    for (LivingEntity e : enemiesAround(c, center, 5.0)) {
-                        if (damage(c, e, c.damage)) push(e, center, 0.8, 0.4);
-                    }
+                LivingEntity target = order.get(index++);
+                boolean last = index >= hops;
+                Vec3 from = c.player.position();
+                if (!validTarget(c, target, EXECUTION_REACH)) return;
+                Vec3 to = target.position();
+                Vec3 dir = new Vec3(to.x - from.x, 0.0, to.z - from.z);
+                dir = dir.lengthSqr() < 1.0E-4 ? c.flatLook() : dir.normalize();
+                Vec3 behind = to.add(dir.scale(target.getBbWidth() * 0.5 + 1.1));
+                Vec3 dest = dashDestination(c, from, behind);
+                // Unreachable: a wall, a drop or another obstacle keeps the swordsman from getting to it.
+                if (horizontalDistance(dest, to) > target.getBbWidth() * 0.5 + 2.2
+                        || !hasLineOfSight(c, from.add(0.0, 1.0, 0.0), target.getBoundingBox().getCenter())) return;
+                moveTo(c.player, dest);
+                float amount = last ? c.damage * 1.5F : c.damage;
+                if (swordStrike(c, target, amount)) {
+                    target.setDeltaMovement(target.getDeltaMovement().add(dir.x * 0.25, last ? 0.35 : 0.15, dir.z * 0.25));
+                    impulse(target);
+                }
+                done++;
+                RunicVfx.sendMotion(c.player, c.type, RuneMotion.EXECUTE_SLASH);
+                vfx(c, 2, target.getId(), new double[]{done, last ? 1 : 0, index}, from, dest,
+                        target.getBoundingBox().getCenter());
+                lightningSound(c, target.position(),
+                        last ? SimpleSkillsSounds.RUNE_LIGHTNING_EXECUTE_FINAL : SimpleSkillsSounds.RUNE_LIGHTNING_EXECUTE,
+                        1.0F, 0.95F + done * 0.05F);
+                if (last) {
+                    clearMarks(c);
                     finish();
                 }
             }
         });
-        return true;
     }
 
-    private static boolean soulWave(Context c) {
-        Vec3 start = c.chest();
-        Vec3 dir = c.player.getLookAngle();
-        Set<UUID> hit = new HashSet<>();
-        sound(c, SoundEvents.SOUL_ESCAPE.value(), 1.2F, 0.7F);
-        vfx(c, 0, -1, new double[]{20.0}, start, start.add(dir.scale(20.0)));
-        schedule(new Task(c, 10) {
+    /** Removes the red marks of this caster's Thunder Execution on every client. */
+    private static void clearMarks(Context c) {
+        vfx(c, 3, c.player.getId(), new double[0], c.player.position());
+    }
+
+    /**
+     * Thunder God: lightning strikes the raised sword and the stored power lifts the sword's attack cooldown
+     * for a few seconds, so blows follow one another without the usual recovery. It never stacks: the rune
+     * cannot be cast again while it runs.
+     */
+    private static void thunderGod(Context c) {
+        if (!RunicLightningState.startThunderGod(c.player, c.duration)) return;
+        vfx(c, 0, c.player.getId(), new double[]{c.duration}, c.player.position());
+        lightningSound(c, c.player.position(), SimpleSkillsSounds.RUNE_THUNDER_GOD_ACTIVATE, 1.0F, 1.0F);
+    }
+
+    /** Called when a player swings: under Thunder God every swing throws an electric slash from the blade. */
+    public static void onSwing(ServerPlayer player) {
+        if (!RunicLightningState.noAttackCooldown(player) || !(player.level() instanceof ServerLevel level)) return;
+        long now = level.getGameTime();
+        Long last = LAST_GOD_SLASH.get(player.getUUID());
+        if (last != null && now - last < 2) return;
+        LAST_GOD_SLASH.put(player.getUUID(), now);
+        int variant = (int) (now % 4);
+        RunicVfx.send(level, player.getX(), player.getY(), player.getZ(), RunicVfx.ABILITY, RuneType.OVERCHARGE, 1,
+                player.getId(), RunicVfx.points(player.position()), new double[]{variant});
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), SimpleSkillsSounds.RUNE_LIGHTNING_SLASH,
+                SoundSource.PLAYERS, 0.55F, 1.15F + variant * 0.08F);
+    }
+
+    private static final Map<UUID, Long> LAST_GOD_SLASH = new HashMap<>();
+
+    /** Ends the Thunder God of players whose time ran out, with its ending burst. */
+    private static void tickThunderGod(MinecraftServer server) {
+        List<UUID> ended = RunicLightningState.expireThunderGod(server.overworld().getGameTime());
+        for (UUID id : ended) {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            LAST_GOD_SLASH.remove(id);
+            if (player == null || !(player.level() instanceof ServerLevel level)) continue;
+            RunicVfx.send(level, player.getX(), player.getY(), player.getZ(), RunicVfx.ABILITY, RuneType.OVERCHARGE, 2,
+                    player.getId(), RunicVfx.points(player.position()), new double[0]);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SimpleSkillsSounds.RUNE_THUNDER_GOD_EXPIRE,
+                    SoundSource.PLAYERS, 0.9F, 1.0F);
+        }
+    }
+
+    /** The point the caster selects with their aim for a dash of at most {@code range} blocks. */
+    private static Vec3 flashTarget(Context c, double range) {
+        Vec3 eye = c.player.getEyePosition();
+        Vec3 look = c.look();
+        double reach = clipLength(c, eye, look, range);
+        Vec3 aim = eye.add(look.scale(Math.max(0.0, reach - 0.4)));
+        // Looking up lifts the dash a little; looking down keeps it on the ground instead of into it.
+        double rise = Math.max(0.0, aim.y - eye.y);
+        return new Vec3(aim.x, c.player.getY() + Math.min(3.0, rise), aim.z);
+    }
+
+    /**
+     * The farthest safe place on the way from {@code from} to {@code to}: the body never passes through a
+     * block (thin ones included), climbs steps of up to a block, never ends inside a block and never enters
+     * an unloaded chunk. Returns {@code from} when there is no room at all.
+     */
+    private static Vec3 dashDestination(Context c, Vec3 from, Vec3 to) {
+        Vec3 flat = new Vec3(to.x - from.x, 0.0, to.z - from.z);
+        double length = flat.length();
+        if (length < 1.0E-3) return from;
+        Vec3 dir = flat.scale(1.0 / length);
+        double rise = (to.y - from.y) / length;
+        Vec3 best = from;
+        for (double d = 0.35; d < length + 0.35; d += 0.35) {
+            double step = Math.min(d, length);
+            Vec3 sample = new Vec3(from.x + dir.x * step, best.y + rise * 0.35, from.z + dir.z * step);
+            Vec3 free = null;
+            for (double up : new double[]{0.0, 0.55, 1.05}) {
+                Vec3 candidate = sample.add(0.0, up, 0.0);
+                if (!c.level.hasChunkAt(net.minecraft.core.BlockPos.containing(candidate))) break;
+                AABB box = c.player.getBoundingBox().move(candidate.subtract(c.player.position()));
+                if (!c.level.noCollision(c.player, box)) continue;
+                if (!hasLineOfSight(c, best.add(0.0, 0.4, 0.0), candidate.add(0.0, 0.4, 0.0))) continue;
+                if (!hasLineOfSight(c, best.add(0.0, 1.5, 0.0), candidate.add(0.0, 1.5, 0.0))) continue;
+                free = candidate;
+                break;
+            }
+            if (free == null) break;
+            best = free;
+            if (step >= length) break;
+        }
+        // Settle on the ground below when the dash ends just above it.
+        BlockHitResult ground = c.level.clip(new ClipContext(best.add(0.0, 0.2, 0.0), best.subtract(0.0, 1.2, 0.0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player));
+        if (ground.getType() == HitResult.Type.BLOCK) {
+            Vec3 settled = ground.getLocation();
+            AABB box = c.player.getBoundingBox().move(settled.subtract(c.player.position()));
+            if (c.level.noCollision(c.player, box)) best = settled;
+        }
+        return best;
+    }
+
+    /** Moves the caster at once without turning their view (a flash, not a teleport screen). */
+    private static void moveTo(ServerPlayer player, Vec3 dest) {
+        player.resetFallDistance();
+        player.connection.teleport(new net.minecraft.world.entity.PositionMoveRotation(dest, Vec3.ZERO, 0.0F, 0.0F),
+                net.minecraft.world.entity.Relative.ROTATION);
+        player.resetFallDistance();
+    }
+
+    /** The enemy under the caster's aim, or null. Uses the server's copy of the aim, never the client's word. */
+    private static LivingEntity aimedEnemy(Context c, double range) {
+        Vec3 eye = c.player.getEyePosition();
+        Vec3 look = c.look();
+        LivingEntity best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (LivingEntity e : enemiesAround(c, eye, range)) {
+            AABB box = e.getBoundingBox().inflate(0.35);
+            Vec3 center = box.getCenter();
+            Vec3 to = center.subtract(eye);
+            double dist = to.length();
+            if (dist < 1.0E-3) continue;
+            boolean onRay = box.clip(eye, eye.add(look.scale(range))).isPresent();
+            double angle = Math.acos(Math.max(-1.0, Math.min(1.0, to.scale(1.0 / dist).dot(look))));
+            double allowed = Math.atan2(Math.max(e.getBbWidth(), 0.6) * 0.9 + 0.35, dist);
+            if (!onRay && angle > allowed) continue;
+            if (!hasLineOfSight(c, eye, center)) continue;
+            double score = angle * 10.0 + dist * 0.01;
+            if (score < bestScore) {
+                bestScore = score;
+                best = e;
+            }
+        }
+        return best;
+    }
+
+    /** A target that can still be executed: alive, here, not too far. */
+    private static boolean validTarget(Context c, LivingEntity e, double range) {
+        return e != null && e.isAlive() && !e.isRemoved() && e.level() == c.level && canHit(c, e)
+                && e.distanceTo(c.player) <= range
+                && c.level.hasChunkAt(e.blockPosition());
+    }
+
+    /** The caster can go on with a long technique: alive, here, awake and still holding a sword. */
+    private static boolean canKeepTechnique(Context c) {
+        return c.player.isAlive() && !c.player.isRemoved() && c.player.level() == c.level && !c.player.isSleeping()
+                && !c.player.isSpectator() && !DefenseCombat.isStunned(c.player)
+                && SwordRunes.isEligibleSword(c.player.getMainHandItem());
+    }
+
+    /** A sword cut: physical damage from the caster, through the same rules as every rune hit. */
+    private static boolean swordStrike(Context c, LivingEntity victim, float amount) {
+        if (amount <= 0.0F || victim == null || !victim.isAlive()) return false;
+        return PrayerManager.hurtPrayerAt(c.level, victim, c.player.damageSources().playerAttack(c.player),
+                amount, false, victim.getBoundingBox().getCenter());
+    }
+
+    private static void lightningSound(Context c, Vec3 at, SoundEvent sound, float volume, float pitch) {
+        c.level.playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch);
+    }
+
+    /** Keeps the caster busy for at least {@code ticks} more ticks (long techniques). */
+    private static void extendCasting(ServerPlayer player, int ticks) {
+        long until = player.level().getGameTime() + ticks;
+        CASTING_UNTIL.merge(player.getUUID(), until, Math::max);
+    }
+
+    // ------------------------------------------------------------------ special
+
+    /** Crimson Harvest: a wide blood-soaked sweep; part of the damage is drawn back as health. */
+    private static void crimsonHarvest(Context c) {
+        Vec3 origin = c.chest();
+        Vec3 look = c.look();
+        double range = 6.0;
+        float dealt = 0.0F;
+        List<Vec3> points = new ArrayList<>();
+        points.add(origin);
+        points.add(origin.add(look.scale(range)));
+        for (LivingEntity e : enemiesInCone(c, origin, look, range, 0.25)) {
+            float before = e.getHealth();
+            if (damage(c, e, c.damage)) {
+                if (points.size() < 26) points.add(e.getBoundingBox().getCenter());
+                dealt += Math.max(0.0F, before - e.getHealth());
+            }
+        }
+        float heal = Math.min(10.0F, dealt * 0.35F);
+        if (heal > 0.0F) c.player.heal(heal);
+        vfx(c, 0, c.player.getId(), new double[]{range, heal}, points.toArray(new Vec3[0]));
+        sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 0.6F);
+        sound(c, SoundEvents.WARDEN_HURT, 0.6F, 1.5F);
+    }
+
+    /**
+     * Radiant Judgment: light comes down onto the raised sword and explodes from it, hurting enemies and
+     * healing the caster and nearby players who are not their enemies.
+     */
+    private static void radiantJudgment(Context c) {
+        Vec3 feet = c.player.position();
+        Vec3 center = feet.add(0.0, 1.0, 0.0);
+        double radius = 7.0;
+        for (LivingEntity e : enemiesAround(c, center, radius)) damage(c, e, c.damage);
+        List<Vec3> points = new ArrayList<>();
+        points.add(feet);
+        AABB area = new AABB(center.x - radius, center.y - radius, center.z - radius,
+                center.x + radius, center.y + radius, center.z + radius);
+        for (Player ally : c.level.getEntitiesOfClass(Player.class, area, p -> p.isAlive() && !p.isSpectator())) {
+            if (ally != c.player && PrayerManager.canPrayerDamageEntity(ally, c.player, false)) continue;
+            if (ally.position().distanceTo(feet) > radius) continue;
+            ally.heal(6.0F);
+            effect(ally, MobEffects.REGENERATION, Math.max(40, c.duration), 0);
+            if (points.size() < 16) points.add(ally.position());
+        }
+        vfx(c, 0, -1, new double[]{radius}, points.toArray(new Vec3[0]));
+        sound(c, SoundEvents.TOTEM_USE, 0.6F, 1.4F);
+        sound(c, SoundEvents.BEACON_POWER_SELECT, 1.0F, 1.2F);
+    }
+
+    /**
+     * Singularity: the sword is driven into the ground and a small black hole forms above it, pulling enemies
+     * to its center before it explodes.
+     */
+    private static void singularity(Context c) {
+        Vec3 plant = groundAhead(c, 1.8);
+        Vec3 center = plant.add(0.0, 1.5, 0.0);
+        double reach = 9.0;
+        double blast = 5.0;
+        int pullTicks = Math.max(20, c.duration);
+        vfx(c, 0, -1, new double[]{pullTicks, reach, blast}, center, plant);
+        sound(c, SoundEvents.MACE_SMASH_GROUND_HEAVY, 0.9F, 0.6F);
+        c.level.playSound(null, center.x, center.y, center.z, SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.PLAYERS, 0.8F, 0.6F);
+        schedule(new Task(c, pullTicks + 1) {
             @Override void step(int age) {
-                Vec3 a = start.add(dir.scale(age * 2.0));
-                Vec3 b = start.add(dir.scale(age * 2.0 + 2.0));
-                c.level.sendParticles(ParticleTypes.SOUL, b.x, b.y, b.z, 12, 0.9, 0.9, 0.9, 0.02);
-                c.level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, b.x, b.y, b.z, 8, 0.7, 0.7, 0.7, 0.01);
+                if (age % 2 == 0 && age < pullTicks) {
+                    for (LivingEntity e : enemiesAround(c, center, reach)) pull(e, center, isBoss(e) ? 0.05 : 0.22);
+                }
+                if (age < pullTicks) return;
+                c.level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(),
+                        SoundSource.PLAYERS, 1.5F, 0.6F);
+                c.level.playSound(null, center.x, center.y, center.z, SoundEvents.WARDEN_SONIC_BOOM,
+                        SoundSource.PLAYERS, 0.6F, 0.8F);
+                for (LivingEntity e : enemiesAround(c, center, blast)) {
+                    if (damage(c, e, c.damage)) push(e, center, 0.8, 0.4);
+                }
+                finish();
+            }
+        });
+    }
+
+    /** Soul Wave: a backhand slash releases a wave of spirit energy that passes through enemies and walls. */
+    private static void soulWave(Context c) {
+        Vec3 start = c.chest();
+        Vec3 dir = c.look();
+        double length = 20.0;
+        int travel = 10;
+        Set<UUID> hit = new HashSet<>();
+        sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 0.5F);
+        sound(c, SoundEvents.SOUL_ESCAPE.value(), 1.2F, 0.7F);
+        vfx(c, 0, -1, new double[]{length, travel}, start, start.add(dir.scale(length)));
+        schedule(new Task(c, travel) {
+            @Override void step(int age) {
+                Vec3 a = start.add(dir.scale(length * age / travel));
+                Vec3 b = start.add(dir.scale(length * (age + 1) / travel));
                 for (LivingEntity e : enemiesOnSegment(c, a, b, 1.8)) {
                     if (hit.add(e.getUUID())) damage(c, e, c.damage);
                 }
             }
         });
-        return true;
     }
 
     // ------------------------------------------------------------------ helpers
@@ -842,6 +1151,12 @@ public final class RunicAbilities {
         return result;
     }
 
+    private static double horizontalDistance(Vec3 a, Vec3 b) {
+        double dx = a.x - b.x;
+        double dz = a.z - b.z;
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
     private static boolean isBoss(LivingEntity e) {
         if (e.getType().builtInRegistryHolder().is(SummoningTags.BOSSES)) return true;
         return e instanceof Mob mob && WorldMobScaling.variantTier(mob) == ShadowTier.BOSS;
@@ -859,9 +1174,55 @@ public final class RunicAbilities {
         return ticks;
     }
 
+    /**
+     * Roots, freezes and stuns. Bosses and elites resist them (shorter, and bosses are never fully held in
+     * place), and a target that was just released shrugs off new hard control for a short while and only
+     * gets a light slow, so several runes in a row can never keep an enemy locked down.
+     *
+     * @param stun true for a freeze or stun (the target cannot act, through the same immobilization Defense
+     *             parries use), false for a root (the target cannot walk away)
+     * @return the ticks of hard control applied, 0 when the target resisted
+     */
+    private static int hardControl(Context c, LivingEntity e, int ticks, boolean stun) {
+        long now = c.level.getGameTime();
+        Long immune = CONTROL_IMMUNE_UNTIL.get(e.getUUID());
+        if (immune != null && immune > now) {
+            controlEffect(e, MobEffects.SLOWNESS, Math.min(ticks, 30), 1);
+            return 0;
+        }
+        int held = resisted(e, ticks);
+        boolean boss = isBoss(e);
+        controlEffect(e, MobEffects.SLOWNESS, held, boss ? 2 : 9);
+        if (!boss) {
+            e.setDeltaMovement(0.0, Math.min(0.0, e.getDeltaMovement().y), 0.0);
+            impulse(e);
+            if (stun) DefenseCombat.applyStun(e, held);
+        }
+        CONTROL_IMMUNE_UNTIL.put(e.getUUID(), now + held + CONTROL_IMMUNITY_TICKS);
+        return held;
+    }
+
     private static void effect(LivingEntity e, Holder<MobEffect> effect, int ticks, int amplifier) {
         if (ticks <= 0) return;
         e.addEffect(new MobEffectInstance(effect, ticks, amplifier, false, true));
+    }
+
+    /**
+     * The slow behind a root, freeze or stun. Its swirl particles are hidden (the HUD icon stays): each rune
+     * shows the hold with its own effect for as long as it lasts (vines, ice, thorns, lightning).
+     */
+    private static void controlEffect(LivingEntity e, Holder<MobEffect> effect, int ticks, int amplifier) {
+        if (ticks <= 0) return;
+        e.addEffect(new MobEffectInstance(effect, ticks, amplifier, false, false, true));
+    }
+
+    /**
+     * The entity's new velocity must reach the clients: trackers through the impulse flag, and a player's
+     * own client (which moves the player) through the velocity flag, as vanilla knockback does.
+     */
+    private static void impulse(Entity e) {
+        e.needsSync = true;
+        e.syncVelocity = true;
     }
 
     private static void push(LivingEntity e, Vec3 from, double strength, double up) {
@@ -871,7 +1232,7 @@ public final class RunicAbilities {
         double scale = isBoss(e) ? 0.15 : 1.0;
         Vec3 push = flat.normalize().scale(strength * scale);
         e.setDeltaMovement(e.getDeltaMovement().add(push.x, up * scale, push.z));
-        e.needsSync = true;
+        impulse(e);
     }
 
     private static void pull(LivingEntity e, Vec3 center, double strength) {
@@ -880,24 +1241,25 @@ public final class RunicAbilities {
         if (len < 0.6) return;
         Vec3 v = to.scale(strength / len);
         e.setDeltaMovement(e.getDeltaMovement().scale(0.6).add(v));
-        e.needsSync = true;
+        impulse(e);
     }
 
     private static void dash(ServerPlayer player, Vec3 dir, double speed, double up) {
         player.setDeltaMovement(dir.x * speed, Math.max(up, player.getDeltaMovement().y * 0.2), dir.z * speed);
-        player.needsSync = true;
+        impulse(player);
         player.resetFallDistance();
     }
 
-    private static Vec3 movementDirection(Context c) {
-        Vec3 velocity = c.player.getDeltaMovement();
-        Vec3 flat = new Vec3(velocity.x, 0.0, velocity.z);
-        return flat.lengthSqr() > 0.003 ? flat.normalize() : c.flatLook();
+    /** A short step forward that keeps the caster on the ground. */
+    private static void lunge(ServerPlayer player, Vec3 dir, double speed) {
+        Vec3 v = player.getDeltaMovement();
+        player.setDeltaMovement(v.x * 0.3 + dir.x * speed, Math.min(0.1, Math.max(v.y, 0.0)), v.z * 0.3 + dir.z * speed);
+        impulse(player);
     }
 
     private static Vec3 aimPoint(Context c, double range) {
         Vec3 eye = c.player.getEyePosition();
-        Vec3 end = eye.add(c.player.getLookAngle().scale(range));
+        Vec3 end = eye.add(c.look().scale(range));
         BlockHitResult hit = c.level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player));
         return hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : end;
     }
@@ -907,6 +1269,20 @@ public final class RunicAbilities {
         BlockHitResult hit = c.level.clip(new ClipContext(point.add(0, 0.5, 0), down, ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE, c.player));
         return hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : point;
+    }
+
+    /**
+     * The spot on the ground the sword reaches, {@code distance} blocks in front of the caster (closer when
+     * a wall is in the way), so ground strikes start where the blade actually lands.
+     */
+    private static Vec3 groundAhead(Context c, double distance) {
+        Vec3 dir = c.flatLook();
+        Vec3 from = c.player.position().add(0.0, 0.6, 0.0);
+        double reach = clipLength(c, from, dir, distance);
+        Vec3 point = from.add(dir.scale(Math.max(0.3, reach - 0.15)));
+        BlockHitResult hit = c.level.clip(new ClipContext(point.add(0.0, 0.4, 0.0), point.subtract(0.0, 2.5, 0.0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, c.player));
+        return hit.getType() == HitResult.Type.BLOCK ? hit.getLocation() : new Vec3(point.x, c.player.getY(), point.z);
     }
 
     private static double clipLength(Context c, Vec3 start, Vec3 dir, double max) {
@@ -924,63 +1300,6 @@ public final class RunicAbilities {
         c.level.playSound(null, c.player.getX(), c.player.getY(), c.player.getZ(), sound, SoundSource.PLAYERS, volume, pitch);
     }
 
-    private static DustParticleOptions dust(int rgb, float scale) {
-        return new DustParticleOptions(rgb, scale);
-    }
-
-    private static void line(ServerLevel level, ParticleOptions particle, Vec3 a, Vec3 b, int points,
-                             double spread, double speed) {
-        int n = Math.max(1, points);
-        for (int i = 0; i <= n; i++) {
-            Vec3 p = a.add(b.subtract(a).scale(i / (double) n));
-            level.sendParticles(particle, p.x, p.y, p.z, 1, spread, spread, spread, speed);
-        }
-    }
-
-    private static void ring(ServerLevel level, ParticleOptions particle, Vec3 center, double radius, int points,
-                             double speed) {
-        for (int i = 0; i < points; i++) {
-            double ang = i * Math.PI * 2.0 / points;
-            level.sendParticles(particle, center.x + Math.cos(ang) * radius, center.y, center.z + Math.sin(ang) * radius,
-                    1, 0.0, 0.0, 0.0, speed);
-        }
-    }
-
-    private static void spiral(ServerLevel level, ParticleOptions particle, Vec3 center, double radius, int age, int points) {
-        for (int i = 0; i < points; i++) {
-            double ang = age * 0.35 + i * Math.PI * 2.0 / points;
-            double r = radius * (1.0 - ((age + i) % 10) / 10.0);
-            level.sendParticles(particle, center.x + Math.cos(ang) * r, center.y + Math.sin(age * 0.2 + i) * 0.3,
-                    center.z + Math.sin(ang) * r, 1, 0.0, 0.0, 0.0, 0.0);
-        }
-    }
-
-    private static void cone(ServerLevel level, ParticleOptions particle, Vec3 origin, Vec3 look, double range, int points) {
-        Vec3 side = new Vec3(-look.z, 0.0, look.x);
-        if (side.lengthSqr() < 1.0E-4) side = new Vec3(1.0, 0.0, 0.0);
-        side = side.normalize();
-        for (int i = 0; i < points; i++) {
-            double t = (i % 10 + 1) / 10.0;
-            double spread = ((i * 37) % 21 - 10) / 10.0 * t * range * 0.5;
-            Vec3 p = origin.add(look.scale(t * range)).add(side.scale(spread));
-            level.sendParticles(particle, p.x, p.y, p.z, 1, 0.05, 0.1, 0.05, 0.01);
-        }
-    }
-
-    private static void zigzag(ServerLevel level, Vec3 from, Vec3 to) {
-        Vec3 diff = to.subtract(from);
-        int segments = Math.max(3, (int) (diff.length() * 2.0));
-        Vec3 prev = from;
-        for (int i = 1; i <= segments; i++) {
-            Vec3 base = from.add(diff.scale(i / (double) segments));
-            Vec3 jitter = i == segments ? Vec3.ZERO
-                    : new Vec3(Mth.sin(i * 12.9898F) * 0.25, Mth.sin(i * 78.233F) * 0.25, Mth.sin(i * 37.719F) * 0.25);
-            Vec3 point = base.add(jitter);
-            line(level, ParticleTypes.ELECTRIC_SPARK, prev, point, 3, 0.02, 0.0);
-            prev = point;
-        }
-    }
-
     // ------------------------------------------------------------------ scheduler
 
     private static void schedule(Task task) {
@@ -988,6 +1307,13 @@ public final class RunicAbilities {
     }
 
     static void tick(MinecraftServer server) {
+        tickThunderGod(server);
+        if (server.getTickCount() % 200 == 0) {
+            long now = server.overworld().getGameTime();
+            CONTROL_IMMUNE_UNTIL.values().removeIf(until -> until < now);
+            CASTING_UNTIL.values().removeIf(until -> until < now);
+            LAST_GOD_SLASH.values().removeIf(at -> now - at > 200);
+        }
         if (TASKS.isEmpty()) return;
         Iterator<Task> it = new ArrayList<>(TASKS).iterator();
         List<Task> done = new ArrayList<>();

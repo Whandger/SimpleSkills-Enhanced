@@ -13,14 +13,14 @@ final class RuneFx {
     final int follow;
     final Vec3[] points;
     final float[] params;
-    final long startMs;
+    final double startTick;
     final int life;
     final long seed;
     /** Positions recorded while following an entity (dash trails). */
     final List<Vec3> trail = new ArrayList<>();
     int lastTickedAge = -1;
 
-    RuneFx(int kind, RuneType type, int stage, int follow, Vec3[] points, float[] params, long startMs, int life,
+    RuneFx(int kind, RuneType type, int stage, int follow, Vec3[] points, float[] params, double startTick, int life,
            long seed) {
         this.kind = kind;
         this.type = type;
@@ -28,7 +28,7 @@ final class RuneFx {
         this.follow = follow;
         this.points = points;
         this.params = params;
-        this.startMs = startMs;
+        this.startTick = startTick;
         this.life = Math.max(1, life);
         this.seed = seed;
     }

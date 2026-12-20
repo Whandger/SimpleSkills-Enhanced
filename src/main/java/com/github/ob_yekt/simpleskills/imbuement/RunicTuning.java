@@ -19,6 +19,8 @@ public final class RunicTuning {
     private static volatile RunicTuning synced;
 
     private final double[] baseCooldown = new double[RuneType.values().length];
+    /** How long each power's effect lasts, in seconds (buffs, holds, burning, marking window). */
+    private final double[] duration = new double[RuneType.values().length];
     private final RuneComplexity[] complexity = new RuneComplexity[RuneType.values().length];
     private final List<List<RuneEquipment>> equipment = new ArrayList<>();
     private final double[] tolerance = new double[RuneComplexity.values().length];
@@ -50,6 +52,7 @@ public final class RunicTuning {
     private RunicTuning() {
         for (RuneType type : RuneType.values()) {
             baseCooldown[type.ordinal()] = type.defaultCooldownSeconds();
+            duration[type.ordinal()] = type.defaultDurationSeconds();
             complexity[type.ordinal()] = type.defaultComplexity();
             equipment.add(type.defaultEquipment());
         }
@@ -85,6 +88,7 @@ public final class RunicTuning {
         RunicConfig.Data d = RunicConfig.get();
         for (RuneType type : RuneType.values()) {
             t.baseCooldown[type.ordinal()] = Math.max(0.0, RunicConfig.ability(type).cooldownSeconds);
+            t.duration[type.ordinal()] = Math.max(0.0, RunicConfig.ability(type).durationSeconds);
             t.complexity[type.ordinal()] = RunicConfig.complexity(type);
             t.equipment.set(type.ordinal(), List.copyOf(RunicConfig.equipment(type)));
         }
@@ -188,6 +192,11 @@ public final class RunicTuning {
         return baseCooldown[type.ordinal()];
     }
 
+    /** How long the power's effect lasts, in seconds, before Rune Resonance. */
+    public double durationSeconds(RuneType type) {
+        return duration[type.ordinal()];
+    }
+
     /** Smithing's cooldown reduction: 0.1% per level by default, 9.9% at level 99. */
     public double smithingCooldownReduction(int smithingLevel) {
         return Math.max(0.0, Math.min(maxSmithingCooldown, cooldownPerLevel * Math.max(0, smithingLevel)));
@@ -237,6 +246,7 @@ public final class RunicTuning {
         for (RuneType type : RuneType.values()) {
             JsonObject r = new JsonObject();
             r.addProperty("cd", baseCooldown[type.ordinal()]);
+            r.addProperty("du", duration[type.ordinal()]);
             r.addProperty("cx", complexity[type.ordinal()].id());
             JsonArray kinds = new JsonArray();
             for (RuneEquipment kind : equipment.get(type.ordinal())) kinds.add(kind.id());
@@ -273,6 +283,7 @@ public final class RunicTuning {
                 if (type == null || !entry.getValue().isJsonObject()) continue;
                 JsonObject r = entry.getValue().getAsJsonObject();
                 if (r.has("cd")) t.baseCooldown[type.ordinal()] = Math.max(0.0, r.get("cd").getAsDouble());
+                if (r.has("du")) t.duration[type.ordinal()] = Math.max(0.0, r.get("du").getAsDouble());
                 RuneComplexity c = r.has("cx") ? RuneComplexity.byId(r.get("cx").getAsString()) : null;
                 if (c != null) t.complexity[type.ordinal()] = c;
                 if (r.has("eq") && r.get("eq").isJsonArray()) {

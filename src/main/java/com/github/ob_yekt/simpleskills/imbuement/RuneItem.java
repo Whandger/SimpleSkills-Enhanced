@@ -35,8 +35,10 @@ public final class RuneItem extends Item {
         tooltipAdder.accept(Component.translatable("tooltip.simpleskills.rune.ability",
                         RuneTooltips.abilityName(type).copy().withStyle(style -> style.withColor(type.family().color())))
                 .withStyle(ChatFormatting.GRAY));
+        // The description names how long the effect lasts, from the same numbers the server uses.
         RuneTooltips.labelled(tooltipAdder, "tooltip.simpleskills.rune.effect",
-                Component.translatable(type.translationKey() + ".desc").getString(),
+                Component.translatable(type.translationKey() + ".desc",
+                        RuneTooltips.seconds(tuning.durationSeconds(type))).getString(),
                 ChatFormatting.GRAY, ChatFormatting.DARK_GRAY, RuneTooltips.WRAP);
         tooltipAdder.accept(Component.translatable("tooltip.simpleskills.rune.base_cooldown",
                         RuneTooltips.seconds(tuning.baseCooldownSeconds(type)))

@@ -26,15 +26,17 @@ public enum RuneType {
     GRAVITON(RuneFamily.ARCANE, RuneRarity.EPIC, 25, 1.5F, 4),
     RIFT(RuneFamily.ARCANE, RuneRarity.EPIC, 30, 3.0F, 5),
     // Nature
-    ENTANGLE(RuneFamily.NATURE, RuneRarity.COMMON, 12, 1.0F, 6),
+    ENTANGLE(RuneFamily.NATURE, RuneRarity.COMMON, 12, 1.0F, 3),
     THORN_PRISON(RuneFamily.NATURE, RuneRarity.UNCOMMON, 16, 4.0F, 3),
     EARTHSHATTER(RuneFamily.NATURE, RuneRarity.RARE, 18, 9.0F, 0),
     NATURES_EMBRACE(RuneFamily.NATURE, RuneRarity.EPIC, 25, 2.0F, 8),
     // Lightning
+    // (Saved ids keep their first names: storm_dash is Flash Strike, chain_lightning is Thunder Execution and
+    // overcharge is Thunder God, so swords engraved before the Lightning rework keep their runes.)
     STORM_DASH(RuneFamily.LIGHTNING, RuneRarity.COMMON, 10, 6.0F, 0),
-    THUNDERCLAP(RuneFamily.LIGHTNING, RuneRarity.UNCOMMON, 15, 6.0F, 2),
-    CHAIN_LIGHTNING(RuneFamily.LIGHTNING, RuneRarity.RARE, 12, 7.0F, 0),
-    OVERCHARGE(RuneFamily.LIGHTNING, RuneRarity.EPIC, 25, 0.0F, 8),
+    THUNDERCLAP(RuneFamily.LIGHTNING, RuneRarity.UNCOMMON, 15, 6.0F, 1.5),
+    CHAIN_LIGHTNING(RuneFamily.LIGHTNING, RuneRarity.RARE, 20, 9.0F, 3),
+    OVERCHARGE(RuneFamily.LIGHTNING, RuneRarity.EPIC, 25, 0.0F, 5),
     // Special runes (boss and region exclusives)
     CRIMSON_HARVEST(RuneFamily.BLOOD, RuneRarity.LEGENDARY, 22, 10.0F, 0),
     RADIANT_JUDGMENT(RuneFamily.DIVINE, RuneRarity.LEGENDARY, 28, 12.0F, 6),
@@ -45,9 +47,9 @@ public enum RuneType {
     private final RuneRarity rarity;
     private final int cooldownSeconds;
     private final float damage;
-    private final int durationSeconds;
+    private final double durationSeconds;
 
-    RuneType(RuneFamily family, RuneRarity rarity, int cooldownSeconds, float damage, int durationSeconds) {
+    RuneType(RuneFamily family, RuneRarity rarity, int cooldownSeconds, float damage, double durationSeconds) {
         this.family = family;
         this.rarity = rarity;
         this.cooldownSeconds = cooldownSeconds;
@@ -59,7 +61,37 @@ public enum RuneType {
     public RuneRarity rarity() { return rarity; }
     public int defaultCooldownSeconds() { return cooldownSeconds; }
     public float defaultDamage() { return damage; }
-    public int defaultDurationSeconds() { return durationSeconds; }
+    public double defaultDurationSeconds() { return durationSeconds; }
+
+    /**
+     * The sword technique the power is performed with: every rune leaves the blade through a slash, a thrust,
+     * a strike to the ground, a dash or an invocation with the sword as its focus.
+     */
+    public RuneMotion motion() {
+        return switch (this) {
+            case INFERNO_SLASH -> RuneMotion.SLASH_DIAGONAL;
+            case FLAMEBURST, EARTHSHATTER -> RuneMotion.SLAM;
+            case PHOENIX_STRIKE -> RuneMotion.LUNGE;
+            case METEOR_BRAND -> RuneMotion.SLASH_RISING;
+            case ICE_LANCE -> RuneMotion.THRUST;
+            case CHAIN_LIGHTNING -> RuneMotion.MARK_STANCE;
+            case FROST_NOVA, THORN_PRISON -> RuneMotion.STAB_DOWN;
+            case GLACIAL_STEP -> RuneMotion.DASH;
+            case ABSOLUTE_ZERO, GRAVITON, SINGULARITY -> RuneMotion.PLANT;
+            case VOID_SLASH -> RuneMotion.SLASH;
+            case BLINK -> RuneMotion.BLINK;
+            case ARCANE_NOVA -> RuneMotion.SPIN_SLAM;
+            case RIFT -> RuneMotion.SLASH_VERTICAL;
+            case ENTANGLE -> RuneMotion.SWEEP_LOW;
+            case NATURES_EMBRACE -> RuneMotion.CHANNEL;
+            case OVERCHARGE -> RuneMotion.THUNDER_RAISE;
+            case STORM_DASH -> RuneMotion.FLASH;
+            case THUNDERCLAP -> RuneMotion.LEAP_SLAM;
+            case CRIMSON_HARVEST -> RuneMotion.REAP;
+            case RADIANT_JUDGMENT -> RuneMotion.RAISE;
+            case SOUL_WAVE -> RuneMotion.SLASH_BACKHAND;
+        };
+    }
 
     /**
      * How elaborate this rune's drawing is, from its power: common runes are simple, the boss runes are

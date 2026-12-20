@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -39,6 +40,12 @@ import net.minecraft.world.item.ShieldItem;
  * Every action is validated here; the client only asks.
  */
 public final class RunicImbuement {
+    /**
+     * Set by the client: called on the client the moment a rune is used, so the caster's own sword
+     * technique starts without waiting for the server's answer. Visual only; the server still decides.
+     */
+    public static volatile BiConsumer<Player, ItemStack> clientUse;
+
     /** Cooldowns per player: rune id to {endsAtEpochMs, totalMs}. Loaded from the database on join. */
     private static final Map<UUID, Map<String, long[]>> COOLDOWNS = new ConcurrentHashMap<>();
     /** Selected slot per player and sword id. */
@@ -77,6 +84,7 @@ public final class RunicImbuement {
     public static void register() {
         RunicConfig.load();
         applySlotTable();
+        RunicLightningState.register();
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             RunicConfig.load();
             applySlotTable();
@@ -139,9 +147,14 @@ public final class RunicImbuement {
             ItemStack stack = player.getItemInHand(hand);
             if (!RunicConfig.get().enabled || !SwordRunes.hasRunes(stack)) return InteractionResult.PASS;
             if (!shouldActivate(player)) return InteractionResult.PASS;
-            if (level.isClientSide()) return InteractionResult.SUCCESS;
+            // CONSUME: handled without the vanilla arm swing, so the rune's own sword technique plays alone.
+            if (level.isClientSide()) {
+                BiConsumer<Player, ItemStack> hook = clientUse;
+                if (hook != null) hook.accept(player, stack);
+                return InteractionResult.CONSUME;
+            }
             if (player instanceof ServerPlayer serverPlayer) activate(serverPlayer, stack);
-            return InteractionResult.SUCCESS;
+            return InteractionResult.CONSUME;
         });
 
         // Smithing changes the tracing tolerance and every rune cooldown: keep the client's copy current.
@@ -247,6 +260,8 @@ public final class RunicImbuement {
             return;
         }
 
+        // Still in the middle of another rune's technique: ignore the click without a message.
+        if (RunicAbilities.isCasting(player)) return;
         RunicAbilities.Resonance resonance = RunicAbilities.resonance(SwordRunes.familyCounts(sword));
         if (!RunicAbilities.cast(player, type, resonance)) {
             sendState(player, null);
@@ -265,6 +280,21 @@ public final class RunicImbuement {
             Simpleskills.LOGGER.warn("Could not persist rune cooldown for {}", player.getName().getString(), e);
         }
         sendState(player, type);
+    }
+
+    /**
+     * Gives a rune's cooldown back when its technique ended without doing anything (Thunder Execution with
+     * no target marked).
+     */
+    static void refundCooldown(ServerPlayer player, RuneType type) {
+        Map<String, long[]> cooldowns = COOLDOWNS.get(player.getUUID());
+        if (cooldowns == null || cooldowns.remove(type.id()) == null) return;
+        try {
+            DatabaseManager.getInstance().setRuneCooldown(player.getStringUUID(), type.id(), 0L, 0L);
+        } catch (Exception e) {
+            Simpleskills.LOGGER.warn("Could not clear rune cooldown for {}", player.getName().getString(), e);
+        }
+        sendState(player, null);
     }
 
     /** Opens the Rune Table interface and remembers which table the player is using. */

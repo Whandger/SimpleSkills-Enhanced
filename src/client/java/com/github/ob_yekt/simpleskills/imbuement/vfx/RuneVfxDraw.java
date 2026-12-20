@@ -395,6 +395,18 @@ public final class RuneVfxDraw {
     /** Crescent arc (sword wave) facing up, from angle a0 to a1 around {@code center}. */
     public void crescent(Vec3 center, Vec3 forward, double radius, double thickness, double halfAngle,
                          int rgb, float alpha) {
+        crescent(center, forward, radius, thickness, halfAngle, rgb, hot(rgb, 0.7), alpha);
+    }
+
+    /** A crescent whose body fades from {@code rgb} inside to {@code edge} on its leading rim. */
+    public void crescent(Vec3 center, Vec3 forward, double radius, double thickness, double halfAngle,
+                         int rgb, int edge, float alpha) {
+        crescent(center, forward, radius, thickness, halfAngle, rgb, 0.0F, edge, alpha);
+    }
+
+    /** As above, with the inner side of the body at {@code innerAlpha} instead of fully clear. */
+    public void crescent(Vec3 center, Vec3 forward, double radius, double thickness, double halfAngle,
+                         int rgb, float innerAlpha, int edge, float alpha) {
         Vec3 f = new Vec3(forward.x, 0, forward.z);
         if (f.lengthSqr() < 1.0E-6) return;
         f = f.normalize();
@@ -411,10 +423,10 @@ public final class RuneVfxDraw {
             Vec3 o1 = center.add(d1.scale(radius));
             Vec3 i0 = center.add(d0.scale(radius - w0));
             Vec3 i1 = center.add(d1.scale(radius - w1));
-            quad(i0, rgb, 0.0F, i1, rgb, 0.0F, o1, hot(rgb, 0.7), alpha, o0, hot(rgb, 0.7), alpha);
+            quad(i0, rgb, innerAlpha, i1, rgb, innerAlpha, o1, edge, alpha, o0, edge, alpha);
             Vec3 e0 = center.add(d0.scale(radius + w0 * 0.25));
             Vec3 e1 = center.add(d1.scale(radius + w1 * 0.25));
-            quad(o0, hot(rgb, 0.7), alpha, o1, hot(rgb, 0.7), alpha, e1, rgb, 0.0F, e0, rgb, 0.0F);
+            quad(o0, edge, alpha, o1, edge, alpha, e1, rgb, 0.0F, e0, rgb, 0.0F);
         }
     }
 }

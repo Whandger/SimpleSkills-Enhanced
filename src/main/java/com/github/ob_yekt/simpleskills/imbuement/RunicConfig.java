@@ -118,6 +118,12 @@ public final class RunicConfig {
     }
 
     public static final class Data {
+        /**
+         * Version of the ability defaults this file was written with. Version 2 turned Entangle into a root
+         * (3 s) and Thunderclap into a short stun (1.5 s); older files that still hold the old untouched
+         * values are moved to the new ones.
+         */
+        public int abilityDefaultsVersion = 0;
         public boolean enabled = true;
         /** Chance that a slain mob drops a rune, by the mob's danger band. */
         public Map<String, Double> dropChance = new LinkedHashMap<>();
@@ -275,9 +281,38 @@ public final class RunicConfig {
         defaults.exclusiveDropChance.forEach(loaded.exclusiveDropChance::putIfAbsent);
         defaults.slotsPerRarity.forEach(loaded.slotsPerRarity::putIfAbsent);
         defaults.abilities.forEach(loaded.abilities::putIfAbsent);
+        migrateAbilities(loaded);
         loaded.lapisCost = Math.max(0, loaded.lapisCost);
         loaded.xpLevelCost = Math.max(0, loaded.xpLevelCost);
         return loaded;
+    }
+
+    static final int ABILITY_DEFAULTS_VERSION = 2;
+
+    /** Moves values that were never edited from older ability defaults to the current ones. */
+    private static void migrateAbilities(Data d) {
+        if (d.abilityDefaultsVersion < 2) {
+            migrateDuration(d, RuneType.ENTANGLE, 6.0);
+            migrateDuration(d, RuneType.THUNDERCLAP, 2.0);
+            // Lightning rework: Thunder Execution (chain_lightning) and Thunder God (overcharge).
+            migrateDuration(d, RuneType.CHAIN_LIGHTNING, 0.0);
+            migrateDuration(d, RuneType.OVERCHARGE, 8.0);
+            Ability execution = d.abilities.get(RuneType.CHAIN_LIGHTNING.id());
+            if (execution != null && Math.abs(execution.cooldownSeconds - 12.0) < 1.0E-6) {
+                execution.cooldownSeconds = RuneType.CHAIN_LIGHTNING.defaultCooldownSeconds();
+            }
+            if (execution != null && Math.abs(execution.damage - 7.0) < 1.0E-6) {
+                execution.damage = RuneType.CHAIN_LIGHTNING.defaultDamage();
+            }
+        }
+        d.abilityDefaultsVersion = ABILITY_DEFAULTS_VERSION;
+    }
+
+    private static void migrateDuration(Data d, RuneType type, double oldDefault) {
+        Ability ability = d.abilities.get(type.id());
+        if (ability != null && Math.abs(ability.durationSeconds - oldDefault) < 1.0E-6) {
+            ability.durationSeconds = type.defaultDurationSeconds();
+        }
     }
 
     /** Keeps hand-edited values inside sensible bounds. */
@@ -364,6 +399,7 @@ public final class RunicConfig {
         d.slotsPerRarity.put("transcendent", 5);
 
         for (RuneType type : RuneType.values()) d.abilities.put(type.id(), new Ability(type));
+        d.abilityDefaultsVersion = ABILITY_DEFAULTS_VERSION;
 
         d.smithing.xpPerRuneRarity.put("common", 300);
         d.smithing.xpPerRuneRarity.put("uncommon", 525);

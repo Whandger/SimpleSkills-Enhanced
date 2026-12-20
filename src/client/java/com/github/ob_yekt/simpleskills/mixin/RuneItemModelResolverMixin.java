@@ -28,7 +28,7 @@ public abstract class RuneItemModelResolverMixin {
                                                   ItemDisplayContext displayContext, Level level,
                                                   ItemOwner owner, int seed, CallbackInfo ci) {
         RuneEquipmentVfxRenderer.clearItemStyle(output);
-        com.github.ob_yekt.simpleskills.imbuement.SwordEngravingRenderer.capture(output, item, displayContext);
+        com.github.ob_yekt.simpleskills.imbuement.SwordEngravingRenderer.capture(output, item, displayContext, owner);
         int style = RuneVisualStyles.getStyle(item);
         if (style == RuneVisualStyles.VANILLA) return;
         RuneEquipmentVfxRenderer.captureItemStyle(output, item, style);

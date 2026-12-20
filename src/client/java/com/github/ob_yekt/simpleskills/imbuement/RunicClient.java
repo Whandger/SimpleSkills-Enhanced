@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.item.ItemStack;
 
 /** Client entry point of Runic Imbuement: rune selection key, sync, screen, HUD and sword tooltips. */
@@ -44,6 +45,10 @@ public final class RunicClient {
         });
 
         ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
+            if (stack.getItem() instanceof RuneItem rune) {
+                appendYourCooldown(rune.runeType(), lines);
+                return;
+            }
             if (!SwordRunes.isEligibleSword(stack)) return;
             int capacity = SwordRunes.slotCount(stack);
             int used = SwordRunes.engravedCount(stack);
@@ -56,6 +61,27 @@ public final class RunicClient {
             }
             appendEngravedRunes(stack, capacity, used, lines);
         });
+    }
+
+    /**
+     * Under a loose rune's base cooldown: the cooldown it would have for this player once engraved with a
+     * Stable engraving (their Smithing included), from the same calculation the server uses.
+     */
+    private static void appendYourCooldown(RuneType rune, List<Component> lines) {
+        int smithing = RunicClientState.smithingLevel();
+        double seconds = RunicTuning.display().cooldownSeconds(rune, EngravingQuality.STABLE, smithing, null);
+        Component line = Component.translatable("tooltip.simpleskills.rune.your_cooldown",
+                RuneTooltips.seconds(seconds), smithing).withStyle(ChatFormatting.DARK_AQUA);
+        int at = -1;
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).getContents() instanceof TranslatableContents tc
+                    && "tooltip.simpleskills.rune.base_cooldown".equals(tc.getKey())) {
+                at = i + 1;
+                break;
+            }
+        }
+        if (at < 0) lines.add(line);
+        else lines.add(at, line);
     }
 
     /**
@@ -96,7 +122,8 @@ public final class RunicClient {
                         .append(RuneTooltips.quality(quality == null ? EngravingQuality.STABLE : quality))
                         .append(Component.literal(" \u00B7 ").withStyle(ChatFormatting.DARK_GRAY))
                         .append(Component.translatable("tooltip.simpleskills.runic.cooldown_short",
-                                RuneTooltips.seconds(seconds)).withStyle(ChatFormatting.DARK_AQUA)));
+                                RuneTooltips.seconds(seconds), RuneTooltips.seconds(tuning.baseCooldownSeconds(rune)))
+                                .withStyle(ChatFormatting.DARK_AQUA)));
             } else {
                 lines.add(Component.literal("      ")
                         .append(Component.translatable("tooltip.simpleskills.runic.inactive"))
