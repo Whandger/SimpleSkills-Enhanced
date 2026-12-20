@@ -146,7 +146,7 @@ public class RuneRecordingTest implements FabricClientGameTest {
 
             // 4. A Masterwork rune at Smithing 1, traced with a shaky hand: a tight window, Unstable.
             int xp1 = smithingXp(sp);
-            engrave(context, 3, 3, 8.5, "masterwork_smithing1");
+            engrave(context, 3, 3, 9.5, "masterwork_smithing1");
             System.out.println("[rune-video] Singularity (mythic) at Smithing 1, shaky: +" + (smithingXp(sp) - xp1)
                     + " XP, quality " + quality(sp, table, 3));
 
@@ -175,7 +175,7 @@ public class RuneRecordingTest implements FabricClientGameTest {
 
             // 6. The same Masterwork rune and the same shaky hand at Smithing 99: a wider window, a better grade.
             int xp3 = smithingXp(sp);
-            engrave(context, 3, 3, 8.5, "masterwork_smithing99");
+            engrave(context, 3, 3, 9.5, "masterwork_smithing99");
             System.out.println("[rune-video] Singularity at Smithing 99, same shaky hand: +" + (smithingXp(sp) - xp3)
                     + " XP, quality " + quality(sp, table, 3));
             frames(context, "table_after", 30);
