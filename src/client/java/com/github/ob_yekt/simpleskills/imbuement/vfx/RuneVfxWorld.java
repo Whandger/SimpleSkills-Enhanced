@@ -40,6 +40,7 @@ public final class RuneVfxWorld {
     private RuneVfxWorld() {}
 
     public static void register() {
+        RuneGlowRenderType.init();
         ClientPlayNetworking.registerGlobalReceiver(RunicVfxPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> accept(payload)));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
@@ -235,7 +236,7 @@ public final class RuneVfxWorld {
         List<RuneFx> snapshot = new ArrayList<>(ACTIVE);
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RenderTypes.debugQuads(),
                 (pose, vertices) -> drawAll(new RuneVfxDraw(pose.pose(), vertices, false), snapshot, camera, partial));
-        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RenderTypes.lightning(),
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RuneGlowRenderType.GLOW,
                 (pose, vertices) -> drawAll(new RuneVfxDraw(pose.pose(), vertices, true), snapshot, camera, partial));
     }
 

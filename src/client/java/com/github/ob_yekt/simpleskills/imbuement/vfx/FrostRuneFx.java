@@ -58,36 +58,40 @@ final class FrostRuneFx {
         Vec3 head = start.add(end.subtract(start).scale(t));
         float env = envelope(age, 0, 14, fx.life);
         boolean flying = age < travel + 0.5;
-        if (flying) {
-            d.spike(head.subtract(dir.scale(2.2)), head, 0.24, ICE, d.glow ? 1.0F : 0.92F, 6);
-            d.spike(head.subtract(dir.scale(2.2)), head.subtract(dir.scale(3.2)), 0.18, FROST, d.glow ? 0.8F : 0.85F, 6);
-            // Fins of ice along the lance.
-            for (int i = 0; i < 3; i++) {
-                double ang = i * Math.PI * 2 / 3 + age * 0.4;
-                Vec3 s1 = dir.cross(UP);
-                if (s1.lengthSqr() < 1.0E-6) s1 = new Vec3(1, 0, 0);
-                s1 = s1.normalize();
-                Vec3 s2 = dir.cross(s1).normalize();
-                Vec3 out = s1.scale(Math.cos(ang)).add(s2.scale(Math.sin(ang)));
-                Vec3 base = head.subtract(dir.scale(1.6));
-                d.spike(base, base.add(out.scale(0.35)).subtract(dir.scale(0.6)), 0.06, ICE, d.glow ? 0.6F : 0.8F, 4);
-            }
-        }
-        if (!d.glow) return;
-        d.beam(start, head, 0.1, 0.9, FROST, 0.0F, ICE, env);
         Vec3 s1 = dir.cross(UP);
         if (s1.lengthSqr() < 1.0E-6) s1 = new Vec3(1, 0, 0);
         s1 = s1.normalize();
         Vec3 s2 = dir.cross(s1).normalize();
+        // The crystal itself is drawn in saturated blue in the solid pass, so it stays ice in daylight; the
+        // light pass only adds its pale shine.
+        if (flying) {
+            d.spike(head.subtract(dir.scale(2.2)), head, 0.24, d.glow ? ICE : FROST, d.glow ? 0.55F : 0.95F, 6);
+            d.spike(head.subtract(dir.scale(2.2)), head.subtract(dir.scale(3.2)), 0.18, d.glow ? FROST : DEEP,
+                    d.glow ? 0.5F : 0.9F, 6);
+            // Fins of ice along the lance.
+            for (int i = 0; i < 3; i++) {
+                double ang = i * Math.PI * 2 / 3 + age * 0.4;
+                Vec3 out = s1.scale(Math.cos(ang)).add(s2.scale(Math.sin(ang)));
+                Vec3 base = head.subtract(dir.scale(1.6));
+                d.spike(base, base.add(out.scale(0.35)).subtract(dir.scale(0.6)), 0.06, d.glow ? ICE : FROST,
+                        d.glow ? 0.4F : 0.85F, 4);
+            }
+        }
+        // The frost spiral it leaves behind: deep blue body, light on top.
         double len = start.distanceTo(head);
         Vec3 prev = null;
         for (double s = 0; s <= len; s += 0.3) {
             double ang = s * 2.2 + age * 0.6;
             Vec3 pt = start.add(dir.scale(s)).add(s1.scale(Math.cos(ang) * 0.32)).add(s2.scale(Math.sin(ang) * 0.32));
-            if (prev != null) d.beam(prev, pt, 0.1, FROST, env * 0.8F);
+            if (prev != null) d.beam(prev, pt, 0.1, d.glow ? FROST : DEEP, env * (d.glow ? 0.55F : 0.6F));
             prev = pt;
         }
-        if (flying) d.flare(head, 0.9, age * 0.5, WHITE, 1.0F);
+        if (!d.glow) {
+            d.beam(start, head, 0.06, 0.4, DEEP, 0.0F, FROST, env * 0.45F);
+            return;
+        }
+        d.beam(start, head, 0.1, 0.9, FROST, 0.0F, ICE, env * 0.6F);
+        if (flying) d.flare(head, 0.6, age * 0.5, WHITE, 0.8F);
         double length = start.distanceTo(end);
         // Shards burst out of every enemy the lance passes through, as it reaches it.
         for (int i = 2; i < p.length; i++) {
@@ -294,7 +298,7 @@ final class FrostRuneFx {
                 if (age % 2 == 0) {
                     double ang = random.nextDouble() * Math.PI * 2;
                     Vec3 at = around(p0, random.nextDouble() * radius, ang, 2.5 + random.nextDouble());
-                    level.addParticle(ParticleTypes.SNOWFLAKE, at.x, at.y, at.z, -Math.sin(ang) * 0.15, -0.05, Math.cos(ang) * 0.15);
+                    RuneParticles.add(level, ParticleTypes.SNOWFLAKE, at, -Math.sin(ang) * 0.15, -0.05, Math.cos(ang) * 0.15);
                 }
             }
             default -> { }

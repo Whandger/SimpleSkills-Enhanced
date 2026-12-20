@@ -61,6 +61,7 @@ public final class RunicAbilities {
         CONTROL_IMMUNE_UNTIL.clear();
         LAST_GOD_SLASH.clear();
         RunicLightningState.clear();
+        RunicLighting.clearAll();
     }
 
     // ------------------------------------------------------------------ resonance
@@ -137,6 +138,8 @@ public final class RunicAbilities {
         CASTING_UNTIL.put(player.getUUID(), level.getGameTime() + motion.lockTicks());
         RunicVfx.sendMotion(player, type, motion);
         int delay = motion.impactTick();
+        // The blade lights its surroundings in the rune's colour while power runs into it.
+        RunicLighting.follow(level, type.family(), player, 7, 0, Math.max(1, delay), 0, 6);
         schedule(new Task(c, delay + 1) {
             @Override void step(int age) {
                 if (age < delay) return;
@@ -244,6 +247,7 @@ public final class RunicAbilities {
         sound(c, SoundEvents.FIRECHARGE_USE, 0.9F, 0.8F);
         vfx(c, 0, -1, new double[]{length}, contact, contact.add(dir.scale(length)));
         int ticks = (int) Math.ceil(length) + 1;
+        lightAlong(c, contact.add(0.0, 0.8, 0.0), contact.add(dir.scale(length)).add(0.0, 0.8, 0.0), 13, 0, ticks, 16);
         schedule(new Task(c, ticks) {
             @Override void step(int age) {
                 double from = Math.max(0.0, age - 0.5);
@@ -269,6 +273,7 @@ public final class RunicAbilities {
         Vec3 center = feet.add(0.0, 0.8, 0.0);
         double radius = 5.0;
         vfx(c, 0, -1, new double[]{radius}, feet, contact);
+        light(c, center, 15, 0, 0, 3, 22);
         sound(c, SoundEvents.MACE_SMASH_GROUND, 1.0F, 0.9F);
         c.level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(),
                 SoundSource.PLAYERS, 0.7F, 1.3F);
@@ -287,7 +292,10 @@ public final class RunicAbilities {
         Vec3 look = c.look();
         double range = 6.0;
         float dealt = 0.0F;
-        for (LivingEntity e : enemiesInCone(c, origin, look, range, 0.5)) {
+        // The flames follow the swordsman through the step in, about a block forward: the strike is judged
+        // from there, or the far end of the flames would burn mobs without hurting them.
+        Vec3 strikeFrom = origin.add(c.flatLook().scale(PHOENIX_STEP));
+        for (LivingEntity e : enemiesInCone(c, strikeFrom, look, range, 0.5)) {
             float before = e.getHealth();
             if (damage(c, e, c.damage)) {
                 dealt += Math.max(0.0F, before - e.getHealth());
@@ -297,6 +305,7 @@ public final class RunicAbilities {
         float heal = Math.min(8.0F, dealt * 0.3F);
         if (heal > 0.0F) c.player.heal(heal);
         vfx(c, 0, c.player.getId(), new double[]{range, heal}, origin, origin.add(look.scale(range)));
+        lightAlong(c, strikeFrom, strikeFrom.add(look.scale(range)), 13, 0, 5, 14);
         sound(c, SoundEvents.PLAYER_ATTACK_STRONG, 1.0F, 0.8F);
         sound(c, SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.0F, 0.7F);
     }
@@ -312,6 +321,11 @@ public final class RunicAbilities {
         int markTicks = 16;
         int fallTicks = 14;
         vfx(c, 0, -1, new double[]{radius, markTicks, fallTicks}, target, sky, c.chest().add(0.0, 1.4, 0.0));
+        // The mark glows faintly, the meteor lights the ground as it comes down, and the impact flares.
+        Vec3 mark = target.add(0.0, 1.0, 0.0);
+        light(c, mark, 6, 0, 6, markTicks - 6, 2);
+        lightAlong(c, sky, mark, 12, markTicks, fallTicks, 1);
+        light(c, mark, 15, markTicks + fallTicks, 0, 6, 30);
         sound(c, SoundEvents.BLAZE_SHOOT, 0.9F, 0.6F);
         c.level.playSound(null, target.x, target.y, target.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.0F, 0.6F);
         schedule(new Task(c, markTicks + fallTicks + 1) {
@@ -357,6 +371,7 @@ public final class RunicAbilities {
             points.add(targets.get(i).getBoundingBox().getCenter());
         }
         vfx(c, 0, -1, new double[]{length, travel}, points.toArray(new Vec3[0]));
+        lightAlong(c, start, end, 11, 0, travel, 10);
         sound(c, SoundEvents.TRIDENT_THROW.value(), 1.0F, 1.5F);
         Set<UUID> hit = new HashSet<>();
         schedule(new Task(c, travel + 1) {
@@ -381,6 +396,7 @@ public final class RunicAbilities {
         Vec3 center = feet.add(0.0, 0.6, 0.0);
         double radius = 5.0;
         vfx(c, 0, -1, new double[]{radius}, feet, groundAhead(c, 0.45));
+        light(c, center, 13, 0, 0, 4, 26);
         sound(c, SoundEvents.MACE_SMASH_GROUND, 0.8F, 1.2F);
         sound(c, SoundEvents.GLASS_BREAK, 1.0F, 0.7F);
         for (LivingEntity e : enemiesAround(c, center, radius)) {
@@ -391,18 +407,34 @@ public final class RunicAbilities {
     /** Glacial Step: a dash forward with the blade wrapped in ice, leaving a freezing trail. */
     private static void glacialStep(Context c) {
         Vec3 dir = c.flatLook();
-        dash(c.player, dir, 1.6, 0.12);
+        // The slide covers about GLACIAL_SLIDE blocks per unit of speed. It ends a step short of the first
+        // enemy in its way, instead of running into its body (in first person, the camera ended up inside
+        // the mob's head); that enemy takes the strike when the slide stops in front of it.
+        double speed = 1.6;
+        LivingEntity blocker = firstEnemyAhead(c, c.player.position(), dir, speed * GLACIAL_SLIDE);
+        if (blocker != null) {
+            double room = Math.max(0.0, blocker.position().subtract(c.player.position()).dot(dir) - blocker.getBbWidth() * 0.5);
+            speed = Math.min(speed, Math.max(0.0, room - 1.0) / GLACIAL_SLIDE);
+        }
+        if (speed > 0.05) dash(c.player, dir, speed, 0.12);
         sound(c, SoundEvents.BREEZE_JUMP, 0.9F, 1.4F);
         sound(c, SoundEvents.GLASS_BREAK, 0.5F, 1.8F);
         List<Vec3> trail = new ArrayList<>();
         Set<UUID> hit = new HashSet<>();
         int trailTicks = Math.max(20, c.duration);
         vfx(c, 0, c.player.getId(), new double[]{trailTicks}, c.player.position());
+        lightOn(c, c.player, 10, 0, 0, 10, 20);
         schedule(new Task(c, 10 + trailTicks) {
             @Override void step(int age) {
                 if (age < 10) {
                     trail.add(c.player.position());
                     c.player.resetFallDistance();
+                }
+                // The slide ends right in front of the enemy that stopped it: that one takes the strike.
+                if (age == 9 && blocker != null && blocker.isAlive() && blocker.distanceTo(c.player) < 3.0
+                        && hit.add(blocker.getUUID())) {
+                    effect(blocker, MobEffects.SLOWNESS, resisted(blocker, 50), 2);
+                    damage(c, blocker, c.damage);
                 }
                 if (age % 5 != 0 || trail.isEmpty()) return;
                 for (LivingEntity e : enemiesNearPoints(c, trail, 1.4)) {
@@ -437,6 +469,7 @@ public final class RunicAbilities {
             params.add(Math.floor(dist / radius * wave));
         }
         vfx(c, 0, -1, toArray(params), points.toArray(new Vec3[0]));
+        light(c, center, 13, 0, 2, Math.max(20, c.duration), 20);
         sound(c, SoundEvents.MACE_SMASH_GROUND_HEAVY, 0.9F, 1.1F);
         sound(c, SoundEvents.GLASS_BREAK, 1.2F, 0.5F);
         Set<UUID> frozen = new HashSet<>();
@@ -465,6 +498,7 @@ public final class RunicAbilities {
         sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 0.6F);
         sound(c, SoundEvents.ILLUSIONER_MIRROR_MOVE, 0.8F, 1.2F);
         vfx(c, 0, -1, new double[]{length}, start, start.add(dir.scale(length)));
+        lightAlong(c, start, start.add(dir.scale(length)), 11, 0, 6, 8);
         schedule(new Task(c, 6) {
             @Override void step(int age) {
                 Vec3 a = start.add(dir.scale(length * age / 6.0));
@@ -502,6 +536,8 @@ public final class RunicAbilities {
         }
         Vec3 from = c.player.position();
         vfx(c, 0, -1, new double[0], from, dest);
+        light(c, from.add(0.0, 1.0, 0.0), 11, 0, 0, 0, 12);
+        light(c, dest.add(0.0, 1.0, 0.0), 13, 0, 0, 2, 18);
         c.level.playSound(null, from.x, from.y, from.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.7F, 1.5F);
         c.player.stopRiding();
         c.player.resetFallDistance();
@@ -515,6 +551,7 @@ public final class RunicAbilities {
         Vec3 center = feet.add(0.0, 0.9, 0.0);
         double radius = 6.0;
         vfx(c, 0, -1, new double[]{radius}, feet, groundAhead(c, 1.4));
+        light(c, center, 15, 0, 0, 3, 24);
         sound(c, SoundEvents.MACE_SMASH_GROUND, 1.0F, 1.0F);
         sound(c, SoundEvents.ILLUSIONER_CAST_SPELL, 1.0F, 1.2F);
         for (LivingEntity e : enemiesAround(c, center, radius)) {
@@ -531,6 +568,7 @@ public final class RunicAbilities {
         Vec3 center = core.add(0.0, 0.8, 0.0);
         double reach = 7.0;
         vfx(c, 0, -1, new double[]{c.duration, reach}, core);
+        light(c, center, 11, 0, 6, c.duration, 12);
         sound(c, SoundEvents.MACE_SMASH_GROUND, 0.9F, 0.7F);
         sound(c, SoundEvents.EVOKER_PREPARE_ATTACK, 0.9F, 0.6F);
         schedule(new Task(c, c.duration) {
@@ -556,6 +594,7 @@ public final class RunicAbilities {
         sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 0.5F);
         c.level.playSound(null, center.x, center.y, center.z, SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.4F, 1.6F);
         vfx(c, 0, -1, new double[]{c.duration, radius}, center, chest);
+        light(c, center, 10, 0, 6, c.duration, 14);
         schedule(new Task(c, c.duration) {
             @Override void step(int age) {
                 if (age % 10 == 4) {
@@ -574,6 +613,7 @@ public final class RunicAbilities {
         double length = clipLength(c, start.add(0.0, 0.5, 0.0), dir, 12.0);
         int travel = 8;
         vfx(c, 0, -1, new double[]{length, travel}, start, start.add(dir.scale(length)));
+        lightAlong(c, start.add(0.0, 0.6, 0.0), start.add(dir.scale(length)).add(0.0, 0.6, 0.0), 9, 0, travel, 12);
         sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 0.9F);
         sound(c, SoundEvents.ROOTS_BREAK, 1.0F, 0.7F);
         Set<UUID> hit = new HashSet<>();
@@ -617,6 +657,7 @@ public final class RunicAbilities {
         sound(c, SoundEvents.MACE_SMASH_GROUND, 0.8F, 1.1F);
         sound(c, SoundEvents.ROOTS_BREAK, 1.2F, 0.5F);
         vfx(c, 0, -1, toArray(params), caged.toArray(new Vec3[0]));
+        light(c, center, 10, 0, 4, Math.max(20, c.duration), 14);
     }
 
     /** Earth Rend: the sword hits the ground and stone spikes burst out in a line ahead. */
@@ -627,6 +668,7 @@ public final class RunicAbilities {
         Set<UUID> hit = new HashSet<>();
         sound(c, SoundEvents.MACE_SMASH_GROUND_HEAVY, 1.0F, 0.8F);
         vfx(c, 0, -1, new double[]{length}, start, start.add(dir.scale(length)));
+        lightAlong(c, start.add(0.0, 0.8, 0.0), start.add(dir.scale(length)).add(0.0, 0.8, 0.0), 10, 0, 13, 12);
         schedule(new Task(c, 13) {
             @Override void step(int age) {
                 double d = age + 1.0;
@@ -653,6 +695,7 @@ public final class RunicAbilities {
         int duration = c.duration;
         TASKS.removeIf(task -> task.c.type == RuneType.NATURES_EMBRACE && task.c.player == c.player);
         vfx(c, 0, c.player.getId(), new double[]{duration}, c.player.position());
+        lightOn(c, c.player, 9, 0, 6, Math.max(0, duration - 6), 10);
         sound(c, SoundEvents.AMETHYST_BLOCK_CHIME, 1.0F, 0.8F);
         sound(c, SoundEvents.ZOMBIE_VILLAGER_CURE, 0.25F, 1.8F);
         schedule(new Task(c, duration + 1) {
@@ -675,6 +718,10 @@ public final class RunicAbilities {
     // client, custom samples), never vanilla particles or sounds.
 
     /** Ticks between two cuts of Thunder Execution. */
+    /** Blocks Glacial Step's slide covers per unit of starting speed (four ticks airborne, then sand). */
+    private static final double GLACIAL_SLIDE = 4.4;
+    /** How far Phoenix Strike's step in carries the swordsman. */
+    private static final double PHOENIX_STEP = 1.0;
     private static final int EXECUTION_HOP = 3;
     /** How far a target can be marked from, and how far an execution dash may reach for the next target. */
     private static final double EXECUTION_REACH = 24.0;
@@ -700,6 +747,8 @@ public final class RunicAbilities {
             lightningSound(c, e.position(), SimpleSkillsSounds.RUNE_LIGHTNING_SLASH, 0.9F, 0.9F + c.level.getRandom().nextFloat() * 0.25F);
         }
         vfx(c, 0, c.player.getId(), new double[]{points.size() - 2}, points.toArray(new Vec3[0]));
+        light(c, start.add(0.0, 1.0, 0.0), 12, 0, 0, 0, 8);
+        lightAlong(c, start.add(0.0, 1.0, 0.0), dest.add(0.0, 1.0, 0.0), 15, 0, 2, 12);
         lightningSound(c, dest, SimpleSkillsSounds.RUNE_LIGHTNING_ACTIVATE, 0.6F, 1.25F);
     }
 
@@ -717,6 +766,7 @@ public final class RunicAbilities {
             if (points.size() < 18) points.add(e.getBoundingBox().getCenter());
         }
         vfx(c, 0, -1, new double[]{radius, c.duration}, points.toArray(new Vec3[0]));
+        light(c, center, 15, 0, 0, 2, 18);
         lightningSound(c, feet, SimpleSkillsSounds.RUNE_THUNDERCLAP, 1.2F, 1.0F);
     }
 
@@ -734,6 +784,7 @@ public final class RunicAbilities {
         extendCasting(c.player, window + EXECUTION_HOP * maxMarks + 6);
         List<LivingEntity> marked = new ArrayList<>();
         vfx(c, 0, c.player.getId(), new double[]{window}, c.player.position());
+        lightOn(c, c.player, 7, 0, 4, window, 2);
         lightningSound(c, c.player.position(), SimpleSkillsSounds.RUNE_LIGHTNING_CHARGE, 0.9F, 1.0F);
         schedule(new Task(c, window + 1) {
             @Override void step(int age) {
@@ -774,6 +825,7 @@ public final class RunicAbilities {
         extendCasting(c.player, hops * EXECUTION_HOP + 6);
         c.player.stopRiding();
         vfx(c, 4, c.player.getId(), new double[]{hops}, c.player.position());
+        lightOn(c, c.player, 15, 0, 0, 2, 4);
         lightningSound(c, c.player.position(), SimpleSkillsSounds.RUNE_LIGHTNING_ACTIVATE, 1.0F, 1.0F);
         schedule(new Task(c, hops * EXECUTION_HOP + 2) {
             int index = 0;
@@ -806,6 +858,7 @@ public final class RunicAbilities {
                 }
                 done++;
                 RunicVfx.sendMotion(c.player, c.type, RuneMotion.EXECUTE_SLASH);
+                light(c, dest.add(0.0, 1.0, 0.0), last ? 15 : 13, 0, 0, 1, last ? 14 : 8);
                 vfx(c, 2, target.getId(), new double[]{done, last ? 1 : 0, index}, from, dest,
                         target.getBoundingBox().getCenter());
                 lightningSound(c, target.position(),
@@ -822,6 +875,7 @@ public final class RunicAbilities {
     /** Removes the red marks of this caster's Thunder Execution on every client. */
     private static void clearMarks(Context c) {
         vfx(c, 3, c.player.getId(), new double[0], c.player.position());
+        lightOn(c, c.player, 15, 0, 0, 3, 20);
     }
 
     /**
@@ -832,6 +886,8 @@ public final class RunicAbilities {
     private static void thunderGod(Context c) {
         if (!RunicLightningState.startThunderGod(c.player, c.duration)) return;
         vfx(c, 0, c.player.getId(), new double[]{c.duration}, c.player.position());
+        lightOn(c, c.player, 15, 0, 0, 2, 10);
+        lightOn(c, c.player, 10, 12, 0, Math.max(0, c.duration - 12), 10);
         lightningSound(c, c.player.position(), SimpleSkillsSounds.RUNE_THUNDER_GOD_ACTIVATE, 1.0F, 1.0F);
     }
 
@@ -1003,6 +1059,7 @@ public final class RunicAbilities {
         float heal = Math.min(10.0F, dealt * 0.35F);
         if (heal > 0.0F) c.player.heal(heal);
         vfx(c, 0, c.player.getId(), new double[]{range, heal}, points.toArray(new Vec3[0]));
+        lightAlong(c, origin, origin.add(c.flatLook().scale(range * 0.7)), 12, 0, 6, 14);
         sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 0.6F);
         sound(c, SoundEvents.WARDEN_HURT, 0.6F, 1.5F);
     }
@@ -1028,6 +1085,7 @@ public final class RunicAbilities {
             if (points.size() < 16) points.add(ally.position());
         }
         vfx(c, 0, -1, new double[]{radius}, points.toArray(new Vec3[0]));
+        light(c, center.add(0.0, 0.5, 0.0), 15, 0, 2, 8, 30);
         sound(c, SoundEvents.TOTEM_USE, 0.6F, 1.4F);
         sound(c, SoundEvents.BEACON_POWER_SELECT, 1.0F, 1.2F);
     }
@@ -1037,12 +1095,16 @@ public final class RunicAbilities {
      * to its center before it explodes.
      */
     private static void singularity(Context c) {
-        Vec3 plant = groundAhead(c, 1.8);
-        Vec3 center = plant.add(0.0, 1.5, 0.0);
+        // Four blocks ahead and well above the ground: close in front of the eyes it hid the whole view of
+        // the caster in first person for its three seconds.
+        Vec3 plant = groundAhead(c, 4.0);
+        Vec3 center = plant.add(0.0, 2.6, 0.0);
         double reach = 9.0;
         double blast = 5.0;
         int pullTicks = Math.max(20, c.duration);
         vfx(c, 0, -1, new double[]{pullTicks, reach, blast}, center, plant);
+        light(c, center, 8, 0, 6, Math.max(0, pullTicks - 6), 1);
+        light(c, center, 15, pullTicks, 0, 2, 24);
         sound(c, SoundEvents.MACE_SMASH_GROUND_HEAVY, 0.9F, 0.6F);
         c.level.playSound(null, center.x, center.y, center.z, SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.PLAYERS, 0.8F, 0.6F);
         schedule(new Task(c, pullTicks + 1) {
@@ -1073,6 +1135,7 @@ public final class RunicAbilities {
         sound(c, SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 0.5F);
         sound(c, SoundEvents.SOUL_ESCAPE.value(), 1.2F, 0.7F);
         vfx(c, 0, -1, new double[]{length, travel}, start, start.add(dir.scale(length)));
+        lightAlong(c, start, start.add(dir.scale(length)), 12, 0, travel, 10);
         schedule(new Task(c, travel) {
             @Override void step(int age) {
                 Vec3 a = start.add(dir.scale(length * age / travel));
@@ -1085,6 +1148,21 @@ public final class RunicAbilities {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** Light standing at {@code at} in the rune's colour (see {@link RunicLighting#pulse}). */
+    private static void light(Context c, Vec3 at, int peak, int delay, int rise, int hold, int fade) {
+        RunicLighting.pulse(c.level, c.type.family(), at, peak, delay, rise, hold, fade);
+    }
+
+    /** Light running along an effect that travels (see {@link RunicLighting#travel}). */
+    private static void lightAlong(Context c, Vec3 from, Vec3 to, int peak, int delay, int travel, int fade) {
+        RunicLighting.travel(c.level, c.type.family(), from, to, peak, delay, travel, fade);
+    }
+
+    /** Light carried by an entity (see {@link RunicLighting#follow}). */
+    private static void lightOn(Context c, Entity e, int peak, int delay, int rise, int hold, int fade) {
+        RunicLighting.follow(c.level, c.type.family(), e, peak, delay, rise, hold, fade);
+    }
 
     /** Sends the rune's visual effect to nearby players. */
     private static void vfx(Context c, int stage, int follow, double[] params, Vec3... points) {
@@ -1113,8 +1191,25 @@ public final class RunicAbilities {
         AABB box = new AABB(center.x - radius, center.y - radius, center.z - radius,
                 center.x + radius, center.y + radius, center.z + radius);
         double r2 = radius * radius;
+        // Measured to the nearest point of the body, not to its centre: a mob the effect visibly reaches is
+        // hit even when its middle is just outside (the tip of a cone, a large mob at the edge of a blast).
         return c.level.getEntitiesOfClass(LivingEntity.class, box,
-                e -> canHit(c, e) && e.getBoundingBox().getCenter().distanceToSqr(center) <= r2);
+                e -> canHit(c, e) && e.getBoundingBox().distanceToSqr(center) <= r2);
+    }
+
+    /** The nearest enemy whose body lies on the way from {@code feet} along {@code dir}, within {@code reach}. */
+    private static LivingEntity firstEnemyAhead(Context c, Vec3 feet, Vec3 dir, double reach) {
+        Vec3 from = feet.add(0.0, 0.9, 0.0);
+        LivingEntity first = null;
+        double best = Double.MAX_VALUE;
+        for (LivingEntity e : enemiesOnSegment(c, from, from.add(dir.scale(reach)), 0.6)) {
+            double along = e.position().subtract(feet).dot(dir);
+            if (along > 0.0 && along < best) {
+                best = along;
+                first = e;
+            }
+        }
+        return first;
     }
 
     private static List<LivingEntity> enemiesOnSegment(Context c, Vec3 a, Vec3 b, double width) {
@@ -1310,6 +1405,7 @@ public final class RunicAbilities {
 
     static void tick(MinecraftServer server) {
         tickThunderGod(server);
+        RunicLighting.tick();
         if (server.getTickCount() % 200 == 0) {
             long now = server.overworld().getGameTime();
             CONTROL_IMMUNE_UNTIL.values().removeIf(until -> until < now);

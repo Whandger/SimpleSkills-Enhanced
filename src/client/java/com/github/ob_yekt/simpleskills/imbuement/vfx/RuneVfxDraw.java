@@ -127,6 +127,20 @@ public final class RuneVfxDraw {
 
     /** Soft round glow facing the camera. */
     public void sprite(Vec3 p, double size, int rgb, float alpha) {
+        alpha *= glare(p);
+        if (alpha <= 0.004F) return;
+        spriteRaw(p, size, rgb, alpha);
+    }
+
+    /**
+     * A billboard right in front of the eye covers the whole screen (the caster's own strike flash in first
+     * person, a burst the camera walks into); within a block and a half it gives way.
+     */
+    private static float glare(Vec3 p) {
+        return RuneFxKit.nearFade(p, 0.35, 1.5);
+    }
+
+    private void spriteRaw(Vec3 p, double size, int rgb, float alpha) {
         Vec3[] bs = basis(p);
         int seg = 12;
         for (int i = 0; i < seg; i++) {
@@ -140,8 +154,10 @@ public final class RuneVfxDraw {
 
     /** Four-pointed star flare facing the camera. */
     public void flare(Vec3 p, double size, double rotation, int rgb, float alpha) {
+        alpha *= glare(p);
+        if (alpha <= 0.004F) return;
         Vec3[] bs = basis(p);
-        sprite(p, size * 0.55, rgb, alpha * 0.8F);
+        spriteRaw(p, size * 0.55, rgb, alpha * 0.8F);
         for (int i = 0; i < 4; i++) {
             double ang = rotation + i * Math.PI / 2;
             Vec3 dir = bs[0].scale(Math.cos(ang)).add(bs[1].scale(Math.sin(ang)));
@@ -407,10 +423,20 @@ public final class RuneVfxDraw {
     /** As above, with the inner side of the body at {@code innerAlpha} instead of fully clear. */
     public void crescent(Vec3 center, Vec3 forward, double radius, double thickness, double halfAngle,
                          int rgb, float innerAlpha, int edge, float alpha) {
+        crescent(center, forward, 0.0, radius, thickness, halfAngle, rgb, innerAlpha, edge, alpha);
+    }
+
+    /**
+     * As above, with the crescent's plane rolled by {@code roll} radians about its direction of travel: a
+     * diagonal cut that still reads as a curve when seen from the side, where a flat one is only a line.
+     */
+    public void crescent(Vec3 center, Vec3 forward, double roll, double radius, double thickness, double halfAngle,
+                         int rgb, float innerAlpha, int edge, float alpha) {
         Vec3 f = new Vec3(forward.x, 0, forward.z);
         if (f.lengthSqr() < 1.0E-6) return;
         f = f.normalize();
         Vec3 s = new Vec3(-f.z, 0, f.x);
+        if (roll != 0.0) s = s.scale(Math.cos(roll)).add(0, Math.sin(roll), 0);
         int seg = 18;
         for (int i = 0; i < seg; i++) {
             double t0 = -halfAngle + 2 * halfAngle * i / seg;

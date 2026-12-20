@@ -99,6 +99,7 @@ public class Simpleskills implements ModInitializer {
 		// Blocks must be registered during initialization, before the registries freeze.
 		ModBlocks.register();
 		PrayerLightingBlocks.register();
+		com.github.ob_yekt.simpleskills.imbuement.RuneLightingBlocks.register();
 		RuneContent.register();
 		AbyssContent.register();
 		AetherialContent.register();
@@ -202,6 +203,7 @@ public class Simpleskills implements ModInitializer {
 
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			PrayerLighting.clearAll();
+			com.github.ob_yekt.simpleskills.imbuement.RunicLighting.clearAll();
 			CrimsonColossusLighting.clearAll();
 			GlowstoneShieldLight.clearAll();
 			SeraphimArenaManager.clearAll();

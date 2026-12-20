@@ -66,7 +66,7 @@ final class RuneMotionFx {
             } else {
                 tip = RuneMotionClient.toWorld(caster, new Vec3(0.35, 1.15, 0.55), right, partial);
             }
-            windup(d, fx, age, impact, tip.subtract(cam), caster.getPosition(partial).subtract(cam), family);
+            windup(d, fx, age, impact, tip.subtract(cam), caster.getPosition(partial).subtract(cam), family, !tracked);
         }
         if (lightning) lightningAura(d, fx, motion, age, caster, cam, partial);
 
@@ -75,25 +75,27 @@ final class RuneMotionFx {
     }
 
     private static void windup(RuneVfxDraw d, RuneFx fx, double age, double impact, Vec3 tip, Vec3 feet,
-                               RuneFamily family) {
+                               RuneFamily family, boolean ownView) {
         if (!d.glow) return;
         RuneFxKit.Palette pal = RuneFxKit.palette(family);
         double k = RuneFxKit.clamp01(age / Math.max(1.0, impact));
         float a = (float) (RuneFxKit.smooth(k) * (age > impact ? Math.max(0.0, 1.0 - (age - impact)) : 1.0));
+        // Seen by the swordsman in first person the blade is a block from the eye: the same light, smaller.
+        double scale = ownView ? 0.5 : 1.0;
         // Motes drawn in towards the blade.
         for (int i = 0; i < 14; i++) {
             double phase = (k * 1.6 + RuneFxKit.hash(fx.seed, i)) % 1.0;
             Vec3 dir = RuneFxKit.hashDir(fx.seed, i + 33);
-            double r = 1.4 * (1.0 - phase) + 0.1;
+            double r = (1.4 * (1.0 - phase) + 0.1) * scale;
             Vec3 at = tip.add(dir.scale(r));
             Vec3 tail = tip.add(dir.scale(r + 0.35));
             d.beam(tail, at, 0.01, 0.06, pal.edge(), 0.0F, pal.core(), (float) (a * phase));
         }
-        d.sprite(tip, 0.15 + 0.35 * k, pal.main(), a * 0.7F);
-        d.flare(tip, 0.2 + 0.4 * k, age * 0.5, pal.core(), a * 0.8F);
+        d.sprite(tip, (0.15 + 0.35 * k) * scale, pal.main(), a * 0.7F);
+        d.flare(tip, (0.2 + 0.4 * k) * scale, age * 0.5, pal.core(), a * 0.8F);
         // At the moment of the strike, a flash on the blade.
         float f = RuneFxKit.flash(age, impact, 4.0);
-        if (f > 0.0F) d.flare(tip, 1.1 * f + 0.2, age * 0.3, pal.core(), f);
+        if (f > 0.0F) d.flare(tip, (1.1 * f + 0.2) * scale, age * 0.3, pal.core(), f);
     }
 
     /** Lightning techniques crackle on the swordsman's whole body, not only on the blade. */
@@ -201,7 +203,7 @@ final class RuneMotionFx {
         if (random.nextInt(2) != 0) return;
         Vec3 at = caster.position().add((random.nextDouble() - 0.5) * 1.2, 0.2 + random.nextDouble() * 1.6,
                 (random.nextDouble() - 0.5) * 1.2);
-        level.addParticle(windupParticle(family), at.x, at.y, at.z, 0.0, 0.03, 0.0);
+        RuneParticles.add(level, windupParticle(family), at, 0.0, 0.03, 0.0);
     }
 
     private static float swingPitch(RuneMotion motion) {

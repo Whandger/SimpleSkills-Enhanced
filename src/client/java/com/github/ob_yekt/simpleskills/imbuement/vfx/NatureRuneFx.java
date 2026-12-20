@@ -228,6 +228,12 @@ final class NatureRuneFx {
             d.triangle(feet, LEAF, 0.0F, tip, LEAF, 0.0F, r, NATURE, 0.55F * env);
         }
         d.sigil(feet, 1.3, -age * 0.1, RuneFamily.NATURE, NATURE, env * 0.8F, bloom);
+        // Seen from inside (the swordsman in first person) the rising strands and the veil would run across
+        // the eye for the whole aura: from there only the ground bloom and the leaves farther out are drawn.
+        if (RuneFxKit.cameraInside(feet, 1.3, 2.6)) {
+            leaves(d, fx, age, feet, env, true);
+            return;
+        }
         for (int strand = 0; strand < 3; strand++) {
             Vec3 prev = null;
             for (int i = 0; i <= 20; i++) {
@@ -241,14 +247,20 @@ final class NatureRuneFx {
                 prev = pt;
             }
         }
-        // Leaves circling the swordsman.
+        leaves(d, fx, age, feet, env, false);
+        d.wall(feet, 0.9, 2.4, 24, NATURE, 0.18F * env, 0.0F);
+    }
+
+    /** Leaves circling the swordsman; from inside, the ones that pass right by the eye are left out. */
+    private static void leaves(RuneVfxDraw d, RuneFx fx, double age, Vec3 feet, float env, boolean inside) {
         for (int i = 0; i < 8; i++) {
             double ang = age * 0.08 + i * Math.PI / 4;
             Vec3 c = around(feet, 1.1 + 0.15 * Math.sin(age * 0.2 + i), ang, 0.6 + 0.8 * hash(fx.seed, i) + 0.15 * Math.sin(age * 0.3 + i));
+            float a = inside ? env * RuneFxKit.nearFade(c, 0.7, 1.4) : env;
+            if (a <= 0.01F) continue;
             Vec3 tangent = new Vec3(-Math.sin(ang), 0.2, Math.cos(ang)).scale(0.14);
-            d.triangle(c.add(tangent), LEAF, env, c.subtract(tangent), NATURE, env, c.add(0, 0.12, 0), CORE, env * 0.6F);
+            d.triangle(c.add(tangent), LEAF, a, c.subtract(tangent), NATURE, a, c.add(0, 0.12, 0), CORE, a * 0.6F);
         }
-        d.wall(feet, 0.9, 2.4, 24, NATURE, 0.18F * env, 0.0F);
     }
 
     /** One pulse of healing from the aura. */

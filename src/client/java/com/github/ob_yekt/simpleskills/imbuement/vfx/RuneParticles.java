@@ -14,15 +14,30 @@ import net.minecraft.world.phys.Vec3;
 final class RuneParticles {
     private RuneParticles() {}
 
-    /** Vanilla sprites born within this distance of the eye fill the screen with big pixels; they are skipped. */
-    private static final double EYE_CLEARANCE = 1.3;
+    /**
+     * Vanilla sprites born within this distance of the camera fill the screen with big pixels (in first person,
+     * around the caster's own body); they are skipped. A third-person camera is farther than this from the caster.
+     */
+    private static final double EYE_CLEARANCE = 2.0;
+    /** Bursts closer than this to the camera leave out the particles that would fly straight into it. */
+    private static final double BURST_AIM_CHECK = 4.0;
+
+    private static Vec3 eye() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.gameRenderer == null ? null : mc.gameRenderer.mainCamera().position();
+    }
 
     private static boolean nearEye(double x, double y, double z) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.gameRenderer == null) return false;
-        Vec3 eye = mc.gameRenderer.mainCamera().position();
+        Vec3 eye = eye();
+        if (eye == null) return false;
         double dx = x - eye.x, dy = y - eye.y, dz = z - eye.z;
         return dx * dx + dy * dy + dz * dz < EYE_CLEARANCE * EYE_CLEARANCE;
+    }
+
+    /** One particle, unless it would be born right in front of the eye. */
+    static void add(ClientLevel level, ParticleOptions particle, Vec3 at, double vx, double vy, double vz) {
+        if (nearEye(at.x, at.y, at.z)) return;
+        level.addParticle(particle, at.x, at.y, at.z, vx, vy, vz);
     }
 
     static void spawn(ClientLevel level, ParticleOptions particle, Vec3 at, double spread, RandomSource random,
@@ -37,9 +52,13 @@ final class RuneParticles {
 
     static void burst(ClientLevel level, ParticleOptions particle, Vec3 at, int count, double speed, RandomSource random) {
         if (nearEye(at.x, at.y, at.z)) return;
+        Vec3 eye = eye();
+        Vec3 toEye = eye != null && at.distanceToSqr(eye) < BURST_AIM_CHECK * BURST_AIM_CHECK
+                ? eye.subtract(at).normalize() : null;
         for (int i = 0; i < count; i++) {
-            Vec3 v = new Vec3(random.nextDouble() - 0.5, random.nextDouble() - 0.3, random.nextDouble() - 0.5)
-                    .normalize().scale(speed * (0.4 + random.nextDouble() * 0.6));
+            Vec3 dir = new Vec3(random.nextDouble() - 0.5, random.nextDouble() - 0.3, random.nextDouble() - 0.5).normalize();
+            if (toEye != null && dir.dot(toEye) > 0.5) continue;
+            Vec3 v = dir.scale(speed * (0.4 + random.nextDouble() * 0.6));
             level.addParticle(particle, at.x, at.y, at.z, v.x, v.y, v.z);
         }
     }
@@ -47,7 +66,7 @@ final class RuneParticles {
     static void ring(ClientLevel level, ParticleOptions particle, Vec3 c, double radius, int count, RandomSource random) {
         for (int i = 0; i < count; i++) {
             double ang = random.nextDouble() * Math.PI * 2;
-            level.addParticle(particle, c.x + Math.cos(ang) * radius, c.y, c.z + Math.sin(ang) * radius,
+            add(level, particle, new Vec3(c.x + Math.cos(ang) * radius, c.y, c.z + Math.sin(ang) * radius),
                     Math.cos(ang) * 0.05, 0.02, Math.sin(ang) * 0.05);
         }
     }

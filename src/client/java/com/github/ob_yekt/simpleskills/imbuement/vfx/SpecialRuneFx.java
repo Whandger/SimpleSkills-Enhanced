@@ -156,12 +156,15 @@ final class SpecialRuneFx {
         Vec3 blade = c.add(0, 2.9, 0);
         double radius = fx.param(0, 7.0F);
         float env = envelope(age, 3, 18, fx.life);
+        // The caster seen from their own eyes stands inside the pillar: from there the column around them,
+        // the flare on the blade and the rays leaving it would turn the whole screen white.
+        boolean inside = RuneFxKit.cameraInside(c, 1.6, 3.2);
         // The pillar of light that comes down onto the raised sword.
         double pillar = easeOut(age / 4.0) * clamp01((fx.life - age) / 14.0);
-        d.beam(blade, blade.add(0, 28, 0), 0.5 + 1.4 * pillar, 0.4, 0xFFFFFF, env, DIVINE, 0.0F);
-        d.wall(c, 1.2 * pillar, 28, 32, DIVINE, 0.45F * env, 0.0F);
+        d.beam(blade, blade.add(0, 28, 0), 0.5 + 1.4 * pillar, 0.4, 0xFFFFFF, inside ? env * 0.45F : env, DIVINE, 0.0F);
+        if (!inside) d.wall(c, 1.2 * pillar, 28, 32, DIVINE, 0.45F * env, 0.0F);
         float f = flash(age, 0.0, 10.0);
-        d.flare(blade, 3.0 * f + 0.4, age * 0.1, DIVINE, Math.max(f, env * 0.4F));
+        d.flare(blade, (3.0 * f + 0.4) * (inside ? 0.3 : 1.0), age * 0.1, DIVINE, Math.max(f, env * 0.4F));
         d.softRing(blade.add(0, 0.4, 0), 0.9 + 0.1 * Math.sin(age * 0.5), 0.15, 32, GOLD, env);
         // From the sword, it explodes over the ground: sigils, a sunburst, a wave.
         d.sigil(c, radius * 0.9, age * 0.06, RuneFamily.DIVINE, GOLD, env, easeOut(age / 10.0));
@@ -170,7 +173,8 @@ final class SpecialRuneFx {
         float burst = fade(age, 0, 12);
         for (int i = 0; i < 16; i++) {
             double ang = i * Math.PI / 8 + age * 0.02;
-            d.beam(blade, around(c, radius * easeOut(age / 6.0), ang, 0.6), 0.6, 0.0, 0xFFFFFF, burst, GOLD, 0.0F);
+            Vec3 from = inside ? around(c, 1.6, ang, 2.4) : blade;
+            d.beam(from, around(c, radius * easeOut(age / 6.0), ang, 0.6), 0.6, 0.0, 0xFFFFFF, burst, GOLD, 0.0F);
         }
         // Spears of light raining around the circle.
         for (int i = 0; i < 10; i++) {
@@ -194,7 +198,7 @@ final class SpecialRuneFx {
             Vec3 ally = p[i];
             float k = envelope(age - 4, 3, 16, 34);
             if (k <= 0.01F) continue;
-            d.wall(ally, 0.55, 2.4, 20, DIVINE, 0.35F * k, 0.0F);
+            if (!RuneFxKit.cameraInside(ally, 0.9, 2.6)) d.wall(ally, 0.55, 2.4, 20, DIVINE, 0.35F * k, 0.0F);
             d.softRing(ally.add(0, 0.06, 0), 0.7, 0.2, 24, GOLD, k);
             Vec3 cross = ally.add(0, 2.3 + (age - 4) * 0.03, 0);
             d.beam(cross.add(0, -0.25, 0), cross.add(0, 0.25, 0), 0.08, 0xFFFFFF, k);
@@ -432,7 +436,7 @@ final class SpecialRuneFx {
                         double r = fx.param(1, 9) * (0.5 + random.nextDouble() * 0.5);
                         Vec3 at = around(p0, r, ang, (random.nextDouble() - 0.5) * 2.0);
                         Vec3 v = p0.subtract(at).scale(0.08);
-                        level.addParticle(ParticleTypes.PORTAL, at.x, at.y, at.z, v.x, v.y, v.z);
+                        RuneParticles.add(level, ParticleTypes.PORTAL, at, v.x, v.y, v.z);
                     }
                     RuneParticles.spawn(level, ParticleTypes.SQUID_INK, p0, 0.2, random, 0, 0, 0);
                 }

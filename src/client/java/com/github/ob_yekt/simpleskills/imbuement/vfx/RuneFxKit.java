@@ -47,6 +47,15 @@ public final class RuneFxKit {
         return (float) clamp01((p.length() - near) / Math.max(1.0E-3, far - near));
     }
 
+    /**
+     * True when the camera stands inside a column of {@code radius} blocks rising {@code height} blocks from
+     * {@code base} (camera-relative): the caster seen from their own eyes, inside their own aura.
+     */
+    public static boolean cameraInside(Vec3 base, double radius, double height) {
+        double up = -base.y;
+        return base.x * base.x + base.z * base.z < radius * radius && up > -0.5 && up < height;
+    }
+
     /** 1 before {@code start}, then down to 0 over {@code length} ticks. */
     public static float fade(double age, double start, double length) {
         return (float) (1.0 - clamp01((age - start) / length));

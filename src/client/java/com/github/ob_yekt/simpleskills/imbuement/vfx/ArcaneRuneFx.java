@@ -23,6 +23,8 @@ final class ArcaneRuneFx {
     private static final int DEEP = 0x5A1AB0;
     private static final int VOIDC = 0x8A4DFF;
     private static final int DARK = 0x07000F;
+    /** Slant of Void Slash's crescents, in radians. */
+    private static final double SLASH_ROLL = 0.42;
 
     private ArcaneRuneFx() {}
 
@@ -50,22 +52,32 @@ final class ArcaneRuneFx {
     // ------------------------------------------------------------------ Void Slash
 
     private static void voidSlash(RuneVfxDraw d, RuneFx fx, double age, Vec3[] p) {
-        if (!d.glow || p.length < 2) return;
+        if (p.length < 2) return;
         Vec3 start = p[0];
         Vec3 end = p[1];
         double length = Math.max(0.5, start.distanceTo(end));
         Vec3 dir = end.subtract(start).scale(1.0 / length);
         double front = length * easeOut(age / 6.0);
         float env = envelope(age, 0, 16, fx.life);
-        // The slash leaves the blade and flies on as a crescent, its echoes behind it.
+        // The slash leaves the blade and flies on as a crescent, its echoes behind it. It is cut on a slant,
+        // so it reads as a blade from the side too, and its violet body is drawn in the solid pass, so it
+        // stays void-coloured in daylight; the light pass adds the white-hot edge.
         for (int ghost = 0; ghost < 5; ghost++) {
             double at = front - ghost * 1.2;
             if (at < 0) continue;
             float a = env * (1.0F - ghost * 0.19F);
             Vec3 center = start.add(dir.scale(at - 1.6));
-            d.crescent(center, dir, 2.3, 1.2 - ghost * 0.15, 1.2, ghost == 0 ? CORE : (ghost % 2 == 0 ? ARCANE : PINK), a);
-            if (ghost == 0) d.crescent(center.add(0, 0.12, 0), dir, 2.25, 0.35, 1.1, PINK, a * 0.6F);
+            double thick = 1.2 - ghost * 0.15;
+            if (!d.glow) {
+                d.crescent(center, dir, SLASH_ROLL, 2.3, thick, 1.2, DARK, a * 0.35F, ghost == 0 ? VOIDC : DEEP, a * 0.85F);
+                continue;
+            }
+            d.crescent(center, dir, SLASH_ROLL, 2.3, thick * 0.6, 1.2,
+                    ghost == 0 ? CORE : (ghost % 2 == 0 ? ARCANE : PINK), 0.0F,
+                    RuneVfxDraw.hot(ghost == 0 ? CORE : ARCANE, 0.5), a * (ghost == 0 ? 0.8F : 0.45F));
+            if (ghost == 0) d.crescent(center.add(0, 0.12, 0), dir, SLASH_ROLL, 2.32, 0.22, 1.1, PINK, 0.0F, CORE, a * 0.7F);
         }
+        if (!d.glow) return;
         d.flatLine(start.add(0, -0.6, 0), start.add(dir.scale(front)).add(0, -0.6, 0), UP, 0.2, ARCANE, env * 0.5F);
         for (int i = 0; i < 10; i++) {
             double s = hash(fx.seed, i) * front;
@@ -342,7 +354,7 @@ final class ArcaneRuneFx {
                         Vec3 c = p0.add(0, 0.8, 0);
                         Vec3 at = around(c, r, ang, (random.nextDouble() - 0.5) * 2.0);
                         Vec3 v = c.subtract(at).scale(0.08);
-                        level.addParticle(ParticleTypes.PORTAL, at.x, at.y, at.z, v.x, v.y, v.z);
+                        RuneParticles.add(level, ParticleTypes.PORTAL, at, v.x, v.y, v.z);
                     }
                 }
                 if ((int) pull == age) RuneParticles.burst(level, ParticleTypes.REVERSE_PORTAL, p0.add(0, 0.8, 0), 50, 0.5, random);
