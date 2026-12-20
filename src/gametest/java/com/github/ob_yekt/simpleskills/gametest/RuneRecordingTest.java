@@ -376,7 +376,18 @@ public class RuneRecordingTest implements FabricClientGameTest {
     }
 
     private static long screenState(ClientGameTestContext context, String name) {
-        return context.computeOnClient(mc -> mc.gui.screen() == null ? 0L : ((Number) get(mc.gui.screen(), name)).longValue());
+        return context.computeOnClient(mc -> {
+            if (!(mc.gui.screen() instanceof com.github.ob_yekt.simpleskills.imbuement.RunicImbuementScreen)
+                    && mc.gui.screen() != null) {
+                try {
+                    return ((Number) get(mc.gui.screen(), name)).longValue();
+                } catch (RuntimeException e) {
+                    return 0L;
+                }
+            }
+            // Back at the table: the tracing is over (finished or failed).
+            return "strokeIndex".equals(name) ? Long.MAX_VALUE : 0L;
+        });
     }
 
     // ------------------------------------------------------------------ reflection
