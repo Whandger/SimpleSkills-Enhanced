@@ -51,6 +51,7 @@ jobs:
           done
           code=0; wait $pid || code=$?
           grep -E -A3 "error:|What went wrong" /tmp/gradle.log | head -80; tail -30 /tmp/gradle.log
+          grep -E "rune-video\]|Exception|Caused by|at com.github.ob_yekt|AssertionError|Error" build/run/clientGameTest/logs/latest.log | grep -v ALSA | head -60 || true
           exit $code
       - name: make the video
         if: always()
