@@ -39,6 +39,8 @@ public final class RunicImbuementScreen extends Screen {
 
     private int left;
     private int top;
+    /** Below 1 when the screen is too small for the whole table: everything is drawn smaller around the centre. */
+    private float fit = 1.0F;
     private BlockPos tablePos;
     private int position = -1;
     private int runeInvSlot = -1;
@@ -93,6 +95,7 @@ public final class RunicImbuementScreen extends Screen {
     protected void init() {
         left = (width - WIDTH) / 2;
         top = (height - HEIGHT) / 2;
+        fit = Math.min(1.0F, Math.min((height - 4) / (HEIGHT + 20.0F), (width - 4) / (WIDTH + 20.0F)));
         lastShown = "";
     }
 
@@ -201,8 +204,23 @@ public final class RunicImbuementScreen extends Screen {
     // ------------------------------------------------------------------ drawing
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(g, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor g, int screenMouseX, int screenMouseY, float partialTick) {
+        super.extractBackground(g, screenMouseX, screenMouseY, partialTick);
+        int mouseX = (int) Math.round(localX(screenMouseX));
+        int mouseY = (int) Math.round(localY(screenMouseY));
+        g.pose().pushMatrix();
+        g.pose().translate(width / 2.0F, height / 2.0F);
+        g.pose().scale(fit, fit);
+        g.pose().translate(-width / 2.0F, -height / 2.0F);
+        drawTable(g, mouseX, mouseY);
+        g.pose().popMatrix();
+    }
+
+    /** Screen position to table position (the table may be drawn smaller on small screens). */
+    private double localX(double x) { return width / 2.0 + (x - width / 2.0) / fit; }
+    private double localY(double y) { return height / 2.0 + (y - height / 2.0) / fit; }
+
+    private void drawTable(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         validateSelection();
         syncTable();
         // Stone-brick frame with gold trim and rivets, as in the reference.
@@ -522,8 +540,8 @@ public final class RunicImbuementScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
-        double mx = event.x();
-        double my = event.y();
+        double mx = localX(event.x());
+        double my = localY(event.y());
         int by = top + HEIGHT - 28;
         int bx = stageX1() - 236;
 
@@ -620,14 +638,16 @@ public final class RunicImbuementScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double screenX, double screenY, double scrollX, double scrollY) {
+        double mouseX = localX(screenX);
+        double mouseY = localY(screenY);
         int step = (int) -Math.signum(scrollY);
         int listH = VISIBLE_ROWS * ROW + 14;
         if (inside(mouseX, mouseY, left + 12, top + 38, LIST_W, listH)) {
             runeScroll = Math.max(0, Math.min(Math.max(0, runes().size() - VISIBLE_ROWS), runeScroll + step));
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(screenX, screenY, scrollX, scrollY);
     }
 
     @Override

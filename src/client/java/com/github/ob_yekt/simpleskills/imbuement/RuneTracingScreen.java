@@ -102,6 +102,8 @@ public final class RuneTracingScreen extends Screen {
     private final Random random = new Random();
     private int left;
     private int top;
+    /** Below 1 when the screen is too small for the whole panel: everything is drawn smaller around the centre. */
+    private float fit = 1.0F;
 
     RuneTracingScreen(RunicImbuementScreen parent, ItemStack sword, int swordSlot, int position, int runeInvSlot,
                       RuneType rune) {
@@ -169,6 +171,8 @@ public final class RuneTracingScreen extends Screen {
     protected void init() {
         left = (width - CANVAS_W) / 2;
         top = (height - CANVAS_H) / 2 - 10;
+        // The panel (title row, canvas, progress, hints) is about 301 by 366 pixels.
+        fit = Math.min(1.0F, Math.min((height - 6) / 301.0F, (width - 6) / (CANVAS_W + 26.0F)));
         if (openedAt == 0L) {
             openedAt = RunicTime.millis();
             if (ClientPlayNetworking.canSend(RunicActionPayload.TYPE)) {
@@ -176,6 +180,10 @@ public final class RuneTracingScreen extends Screen {
             }
         }
     }
+
+    /** Screen position to panel position (the panel may be drawn smaller on small screens). */
+    private double localX(double x) { return width / 2.0 + (x - width / 2.0) / fit; }
+    private double localY(double y) { return height / 2.0 + (y - height / 2.0) / fit; }
 
     private double cx() { return left + CANVAS_W / 2.0; }
     private double cy() { return top + CANVAS_H / 2.0; }
@@ -207,8 +215,19 @@ public final class RuneTracingScreen extends Screen {
     // ------------------------------------------------------------------ drawing
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(g, mouseX, mouseY, partialTick);
+    public void extractBackground(GuiGraphicsExtractor g, int screenMouseX, int screenMouseY, float partialTick) {
+        super.extractBackground(g, screenMouseX, screenMouseY, partialTick);
+        int mouseX = (int) Math.round(localX(screenMouseX));
+        int mouseY = (int) Math.round(localY(screenMouseY));
+        g.pose().pushMatrix();
+        g.pose().translate(width / 2.0F, height / 2.0F);
+        g.pose().scale(fit, fit);
+        g.pose().translate(-width / 2.0F, -height / 2.0F);
+        drawPanel(g, mouseX, mouseY);
+        g.pose().popMatrix();
+    }
+
+    private void drawPanel(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         long now = RunicTime.millis();
         double time = (now - openedAt) / 1000.0;
 
@@ -604,6 +623,11 @@ public final class RuneTracingScreen extends Screen {
             double meanDeviation = tracedPixels > 0.0 ? deviationSum / tracedPixels : 0.0;
             accuracy = Math.max(0.0, Math.min(1.0, 1.0 - meanDeviation));
             quality = tuning.grade(accuracy, stability, falters);
+            if (RunicTime.override >= 0L) {
+                System.out.println("[rune-video] traced " + rune.id() + ": accuracy " + accuracy + ", stability " + stability
+                        + ", falters " + falters + ", follow radius " + followRadius + ", traced px " + tracedPixels
+                        + ", grade " + quality);
+            }
             play(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.1F, 1.0F);
             play(SoundEvents.ENCHANTMENT_TABLE_USE, 1.0F, 1.0F);
             for (int s = 0; s < strokes.size(); s++) {
@@ -615,6 +639,9 @@ public final class RuneTracingScreen extends Screen {
     }
 
     private void falter(double mx, double my) {
+        if (RunicTime.override >= 0L) {
+            System.out.println("[rune-video] falter on " + rune.id() + " stroke " + strokeIndex + " at progress " + progressIndex());
+        }
         tracing = false;
         falterAt = RunicTime.millis();
         falters++;
@@ -633,13 +660,15 @@ public final class RuneTracingScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() != 0 || finished() || failedAt > 0) return super.mouseClicked(event, doubleClick);
         int idx = progressIndex();
-        double d = Math.hypot(event.x() - sampleX(strokeIndex, idx), event.y() - sampleY(strokeIndex, idx));
+        double ex = localX(event.x());
+        double ey = localY(event.y());
+        double d = Math.hypot(ex - sampleX(strokeIndex, idx), ey - sampleY(strokeIndex, idx));
         if (d <= grabRadius) {
             tracing = true;
-            lastX = event.x();
-            lastY = event.y();
+            lastX = ex;
+            lastY = ey;
             play(SoundEvents.AMETHYST_BLOCK_HIT, 1.4F, 0.6F);
-            addSparks(event.x(), event.y(), 8, color, 1.0);
+            addSparks(ex, ey, 8, color, 1.0);
             return true;
         }
         return super.mouseClicked(event, doubleClick);
@@ -648,7 +677,7 @@ public final class RuneTracingScreen extends Screen {
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
         if (event.button() == 0 && tracing) {
-            follow(event.x(), event.y());
+            follow(localX(event.x()), localY(event.y()));
             return true;
         }
         return super.mouseDragged(event, dx, dy);

@@ -146,7 +146,7 @@ public class RuneRecordingTest implements FabricClientGameTest {
 
             // 4. A Masterwork rune at Smithing 1, traced with a shaky hand: a tight window, Unstable.
             int xp1 = smithingXp(sp);
-            engrave(context, 3, 3, 9.0, "masterwork_smithing1");
+            engrave(context, 3, 3, 8.5, "masterwork_smithing1");
             System.out.println("[rune-video] Singularity (mythic) at Smithing 1, shaky: +" + (smithingXp(sp) - xp1)
                     + " XP, quality " + quality(sp, table, 3));
 
@@ -175,7 +175,7 @@ public class RuneRecordingTest implements FabricClientGameTest {
 
             // 6. The same Masterwork rune and the same shaky hand at Smithing 99: a wider window, a better grade.
             int xp3 = smithingXp(sp);
-            engrave(context, 3, 3, 9.0, "masterwork_smithing99");
+            engrave(context, 3, 3, 8.5, "masterwork_smithing99");
             System.out.println("[rune-video] Singularity at Smithing 99, same shaky hand: +" + (smithingXp(sp) - xp3)
                     + " XP, quality " + quality(sp, table, 3));
             frames(context, "table_after", 30);
@@ -297,42 +297,86 @@ public class RuneRecordingTest implements FabricClientGameTest {
         }
     }
 
-    /** Moves the cursor along the rune's strokes with the mouse held, off the line by up to {@code wobble} pixels. */
+    /**
+     * Moves the cursor along the rune's strokes with the mouse held, off the line by up to {@code wobble}
+     * pixels (less at sharp corners, like a real hand slowing down). After a falter it grabs the glowing
+     * point again and carries on, as a player would.
+     */
     @SuppressWarnings("unchecked")
     private void trace(ClientGameTestContext context, double wobble, String name) {
         double[] info = context.computeOnClient(mc -> {
             Screen screen = mc.gui.screen();
             double left = ((Number) get(screen, "left")).doubleValue();
             double top = ((Number) get(screen, "top")).doubleValue();
+            double fit = ((Number) get(screen, "fit")).doubleValue();
             double scale = mc.getWindow().getScreenWidth() / (double) mc.getWindow().getGuiScaledWidth();
-            return new double[]{left, top, scale};
+            return new double[]{left, top, scale, fit, screen.width, screen.height};
         });
         List<double[]> strokes = context.computeOnClient(mc -> (List<double[]>) get(mc.gui.screen(), "strokes"));
         double cx = info[0] + 340 / 2.0;
         double cy = info[1] + 206 / 2.0;
-        double scale = info[2];
+        double scale = info[2], fit = info[3], w = info[4], h = info[5];
         double phase = 0.0;
-        for (double[] stroke : strokes) {
+        for (int s = 0; s < strokes.size(); s++) {
+            double[] stroke = strokes.get(s);
             int n = stroke.length / 2;
-            context.getInput().setCursorPos((cx + stroke[0]) * scale, (cy + stroke[1]) * scale);
-            frames(context, "trace_" + name, 3);
-            context.getInput().holdMouse(0);
-            for (int i = 1; i < n; i++) {
-                int a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2);
-                double tx = stroke[b * 2] - stroke[a * 2], ty = stroke[b * 2 + 1] - stroke[a * 2 + 1];
-                double tl = Math.max(0.001, Math.hypot(tx, ty));
-                phase += 0.55;
-                // The wobble eases in and out at the ends of each stroke so the strokes still start and finish.
-                double ease = Math.min(1.0, Math.min(i, n - 1 - i) / 4.0);
-                double off = wobble * ease * Math.sin(phase);
-                double x = stroke[i * 2] - ty / tl * off;
-                double y = stroke[i * 2 + 1] + tx / tl * off;
-                context.getInput().setCursorPos((cx + x) * scale, (cy + y) * scale);
-                if (i % 2 == 0) frames(context, "trace_" + name, 1);
+            double[] corner = cornerEase(stroke);
+            int from = 0;
+            for (int attempt = 0; attempt < 8; attempt++) {
+                if (screenState(context, "failedAt") > 0 || screenState(context, "strokeIndex") > s) break;
+                moveTo(context, cx + stroke[from * 2], cy + stroke[from * 2 + 1], scale, fit, w, h);
+                frames(context, "trace_" + name, 3);
+                context.getInput().holdMouse(0);
+                for (int i = from + 1; i < n; i++) {
+                    int a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2);
+                    double tx = stroke[b * 2] - stroke[a * 2], ty = stroke[b * 2 + 1] - stroke[a * 2 + 1];
+                    double tl = Math.max(0.001, Math.hypot(tx, ty));
+                    phase += 0.55;
+                    double ease = Math.min(1.0, Math.min(i - from, n - 1 - i) / 4.0) * corner[i];
+                    double off = wobble * ease * Math.sin(phase);
+                    moveTo(context, cx + stroke[i * 2] - ty / tl * off, cy + stroke[i * 2 + 1] + tx / tl * off, scale, fit, w, h);
+                    if (i % 2 == 0) frames(context, "trace_" + name, 1);
+                }
+                frames(context, "trace_" + name, 2);
+                context.getInput().releaseMouse(0);
+                if (screenState(context, "strokeIndex") > s || screenState(context, "failedAt") > 0) break;
+                // The magic faltered: pick it up again where the traced part ends.
+                from = (int) Math.min(n - 1, Math.round(context.computeOnClient(mc ->
+                        ((Number) get(mc.gui.screen(), "progress")).doubleValue()) / 2.0));
+                frames(context, "trace_" + name, 6);
             }
-            frames(context, "trace_" + name, 2);
-            context.getInput().releaseMouse(0);
+            if (screenState(context, "failedAt") > 0) return;
         }
+    }
+
+    /** 1 on straight parts of a stroke, down to 0.15 near sharp corners. */
+    private static double[] cornerEase(double[] stroke) {
+        int n = stroke.length / 2;
+        double[] turn = new double[n];
+        for (int i = 0; i < n; i++) {
+            int a = Math.max(0, i - 3), b = Math.min(n - 1, i + 3);
+            double x0 = stroke[i * 2] - stroke[a * 2], y0 = stroke[i * 2 + 1] - stroke[a * 2 + 1];
+            double x1 = stroke[b * 2] - stroke[i * 2], y1 = stroke[b * 2 + 1] - stroke[i * 2 + 1];
+            double l0 = Math.hypot(x0, y0), l1 = Math.hypot(x1, y1);
+            turn[i] = l0 < 0.01 || l1 < 0.01 ? 1.0 : (x0 * x1 + y0 * y1) / (l0 * l1);
+        }
+        double[] ease = new double[n];
+        for (int i = 0; i < n; i++) {
+            double worst = 1.0;
+            for (int k = Math.max(0, i - 5); k <= Math.min(n - 1, i + 5); k++) worst = Math.min(worst, turn[k]);
+            ease[i] = Math.max(0.15, Math.pow((worst + 1.0) / 2.0, 2.0));
+        }
+        return ease;
+    }
+
+    private void moveTo(ClientGameTestContext context, double x, double y, double scale, double fit, double w, double h) {
+        double sx = w / 2.0 + (x - w / 2.0) * fit;
+        double sy = h / 2.0 + (y - h / 2.0) * fit;
+        context.getInput().setCursorPos(sx * scale, sy * scale);
+    }
+
+    private static long screenState(ClientGameTestContext context, String name) {
+        return context.computeOnClient(mc -> mc.gui.screen() == null ? 0L : ((Number) get(mc.gui.screen(), name)).longValue());
     }
 
     // ------------------------------------------------------------------ reflection
