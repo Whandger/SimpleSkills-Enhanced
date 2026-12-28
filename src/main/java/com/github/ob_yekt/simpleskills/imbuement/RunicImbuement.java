@@ -147,11 +147,13 @@ public final class RunicImbuement {
             ItemStack stack = player.getItemInHand(hand);
             if (!RunicConfig.get().enabled || !SwordRunes.hasRunes(stack)) return InteractionResult.PASS;
             if (!shouldActivate(player)) return InteractionResult.PASS;
-            // CONSUME: handled without the vanilla arm swing, so the rune's own sword technique plays alone.
+            // Fabric's UseItemCallback only sends ServerboundUseItemPacket when the client returns SUCCESS
+            // (CONSUME cancels locally without notifying the server). RuneMotionFirstPersonMixin suppresses
+            // the vanilla swing/equip bob while the rune technique plays.
             if (level.isClientSide()) {
                 BiConsumer<Player, ItemStack> hook = clientUse;
                 if (hook != null) hook.accept(player, stack);
-                return InteractionResult.CONSUME;
+                return InteractionResult.SUCCESS;
             }
             if (player instanceof ServerPlayer serverPlayer) activate(serverPlayer, stack);
             return InteractionResult.CONSUME;
