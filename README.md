@@ -124,7 +124,7 @@ The mod adds its own **Rune Legacy** tab to Minecraft's Advancements screen, nex
 | Combat | Perfect Parry, Return to Sender |
 | Magic & Summoning | First Prayer, Crimson Power, Twin Aspects, Shadow Extracted, Sovereign Shadow, Boss Spoils |
 | Excavating & Cooking | The Sand Has Secrets, Mythic Treasure, Perfect Flip, Chef's Satchel, It Burned! (hidden) |
-| The Abyss | Below the Deepslate, Eyes in the Dark, Abyssal Forge, Crimson Caverns, Beneath the Stone, Beyond Netherite, Not All That Glitters, Castle Gates, The Fallen King, The Last Oath, Oath of Steel, Samurai's Resolve, Crystal Giant, Lord of the Abyss |
+| The Abyss | Below the Deepslate, Eyes in the Dark, Beneath the Stone, Abyssal Forge, Crimson Caverns, Beyond Netherite, Not All That Glitters, Castle Gates, The Fallen King, The Last Oath, Oath of Steel, Samurai's Resolve, Crystal Giant, Lord of the Abyss |
 | Aetherial Sanctuary | Above the Clouds, Angelic Rune, Light Defeated, Angel Wings |
 
 Advancements tied to the mod's own systems (skill levels, Rune Infusion, Runic Imbuement, crafting rarity, the fishing minigame, parries, spells, grimoire runes, shadows, boss loot bags, Sand Investigation, the Frying Pan and the Celestial Seraphim) are granted by the server at the moment the event is confirmed. Skill-level, Prestige, weapon-rarity, shadow, dual-rune Grimoire, engraved sword and Seraphim milestones reached before this update are granted automatically on the next login.

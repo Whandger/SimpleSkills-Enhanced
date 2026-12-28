@@ -1,5 +1,5 @@
 {
-  "parent": "simpleskills:rune_legacy/crimson_caverns",
+  "parent": "simpleskills:rune_legacy/below_the_deepslate",
   "criteria": {
     "burrower": {
       "conditions": {

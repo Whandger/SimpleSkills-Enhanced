@@ -398,6 +398,7 @@ public class SimpleskillsCommands {
                 if (skill == Skills.DEFENSE) XPManager.notifyDefenseUnlocks(targetPlayer, oldLevel, newLevel);
             }
             AttributeManager.refreshAllAttributes(targetPlayer);
+            com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.syncStoredProgress(targetPlayer);
             source.sendSuccess(() -> Component.literal("§6[simpleskills]§f Set all skills for " + playerName + " to level " + newLevel + "."), true);
             targetPlayer.sendSystemMessage(Component.literal("§6[simpleskills]§f All your skills are now level " + newLevel + "!"), false);
             Simpleskills.LOGGER.info("Set all skills to level {} for player {}", newLevel, playerName);
@@ -411,6 +412,7 @@ public class SimpleskillsCommands {
         db.savePlayerSkill(playerUuid, skill.getId(), newXP, newLevel);
         if (skill == Skills.DEFENSE) XPManager.notifyDefenseUnlocks(targetPlayer, oldLevel, newLevel);
         AttributeManager.refreshAllAttributes(targetPlayer);
+        com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.syncStoredProgress(targetPlayer);
 
         source.sendSuccess(() -> Component.literal("§6[simpleskills]§f Set " + playerName + "'s '" + skill.getDisplayName() + "' to level " + newLevel + "."), true);
         targetPlayer.sendSystemMessage(Component.literal("§6[simpleskills]§f Your skill '" + skill.getDisplayName() + "' is now level " + newLevel + "!"), false);
@@ -435,6 +437,7 @@ public class SimpleskillsCommands {
         // Refresh UI/attributes/name decorations to reflect new prestige
         AttributeManager.refreshAllAttributes(targetPlayer);
         com.github.ob_yekt.simpleskills.managers.NamePrefixManager.updatePlayerNameDecorations(targetPlayer);
+        com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.syncStoredProgress(targetPlayer);
 
         source.sendSuccess(() -> Component.literal("§6[simpleskills]§f Set prestige for " + playerName + " to §6★" + value + "§f."), true);
         targetPlayer.sendSystemMessage(Component.literal("§6[simpleskills]§f Your prestige is now §6★" + value + "§f."), false);
