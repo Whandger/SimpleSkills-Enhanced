@@ -1,5 +1,6 @@
 package com.github.ob_yekt.simpleskills.imbuement;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -650,7 +651,9 @@ public final class RuneTracingScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() != 0 || finished() || failedAt > 0) return super.mouseClicked(event, doubleClick);
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT || finished() || failedAt > 0) {
+            return super.mouseClicked(event, doubleClick);
+        }
         int idx = progressIndex();
         double ex = localX(event.x());
         double ey = localY(event.y());
@@ -668,7 +671,7 @@ public final class RuneTracingScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (event.button() == 0 && tracing) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && tracing) {
             follow(localX(event.x()), localY(event.y()));
             return true;
         }
@@ -677,7 +680,7 @@ public final class RuneTracingScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (event.button() == 0 && tracing) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && tracing) {
             tracing = false;
             return true;
         }
