@@ -166,21 +166,36 @@ public final class RunicDrops {
      * Weighted roll inside a family. A boost above 1 flattens the weights (w^(1/boost)), so elites and
      * bosses find rarer runes more often without making them common.
      */
-    private static RuneType rollRarity(List<RuneType> pool, double boost, RandomSource random) {
+    static RuneType rollRarity(List<RuneType> pool, double boost, RandomSource random) {
+        return rollRarity(pool, RuneRarity.COMMON, boost, random);
+    }
+
+    /** Weighted roll inside a pool, filtering out runes below {@code minRarity} when higher ones exist. */
+    static RuneType rollRarity(List<RuneType> pool, RuneRarity minRarity, double boost, RandomSource random) {
+        if (pool == null || pool.isEmpty()) return null;
+        List<RuneType> eligible = pool;
+        if (minRarity != null && minRarity != RuneRarity.COMMON) {
+            List<RuneType> filtered = new ArrayList<>();
+            for (RuneType type : pool) {
+                if (type.rarity().ordinal() >= minRarity.ordinal()) filtered.add(type);
+            }
+            if (!filtered.isEmpty()) eligible = filtered;
+        }
+        double effectiveBoost = Math.max(0.1, boost);
         double total = 0.0;
-        double[] weights = new double[pool.size()];
-        for (int i = 0; i < pool.size(); i++) {
-            double base = RunicConfig.rarityWeight(pool.get(i).rarity());
-            weights[i] = base <= 0.0 ? 0.0 : Math.pow(base, 1.0 / boost);
+        double[] weights = new double[eligible.size()];
+        for (int i = 0; i < eligible.size(); i++) {
+            double base = RunicConfig.rarityWeight(eligible.get(i).rarity());
+            weights[i] = base <= 0.0 ? 0.0 : Math.pow(base, 1.0 / effectiveBoost);
             total += weights[i];
         }
         if (total <= 0.0) return null;
         double roll = random.nextDouble() * total;
-        for (int i = 0; i < pool.size(); i++) {
+        for (int i = 0; i < eligible.size(); i++) {
             roll -= weights[i];
-            if (roll <= 0.0) return pool.get(i);
+            if (roll <= 0.0) return eligible.get(i);
         }
-        return pool.get(pool.size() - 1);
+        return eligible.get(eligible.size() - 1);
     }
 
     private static void spawn(ServerLevel level, LivingEntity entity, RuneType type) {

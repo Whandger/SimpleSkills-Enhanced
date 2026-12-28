@@ -117,6 +117,15 @@ public final class RunicConfig {
         public int unstableFromFalters = 2;
     }
 
+    /** Chest loot rune generation across vanilla, Abyssal, Aetherial and modded chests. */
+    public static final class ChestLoot {
+        public boolean enabled = true;
+        /** Global multiplier applied to every chest tier's rune chance (1.0 = defaults). */
+        public double chanceMultiplier = 1.0;
+        /** Chance (0..1) per chest tier to contain an extra rune alongside its normal loot. */
+        public Map<String, Double> tierChance = new LinkedHashMap<>();
+    }
+
     public static final class Data {
         /**
          * Version of the ability defaults this file was written with. Version 2 turned Entangle into a root
@@ -124,6 +133,8 @@ public final class RunicConfig {
          * values are moved to the new ones.
          */
         public int abilityDefaultsVersion = 0;
+        /** Version of the mob drop defaults so untouched older configs pick up updated drop chances. */
+        public int dropDefaultsVersion = 0;
         public boolean enabled = true;
         /** Chance that a slain mob drops a rune, by the mob's danger band. */
         public Map<String, Double> dropChance = new LinkedHashMap<>();
@@ -138,6 +149,7 @@ public final class RunicConfig {
         public Map<String, List<String>> exclusiveDrops = new LinkedHashMap<>();
         /** Chance for an exclusive drop when the creature dies. */
         public Map<String, Double> exclusiveDropChance = new LinkedHashMap<>();
+        public ChestLoot chestLoot = new ChestLoot();
         /** Rune slots by crafted equipment rarity. Swords without a rarity count as common. */
         public Map<String, Integer> slotsPerRarity = new LinkedHashMap<>();
         /** Lapis lazuli consumed per engraving at the Rune Table. */
@@ -209,6 +221,13 @@ public final class RunicConfig {
         return value == null ? 0.0 : Math.max(0.0, Math.min(1.0, value));
     }
 
+    public static double chestChance(String tier) {
+        if (data.chestLoot == null || !data.chestLoot.enabled) return 0.0;
+        Double value = data.chestLoot.tierChance.get(tier);
+        if (value == null) return 0.0;
+        return Math.max(0.0, Math.min(1.0, value * data.chestLoot.chanceMultiplier));
+    }
+
     public static double rarityWeight(RuneRarity rarity) {
         Double value = data.rarityWeights.get(rarity.id());
         return value == null ? 0.0 : Math.max(0.0, value);
@@ -258,6 +277,8 @@ public final class RunicConfig {
         if (loaded.mobFamilies == null) loaded.mobFamilies = new LinkedHashMap<>();
         if (loaded.exclusiveDrops == null) loaded.exclusiveDrops = new LinkedHashMap<>();
         if (loaded.exclusiveDropChance == null) loaded.exclusiveDropChance = new LinkedHashMap<>();
+        if (loaded.chestLoot == null) loaded.chestLoot = new ChestLoot();
+        if (loaded.chestLoot.tierChance == null) loaded.chestLoot.tierChance = new LinkedHashMap<>();
         if (loaded.slotsPerRarity == null) loaded.slotsPerRarity = new LinkedHashMap<>();
         if (loaded.abilities == null) loaded.abilities = new LinkedHashMap<>();
         if (loaded.resonance == null) loaded.resonance = new Resonance();
@@ -273,6 +294,7 @@ public final class RunicConfig {
         defaults.runeComplexity.forEach(loaded.runeComplexity::putIfAbsent);
         defaults.complexityTuning.forEach(loaded.complexityTuning::putIfAbsent);
         defaults.runeEquipment.forEach(loaded.runeEquipment::putIfAbsent);
+        defaults.chestLoot.tierChance.forEach(loaded.chestLoot.tierChance::putIfAbsent);
         sanitize(loaded);
         defaults.dropChance.forEach(loaded.dropChance::putIfAbsent);
         defaults.rarityWeights.forEach(loaded.rarityWeights::putIfAbsent);
@@ -282,12 +304,14 @@ public final class RunicConfig {
         defaults.slotsPerRarity.forEach(loaded.slotsPerRarity::putIfAbsent);
         defaults.abilities.forEach(loaded.abilities::putIfAbsent);
         migrateAbilities(loaded);
+        migrateDrops(loaded, defaults);
         loaded.lapisCost = Math.max(0, loaded.lapisCost);
         loaded.xpLevelCost = Math.max(0, loaded.xpLevelCost);
         return loaded;
     }
 
     static final int ABILITY_DEFAULTS_VERSION = 2;
+    static final int DROP_DEFAULTS_VERSION = 2;
 
     /** Moves values that were never edited from older ability defaults to the current ones. */
     private static void migrateAbilities(Data d) {
@@ -306,6 +330,33 @@ public final class RunicConfig {
             }
         }
         d.abilityDefaultsVersion = ABILITY_DEFAULTS_VERSION;
+    }
+
+    /** Moves untouched mob drop chances from version 1 defaults to the slightly higher version 2 rates. */
+    private static void migrateDrops(Data d, Data defaults) {
+        if (d.dropDefaultsVersion < 2) {
+            migrateMapValue(d.dropChance, defaults.dropChance, "common", 0.004);
+            migrateMapValue(d.dropChance, defaults.dropChance, "uncommon", 0.006);
+            migrateMapValue(d.dropChance, defaults.dropChance, "rare", 0.010);
+            migrateMapValue(d.dropChance, defaults.dropChance, "elite", 0.030);
+            migrateMapValue(d.dropChance, defaults.dropChance, "boss", 0.35);
+            migrateMapValue(d.exclusiveDropChance, defaults.exclusiveDropChance, "simpleskills:crimson_mimic", 0.06);
+            migrateMapValue(d.exclusiveDropChance, defaults.exclusiveDropChance, "simpleskills:the_burrower", 0.04);
+            migrateMapValue(d.exclusiveDropChance, defaults.exclusiveDropChance, "simpleskills:aetherial_harpy", 0.015);
+            migrateMapValue(d.exclusiveDropChance, defaults.exclusiveDropChance, "simpleskills:the_watcher", 0.04);
+            migrateMapValue(d.exclusiveDropChance, defaults.exclusiveDropChance, "minecraft:warden", 0.25);
+            migrateMapValue(d.exclusiveDropChance, defaults.exclusiveDropChance, "minecraft:wither_skeleton", 0.006);
+        }
+        d.dropDefaultsVersion = DROP_DEFAULTS_VERSION;
+    }
+
+    private static void migrateMapValue(Map<String, Double> target, Map<String, Double> defaults,
+                                        String key, double oldDefault) {
+        Double current = target.get(key);
+        Double updated = defaults.get(key);
+        if (current != null && updated != null && Math.abs(current - oldDefault) < 1.0E-6) {
+            target.put(key, updated);
+        }
     }
 
     private static void migrateDuration(Data d, RuneType type, double oldDefault) {
@@ -336,6 +387,9 @@ public final class RunicConfig {
         q.unstableBelowAccuracy = clamp(q.unstableBelowAccuracy, 0.0, 1.0);
         q.unstableBelowStability = clamp(q.unstableBelowStability, 0.0, 1.0);
         q.unstableFromFalters = Math.max(1, q.unstableFromFalters);
+        if (d.chestLoot != null) {
+            d.chestLoot.chanceMultiplier = clamp(d.chestLoot.chanceMultiplier, 0.0, 5.0);
+        }
         for (ComplexityTuning tuning : d.complexityTuning.values()) {
             if (tuning == null) continue;
             tuning.toleranceMultiplier = clamp(tuning.toleranceMultiplier, 0.4, 2.0);
@@ -350,11 +404,11 @@ public final class RunicConfig {
 
     private static Data defaults() {
         Data d = new Data();
-        d.dropChance.put("common", 0.004);
-        d.dropChance.put("uncommon", 0.006);
-        d.dropChance.put("rare", 0.010);
-        d.dropChance.put("elite", 0.030);
-        d.dropChance.put("boss", 0.35);
+        d.dropChance.put("common", 0.007);
+        d.dropChance.put("uncommon", 0.011);
+        d.dropChance.put("rare", 0.018);
+        d.dropChance.put("elite", 0.050);
+        d.dropChance.put("boss", 0.45);
 
         d.rarityWeights.put("common", 100.0);
         d.rarityWeights.put("uncommon", 50.0);
@@ -378,17 +432,30 @@ public final class RunicConfig {
         d.mobFamilies.put("minecraft:vindicator", new ArrayList<>(List.of("fire", "arcane")));
 
         exclusive(d, "simpleskills:crimson_colossus", 1.0, "crimson_harvest");
-        exclusive(d, "simpleskills:crimson_mimic", 0.06, "crimson_harvest");
-        exclusive(d, "simpleskills:the_burrower", 0.04, "crimson_harvest");
+        exclusive(d, "simpleskills:crimson_mimic", 0.09, "crimson_harvest");
+        exclusive(d, "simpleskills:the_burrower", 0.06, "crimson_harvest");
         exclusive(d, "simpleskills:celestial_seraphim", 1.0, "radiant_judgment");
-        exclusive(d, "simpleskills:aetherial_harpy", 0.015, "radiant_judgment");
+        exclusive(d, "simpleskills:aetherial_harpy", 0.025, "radiant_judgment");
         exclusive(d, "simpleskills:abyssal_fallen_king", 1.0, "singularity");
         exclusive(d, "minecraft:ender_dragon", 1.0, "singularity");
-        exclusive(d, "simpleskills:the_watcher", 0.04, "singularity");
-        exclusive(d, "minecraft:warden", 0.25, "singularity", "soul_wave");
+        exclusive(d, "simpleskills:the_watcher", 0.06, "singularity");
+        exclusive(d, "minecraft:warden", 0.35, "singularity", "soul_wave");
         exclusive(d, "simpleskills:abyssal_samurai", 1.0, "soul_wave");
         exclusive(d, "minecraft:wither", 1.0, "soul_wave");
-        exclusive(d, "minecraft:wither_skeleton", 0.006, "soul_wave");
+        exclusive(d, "minecraft:wither_skeleton", 0.010, "soul_wave");
+
+        d.chestLoot.tierChance.put("basic", 0.12);
+        d.chestLoot.tierChance.put("adventure", 0.22);
+        d.chestLoot.tierChance.put("major", 0.28);
+        d.chestLoot.tierChance.put("endgame", 0.38);
+        d.chestLoot.tierChance.put("abyssal_house", 0.20);
+        d.chestLoot.tierChance.put("abyssal_merchant", 0.28);
+        d.chestLoot.tierChance.put("abyssal_noble", 0.38);
+        d.chestLoot.tierChance.put("abyssal_castle", 0.35);
+        d.chestLoot.tierChance.put("abyssal_castle_library", 0.45);
+        d.chestLoot.tierChance.put("abyssal_castle_sanctum", 0.60);
+        d.chestLoot.tierChance.put("aetherial_temple", 0.65);
+        d.chestLoot.tierChance.put("other_modded", 0.18);
 
         d.slotsPerRarity.put("common", 0);
         d.slotsPerRarity.put("rare", 1);
@@ -400,6 +467,7 @@ public final class RunicConfig {
 
         for (RuneType type : RuneType.values()) d.abilities.put(type.id(), new Ability(type));
         d.abilityDefaultsVersion = ABILITY_DEFAULTS_VERSION;
+        d.dropDefaultsVersion = DROP_DEFAULTS_VERSION;
 
         d.smithing.xpPerRuneRarity.put("common", 300);
         d.smithing.xpPerRuneRarity.put("uncommon", 525);

@@ -180,6 +180,7 @@ public final class RunicImbuement {
             }
         });
         RunicDrops.register();
+        RunicChestLoot.register();
     }
 
     private static void applySlotTable() {
