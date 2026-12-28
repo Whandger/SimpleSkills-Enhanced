@@ -102,6 +102,7 @@ public final class RunicChestLoot {
         Identifier id = key.identifier();
         String path = id.getPath();
         if (!path.startsWith("chests/") && !path.contains("/chests/")) return;
+        if (path.contains("dispenser")) return;
 
         try {
             ChestProfile profile = profileFor(id);
@@ -169,26 +170,24 @@ public final class RunicChestLoot {
             result.add(RuneFamily.ARCANE);
             return result;
         }
-        if (context.hasParameter(LootContextParams.ORIGIN)) {
-            Vec3 origin = context.getParameter(LootContextParams.ORIGIN);
-            if (origin != null) {
-                BlockPos pos = BlockPos.containing(origin);
-                if (level.dimension().equals(Level.OVERWORLD) && AbyssWorldgen.isAbyssY(pos.getY())) {
-                    result.add(RuneFamily.ARCANE);
-                    result.add(RuneFamily.FROST);
-                }
-                Holder<Biome> biome = level.getBiome(pos);
-                String biomePath = biome.unwrapKey().map(k -> k.identifier().getPath()).orElse("");
-                if (biome.value().getBaseTemperature() < 0.2F) result.add(RuneFamily.FROST);
-                if (biomePath.contains("forest") || biomePath.contains("jungle") || biomePath.contains("swamp")
-                        || biomePath.contains("taiga") || biomePath.contains("grove") || biomePath.contains("lush")) {
-                    result.add(RuneFamily.NATURE);
-                }
-                if (biomePath.contains("desert") || biomePath.contains("badlands") || biomePath.contains("savanna")) {
-                    result.add(RuneFamily.FIRE);
-                }
-                if (level.isThundering()) result.add(RuneFamily.LIGHTNING);
+        Vec3 origin = context.getOptional(LootContextParams.ORIGIN);
+        if (origin != null) {
+            BlockPos pos = BlockPos.containing(origin);
+            if (level.dimension().equals(Level.OVERWORLD) && AbyssWorldgen.isAbyssY(pos.getY())) {
+                result.add(RuneFamily.ARCANE);
+                result.add(RuneFamily.FROST);
             }
+            Holder<Biome> biome = level.getBiome(pos);
+            String biomePath = biome.unwrapKey().map(k -> k.identifier().getPath()).orElse("");
+            if (biome.value().getBaseTemperature() < 0.2F) result.add(RuneFamily.FROST);
+            if (biomePath.contains("forest") || biomePath.contains("jungle") || biomePath.contains("swamp")
+                    || biomePath.contains("taiga") || biomePath.contains("grove") || biomePath.contains("lush")) {
+                result.add(RuneFamily.NATURE);
+            }
+            if (biomePath.contains("desert") || biomePath.contains("badlands") || biomePath.contains("savanna")) {
+                result.add(RuneFamily.FIRE);
+            }
+            if (level.isThundering()) result.add(RuneFamily.LIGHTNING);
         }
         return result.isEmpty() ? ALL_ELEMENTAL : result;
     }
