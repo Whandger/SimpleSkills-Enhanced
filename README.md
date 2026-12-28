@@ -129,6 +129,20 @@ The mod adds its own **Rune Legacy** tab to Minecraft's Advancements screen, nex
 
 Advancements tied to the mod's own systems (skill levels, Rune Infusion, Runic Imbuement, crafting rarity, the fishing minigame, parries, spells, grimoire runes, shadows, boss loot bags, Sand Investigation, the Frying Pan and the Celestial Seraphim) are granted by the server at the moment the event is confirmed. Skill-level, Prestige, weapon-rarity, shadow, dual-rune Grimoire, engraved sword and Seraphim milestones reached before this update are granted automatically on the next login.
 
+## 📖 Rune Legacy Compendium (In-Game Mod Guide)
+
+Press **`K`** and click the **Book** button right below the **Settings** gear in the right-hand navigation column to open the **Rune Legacy Compendium** — an illustrated open leather tome that teaches the mod's craftable items from simplest early-game gear to Celestial endgame.
+
+- **Two-Page Spreads:** Every spread shows the crafting recipe (3×3 Crafting Table grid, Smithing Table transform, or Ore Grinder diagram) plus a materials list on the **left page**, and what the crafted item does along with progression tips on the **right page**.
+- **20 Spreads across 6 Chapters:**
+  1. **I · Cooking & Camp** — Spatula, Frying Pan, Food Pouch
+  2. **II · Forge & Shields** — Ore Grinder, Glowstone Shield, Diamond Glowstone Shield, Netherite Glowstone Shield
+  3. **III · Magic & Runes** — Shadow Staff, Grimoire of the Abyssal Chronicles, Rune Table
+  4. **IV · The Abyss** — Abyssal Chest, Abyssal Furnace, Abyssal Wood Stick, Abyssal Bow
+  5. **V · Crimson Crystal** — Crimson Crystal Tools & Weapons (5 interactive piece tabs), Crimson Crystal Armor (4 interactive piece tabs)
+  6. **VI · Celestial Endgame** — Celestial Catalyst, Celestial Altar, Seraphic Blade, Seraphic Angel Wings
+- **Navigation:** Turn pages using the curled bottom corners, arrow keys / `A` / `D` / `Page Up` / `Page Down`, mouse wheel, or jump directly to any chapter with the Roman numeral tabs along the top. Fully localized in all **6 languages**.
+
 ## 🏆 Progression Philosophy
 
 The perks in SimpleSkills exist to reward players for the time they invest in their professions.

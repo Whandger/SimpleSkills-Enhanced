@@ -67,7 +67,8 @@ public class Keybinds {
             if (onGround) doubleJumpsUsed = 0;
             if (OPEN_SKILL_OVERVIEW_KEY.consumeClick()) {
                 if (client.gui.screen() instanceof SkillOverviewScreen
-                        || client.gui.screen() instanceof AbyssLoreScreen) {
+                        || client.gui.screen() instanceof AbyssLoreScreen
+                        || client.gui.screen() instanceof ModGuideScreen) {
                     client.gui.setScreen(null);
                 } else if (client.gui.screen() == null
                         && ClientPlayNetworking.canSend(SkillOverviewRequestPayload.TYPE)) {

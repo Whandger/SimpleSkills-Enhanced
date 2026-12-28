@@ -740,8 +740,11 @@ public final class SkillOverviewScreen extends Screen {
                 inside(mouseX, mouseY, x, loreY, 28, 32), false);
         int ranksY = top + RANK_TITLES_Y;
         int settingsY = top + SETTINGS_Y;
+        int guideY = top + GUIDE_Y;
         drawIconButton(g, RANK_TITLES_MEDAL, x, ranksY, inside(mouseX, mouseY, x, ranksY, 28, 32), GOLD_DARK, FRAME_BG, CARD_HOVER);
         drawSettingsButton(g, x, settingsY, inside(mouseX, mouseY, x, settingsY, 28, 32), GOLD_DARK, FRAME_BG, CARD_HOVER);
+        drawNavigationButton(g, x, guideY, new ItemStack(Items.KNOWLEDGE_BOOK),
+                inside(mouseX, mouseY, x, guideY, 28, 32), false);
         if (inside(mouseX, mouseY, x, ranksY, 28, 32)) {
             String label = SkillOverviewText.get("gui.simpleskills.lore.nav_rank_titles");
             drawNavigationTooltip(g, label, x - 12 - font.width(label), ranksY + 6);
@@ -752,6 +755,9 @@ public final class SkillOverviewScreen extends Screen {
         } else if (inside(mouseX, mouseY, x, settingsY, 28, 32)) {
             String label = SkillOverviewText.get("gui.simpleskills.lore.nav_settings");
             drawNavigationTooltip(g, label, x - 12 - font.width(label), settingsY + 6);
+        } else if (inside(mouseX, mouseY, x, guideY, 28, 32)) {
+            String label = SkillOverviewText.get("gui.simpleskills.lore.nav_guide");
+            drawNavigationTooltip(g, label, x - 12 - font.width(label), guideY + 6);
         }
     }
 
@@ -759,9 +765,10 @@ public final class SkillOverviewScreen extends Screen {
             net.minecraft.resources.Identifier.fromNamespaceAndPath("simpleskills", "textures/gui/settings_gear.png");
     static final net.minecraft.resources.Identifier RANK_TITLES_MEDAL =
             net.minecraft.resources.Identifier.fromNamespaceAndPath("simpleskills", "textures/gui/rank_titles_medal.png");
-    /** Navigation column, shared by the K menu and the Chronicle: Rank Titles sits right above the gear. */
+    /** Navigation column, shared by the K menu, Chronicle and Mod Guide: Guide sits right below the gear. */
     static final int RANK_TITLES_Y = 144;
     static final int SETTINGS_Y = 184;
+    static final int GUIDE_Y = 224;
 
     /** Gear button: opens the Rune Legacy settings, returning here on close. */
     static void drawSettingsButton(GuiGraphicsExtractor g, int x, int y, boolean hovered, int border, int fill, int hover) {
@@ -913,6 +920,10 @@ public final class SkillOverviewScreen extends Screen {
         }
         if (inside(event.x(), event.y(), navX, top + SETTINGS_Y, 28, 32)) {
             minecraft.gui.setScreen(new ClientSettingsScreen(this));
+            return true;
+        }
+        if (inside(event.x(), event.y(), navX, top + GUIDE_Y, 28, 32)) {
+            ModGuideScreen.open();
             return true;
         }
         if (inside(event.x(), event.y(), navX, loreY, 28, 32)) {
