@@ -1,0 +1,24 @@
+{
+  "parent": "simpleskills:rune_legacy/rune_table",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:rune_inferno_slash"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.runeblade.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.runeblade.description"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

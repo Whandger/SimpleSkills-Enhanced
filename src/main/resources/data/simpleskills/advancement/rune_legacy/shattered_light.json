@@ -1,0 +1,25 @@
+{
+  "parent": "simpleskills:rune_legacy/runeblade",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:rune_rift"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.shattered_light.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.shattered_light.description"
+    },
+    "hidden": true
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "parent": "simpleskills:rune_legacy/first_prayer",
+  "criteria": {
+    "rune": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:crimson_rune"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:crimson_rune"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.crimson_power.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.crimson_power.description"
+    }
+  },
+  "requirements": [
+    [
+      "rune"
+    ]
+  ]
+}

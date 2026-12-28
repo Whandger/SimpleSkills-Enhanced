@@ -1,0 +1,31 @@
+{
+  "parent": "simpleskills:rune_legacy/whispering_stone",
+  "criteria": {
+    "table": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:runic_table"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:runic_table"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.rune_table.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.rune_table.description"
+    }
+  },
+  "requirements": [
+    [
+      "table"
+    ]
+  ]
+}

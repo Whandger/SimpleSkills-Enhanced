@@ -1,0 +1,25 @@
+{
+  "parent": "simpleskills:rune_legacy/shadow_extracted",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:loot_bag_boss"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.boss_spoils.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.boss_spoils.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

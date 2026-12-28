@@ -2,9 +2,16 @@ package com.github.ob_yekt.simpleskills.advancements;
 
 import com.github.ob_yekt.simpleskills.Simpleskills;
 import com.github.ob_yekt.simpleskills.crafting.CraftingRarity;
-import com.github.ob_yekt.simpleskills.excavating.ExcavatingRarity;
-import com.github.ob_yekt.simpleskills.managers.DatabaseManager;
 import com.github.ob_yekt.simpleskills.enchanting.RuneInfusionMinigame;
+import com.github.ob_yekt.simpleskills.excavating.ExcavatingRarity;
+import com.github.ob_yekt.simpleskills.imbuement.EngravingQuality;
+import com.github.ob_yekt.simpleskills.imbuement.RuneRarity;
+import com.github.ob_yekt.simpleskills.imbuement.RuneType;
+import com.github.ob_yekt.simpleskills.imbuement.SwordRunes;
+import com.github.ob_yekt.simpleskills.managers.DatabaseManager;
+import com.github.ob_yekt.simpleskills.prayer.grimoire.GrimoireRunes;
+import com.github.ob_yekt.simpleskills.summoning.ShadowRecord;
+import com.github.ob_yekt.simpleskills.summoning.ShadowTier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -15,15 +22,18 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Grants the code-driven advancements of the "Rune Legacy" tab.
  *
  * <p>The tab lives in {@code data/simpleskills/advancement/rune_legacy/}. Advancements that vanilla
  * triggers can detect (items, kills, biomes, structures) are pure JSON. The ones that depend on the
- * mod's own systems (skill levels, Rune Infusion, crafting rarity, fishing minigame, parry, spells,
- * shadows, sand investigation, frying pan) use {@code minecraft:impossible} criteria and are awarded
- * here, from the exact place in the code where the event is confirmed on the server.</p>
+ * mod's own systems (skill levels, Rune Infusion, Runic Imbuement, crafting rarity, fishing minigame,
+ * parry, spells, grimoire runes, shadows, loot bags, sand investigation, frying pan) use
+ * {@code minecraft:impossible} criteria and are awarded here, from the exact place in the code where
+ * the event is confirmed on the server.</p>
  */
 public final class RuneLegacyAdvancements {
     private static final String TAB = "rune_legacy/";
@@ -31,10 +41,18 @@ public final class RuneLegacyAdvancements {
     public static final String APPRENTICE = "apprentice";
     public static final String SPECIALIST = "specialist";
     public static final String MASTER = "master_of_the_craft";
+    public static final String JACK_OF_ALL_TRADES = "jack_of_all_trades";
     public static final String REBORN = "reborn";
     public static final String RUNIC_INFUSION = "runic_infusion";
     public static final String PERFECT_STABILIZATION = "perfect_stabilization";
     public static final String GLINT_STYLE = "glint_style";
+    public static final String RUNEBLADE = "runeblade";
+    public static final String AWAKENED_POWER = "awakened_power";
+    public static final String FLAWLESS_ETCHING = "flawless_etching";
+    public static final String ELEMENTAL_RESONANCE = "elemental_resonance";
+    public static final String MYTHIC_INSCRIPTION = "mythic_inscription";
+    public static final String FIVEFOLD_BLADE = "fivefold_blade";
+    public static final String SHATTERED_LIGHT = "shattered_light";
     public static final String LUCKY_FORGE = "lucky_forge";
     public static final String LEGENDARY = "legendary";
     public static final String BEYOND_MYTH = "beyond_myth";
@@ -45,7 +63,10 @@ public final class RuneLegacyAdvancements {
     public static final String PERFECT_PARRY = "perfect_parry";
     public static final String RETURN_TO_SENDER = "return_to_sender";
     public static final String FIRST_PRAYER = "first_prayer";
+    public static final String TWIN_ASPECTS = "twin_aspects";
     public static final String SHADOW_EXTRACTED = "shadow_extracted";
+    public static final String SOVEREIGN_SHADOW = "sovereign_shadow";
+    public static final String BOSS_SPOILS = "boss_spoils";
     public static final String SAND_SECRETS = "sand_secrets";
     public static final String MYTHIC_TREASURE = "mythic_treasure";
     public static final String PERFECT_FLIP = "perfect_flip";
@@ -77,6 +98,24 @@ public final class RuneLegacyAdvancements {
         if (newLevel >= 99) grant(player, MASTER);
     }
 
+    /** Called when a skill levels up to 50 or higher, to check the multi-skill milestone. */
+    public static void onMultiSkillLevel(ServerPlayer player, Map<String, DatabaseManager.SkillData> skills,
+                                         String updatedSkillId, int updatedLevel) {
+        if (skills == null) return;
+        int at50 = 0;
+        boolean sawUpdated = false;
+        for (Map.Entry<String, DatabaseManager.SkillData> entry : skills.entrySet()) {
+            int level = entry.getValue().level();
+            if (updatedSkillId != null && updatedSkillId.equals(entry.getKey())) {
+                level = Math.max(level, updatedLevel);
+                sawUpdated = true;
+            }
+            if (level >= 50) at50++;
+        }
+        if (!sawUpdated && updatedSkillId != null && updatedLevel >= 50) at50++;
+        if (at50 >= 5) grant(player, JACK_OF_ALL_TRADES);
+    }
+
     /** Called after a successful Prestige. */
     public static void onPrestige(ServerPlayer player) {
         grant(player, REBORN);
@@ -91,6 +130,27 @@ public final class RuneLegacyAdvancements {
     /** Called when a themed (non-vanilla) Glint Style is applied. */
     public static void onGlintStyleApplied(ServerPlayer player) {
         grant(player, GLINT_STYLE);
+    }
+
+    /** Called when a sword rune is successfully engraved at the Rune Table. */
+    public static void onSwordRuneEngraved(ServerPlayer player, ItemStack sword, RuneType type,
+                                           EngravingQuality quality) {
+        grant(player, RUNEBLADE);
+        if (quality == EngravingQuality.PERFECT) grant(player, FLAWLESS_ETCHING);
+        if (type != null && type.rarity().ordinal() >= RuneRarity.LEGENDARY.ordinal()) {
+            grant(player, MYTHIC_INSCRIPTION);
+        }
+        checkEngravedSword(player, sword);
+    }
+
+    /** Called when an engraved sword rune power is activated. */
+    public static void onSwordRuneActivated(ServerPlayer player) {
+        grant(player, AWAKENED_POWER);
+    }
+
+    /** Called when an engraved sword rune is shattered at the Rune Table. */
+    public static void onSwordRuneShattered(ServerPlayer player) {
+        grant(player, SHATTERED_LIGHT);
     }
 
     /** Called when crafted (or ascended) equipment receives its rarity. */
@@ -126,8 +186,24 @@ public final class RuneLegacyAdvancements {
         grant(player, FIRST_PRAYER);
     }
 
+    /** Called when a Spell Grimoire holds both the Crimson and Angelic Runestones at once. */
+    public static void onGrimoireDualRunes(ServerPlayer player) {
+        grant(player, TWIN_ASPECTS);
+    }
+
     public static void onShadowExtracted(ServerPlayer player) {
+        onShadowExtracted(player, null);
+    }
+
+    /** Called when a shadow is extracted; Elite and Boss shadows also unlock Sovereign Shadow. */
+    public static void onShadowExtracted(ServerPlayer player, ShadowTier tier) {
         grant(player, SHADOW_EXTRACTED);
+        if (tier == ShadowTier.ELITE || tier == ShadowTier.BOSS) grant(player, SOVEREIGN_SHADOW);
+    }
+
+    /** Called when a player opens a Boss Loot Bag. */
+    public static void onBossLootBagOpened(ServerPlayer player) {
+        grant(player, BOSS_SPOILS);
     }
 
     /** Called when a Sand Investigation completes; {@code rarity} is null when nothing was found. */
@@ -148,11 +224,35 @@ public final class RuneLegacyAdvancements {
         grant(player, LIGHT_DEFEATED);
     }
 
+    private static void checkEngravedSword(ServerPlayer player, ItemStack sword) {
+        if (sword == null || sword.isEmpty() || !SwordRunes.hasRunes(sword)) return;
+        grant(player, RUNEBLADE);
+        List<RuneType> slots = SwordRunes.slots(sword);
+        List<EngravingQuality> qualities = SwordRunes.qualities(sword);
+        List<Integer> filled = SwordRunes.filledSlots(sword);
+        if (filled.size() >= SwordRunes.MAX_SLOTS) grant(player, FIVEFOLD_BLADE);
+        for (int index : filled) {
+            RuneType rune = slots.get(index);
+            if (rune != null && rune.rarity().ordinal() >= RuneRarity.LEGENDARY.ordinal()) {
+                grant(player, MYTHIC_INSCRIPTION);
+            }
+            if (qualities.get(index) == EngravingQuality.PERFECT) {
+                grant(player, FLAWLESS_ETCHING);
+            }
+        }
+        for (int count : SwordRunes.familyCounts(sword).values()) {
+            if (count >= 2) {
+                grant(player, ELEMENTAL_RESONANCE);
+                break;
+            }
+        }
+    }
+
     // ------------------------------------------------------------------------------------------
     // Retroactive sync
     // ------------------------------------------------------------------------------------------
 
-    /** Awards milestones that are already stored in the database (levels, prestige, weapon ranks). */
+    /** Awards milestones already stored in the database or carried on the player's gear. */
     public static void syncStoredProgress(ServerPlayer player) {
         try {
             DatabaseManager db = DatabaseManager.getInstance();
@@ -160,11 +260,14 @@ public final class RuneLegacyAdvancements {
             db.ensurePlayerInitialized(uuid);
 
             int highest = 0;
+            int at50 = 0;
             Map<String, DatabaseManager.SkillData> skills = db.getAllSkills(uuid);
             for (DatabaseManager.SkillData data : skills.values()) {
                 highest = Math.max(highest, data.level());
+                if (data.level() >= 50) at50++;
             }
             onSkillLevel(player, highest);
+            if (at50 >= 5) grant(player, JACK_OF_ALL_TRADES);
 
             if (db.getPrestige(uuid) > 0) onPrestige(player);
             if (db.hasDefeatedSeraphim(uuid)) onSeraphimDefeated(player);
@@ -177,6 +280,32 @@ public final class RuneLegacyAdvancements {
                 }
             }
             for (CraftingRarity rarity : earned) onEquipmentRarity(player, rarity);
+
+            List<ShadowRecord> shadows = db.getShadows(uuid);
+            if (!shadows.isEmpty()) {
+                grant(player, SHADOW_EXTRACTED);
+                for (ShadowRecord shadow : shadows) {
+                    ShadowTier tier = ShadowTier.byId(shadow.tier());
+                    if (tier == ShadowTier.ELITE || tier == ShadowTier.BOSS) {
+                        grant(player, SOVEREIGN_SHADOW);
+                        break;
+                    }
+                }
+            }
+
+            Inventory inventory = player.getInventory();
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                ItemStack stack = inventory.getItem(i);
+                if (stack.isEmpty()) continue;
+                if (GrimoireRunes.isGrimoire(stack)
+                        && GrimoireRunes.has(stack, GrimoireRunes.CRIMSON)
+                        && GrimoireRunes.has(stack, GrimoireRunes.CELESTIAL)) {
+                    onGrimoireDualRunes(player);
+                }
+                if (SwordRunes.isEligibleSword(stack) && SwordRunes.hasRunes(stack)) {
+                    checkEngravedSword(player, stack);
+                }
+            }
         } catch (Exception e) {
             Simpleskills.LOGGER.warn("Could not sync Rune Legacy advancements for {}", player.getName().getString(), e);
         }

@@ -284,6 +284,7 @@ public final class RunicImbuement {
             Simpleskills.LOGGER.warn("Could not persist rune cooldown for {}", player.getName().getString(), e);
         }
         sendState(player, type, cooldownKey, false);
+        com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onSwordRuneActivated(player);
     }
 
     /**
@@ -493,6 +494,8 @@ public final class RunicImbuement {
             com.github.ob_yekt.simpleskills.managers.XPManager.addXPWithNotification(player, Skills.SMITHING, xp);
             gained = Math.max(0, smithingXp(player) - before);
         }
+        com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onSwordRuneEngraved(
+                player, sword, type, quality);
         openScreen(player, replacing ? RunicScreenPayload.STATUS_REPLACED : RunicScreenPayload.STATUS_ENGRAVED,
                 quality, gained);
         sendState(player, null);
@@ -527,6 +530,9 @@ public final class RunicImbuement {
             level.playSound(null, x, y, z, SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 0.7F, 0.6F);
             level.sendParticles(ParticleTypes.SMOKE, x, y + 0.1, z, 18, 0.25, 0.1, 0.25, 0.02);
             level.sendParticles(ParticleTypes.CRIT, x, y + 0.1, z, 24, 0.3, 0.15, 0.3, 0.25);
+        }
+        if (old != null) {
+            com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onSwordRuneShattered(player);
         }
         openScreen(player, RunicScreenPayload.STATUS_SHATTERED);
         sendState(player, null);

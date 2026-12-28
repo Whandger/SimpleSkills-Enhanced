@@ -86,6 +86,9 @@ public final class LootBagItem extends Item {
 
         server.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BUNDLE_DROP_CONTENTS,
                 SoundSource.PLAYERS, 1.0F, 1.0F);
+        if (tier == ShadowTier.BOSS) {
+            com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onBossLootBagOpened(serverPlayer);
+        }
         return InteractionResult.SUCCESS_SERVER;
     }
 

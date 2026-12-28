@@ -1,0 +1,25 @@
+{
+  "parent": "simpleskills:rune_legacy/runeblade",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:rune_radiant_judgment"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.flawless_etching.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.flawless_etching.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

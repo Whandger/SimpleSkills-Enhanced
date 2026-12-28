@@ -1,0 +1,25 @@
+{
+  "parent": "simpleskills:rune_legacy/shadow_extracted",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:wither_skeleton_skull"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.sovereign_shadow.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.sovereign_shadow.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

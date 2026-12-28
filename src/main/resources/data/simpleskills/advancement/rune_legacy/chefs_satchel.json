@@ -1,0 +1,31 @@
+{
+  "parent": "simpleskills:rune_legacy/perfect_flip",
+  "criteria": {
+    "pouch": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:food_pouch"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:food_pouch"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.chefs_satchel.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.chefs_satchel.description"
+    }
+  },
+  "requirements": [
+    [
+      "pouch"
+    ]
+  ]
+}

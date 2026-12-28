@@ -1,0 +1,33 @@
+{
+  "parent": "simpleskills:rune_legacy/below_the_deepslate",
+  "criteria": {
+    "watcher": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "simpleskills:the_watcher"
+          }
+        }
+      },
+      "trigger": "minecraft:player_killed_entity"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:the_watcher_spawn_egg"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.eyes_in_the_dark.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.eyes_in_the_dark.description"
+    }
+  },
+  "requirements": [
+    [
+      "watcher"
+    ]
+  ]
+}

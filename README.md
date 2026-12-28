@@ -113,21 +113,21 @@ The following gallery uses the new images added under `docs/images/`:
 
 ## 🏆 Rune Legacy Advancements
 
-The mod adds its own **Rune Legacy** tab to Minecraft's Advancements screen, next to the vanilla tabs. It holds **40 advancements plus the root**, each with its own icon, translated into every language the mod ships.
+The mod adds its own **Rune Legacy** tab to Minecraft's Advancements screen, next to the vanilla tabs. It holds **59 advancements plus the root**, each with its own icon, translated into every language the mod ships.
 
 | Branch | Advancements |
 |:--|:--|
-| Skills | Apprentice (level 10), Specialist (level 50), Master of the Craft (level 99), Reborn (first Prestige) |
-| Runes & Enchanting | The Stone That Whispers, Runic Infusion, Perfect Stabilization, Shine with Style |
+| Skills | Apprentice (level 10), Specialist (level 50), Jack of All Trades (5 skills at level 50), Master of the Craft (level 99), Reborn (first Prestige) |
+| Runes, Enchanting & Imbuement | The Stone That Whispers, Runic Infusion, Perfect Stabilization, Shine with Style, The Engraver's Bench, Runeblade, Awakened Power, Flawless Etching, Elemental Resonance, Mythic Inscription, Fivefold Blade, Shattered Light (hidden) |
 | Forge & Equipment | Forged by Fortune (Epic+), Legendary, Beyond Myth (Transcendent), Royal Shield, Netherite Majesty, Celestial Altar, Nothing Is Lost |
 | Fishing | Hooked!, Sea Predator, Gentle Giant, Ichthyologist (all 15 species) |
 | Combat | Perfect Parry, Return to Sender |
-| Magic & Summoning | First Prayer, Shadow Extracted |
-| Excavating & Cooking | The Sand Has Secrets, Mythic Treasure, Perfect Flip, It Burned! (hidden) |
-| The Abyss | Below the Deepslate, Crimson Caverns, Beyond Netherite, Not All That Glitters, Castle Gates, The Fallen King, The Last Oath, Crystal Giant, Lord of the Abyss |
+| Magic & Summoning | First Prayer, Crimson Power, Twin Aspects, Shadow Extracted, Sovereign Shadow, Boss Spoils |
+| Excavating & Cooking | The Sand Has Secrets, Mythic Treasure, Perfect Flip, Chef's Satchel, It Burned! (hidden) |
+| The Abyss | Below the Deepslate, Eyes in the Dark, Abyssal Forge, Crimson Caverns, Beneath the Stone, Beyond Netherite, Not All That Glitters, Castle Gates, The Fallen King, The Last Oath, Oath of Steel, Samurai's Resolve, Crystal Giant, Lord of the Abyss |
 | Aetherial Sanctuary | Above the Clouds, Angelic Rune, Light Defeated, Angel Wings |
 
-Advancements tied to the mod's own systems (skill levels, Rune Infusion, crafting rarity, the fishing minigame, parries, spells, shadows, Sand Investigation, the Frying Pan and the Celestial Seraphim) are granted by the server at the moment the event is confirmed. Skill-level, Prestige, weapon-rarity and Seraphim milestones reached before this update are granted automatically on the next login.
+Advancements tied to the mod's own systems (skill levels, Rune Infusion, Runic Imbuement, crafting rarity, the fishing minigame, parries, spells, grimoire runes, shadows, boss loot bags, Sand Investigation, the Frying Pan and the Celestial Seraphim) are granted by the server at the moment the event is confirmed. Skill-level, Prestige, weapon-rarity, shadow, dual-rune Grimoire, engraved sword and Seraphim milestones reached before this update are granted automatically on the next login.
 
 ## 🏆 Progression Philosophy
 

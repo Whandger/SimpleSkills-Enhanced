@@ -1,0 +1,24 @@
+{
+  "parent": "simpleskills:rune_legacy/runeblade",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:rune_storm_dash"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.awakened_power.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.awakened_power.description"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}
