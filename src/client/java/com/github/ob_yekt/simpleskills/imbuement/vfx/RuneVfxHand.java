@@ -47,7 +47,7 @@ public final class RuneVfxHand {
             for (int index : SwordRunes.filledSlots(sword)) {
                 RuneType type = slots.get(index);
                 if (type == null || random.nextInt(14) != 0) continue;
-                if (player == mc.player && RunicClientState.remainingMs(type) > 0L) continue;
+                if (player == mc.player && RunicClientState.remainingMs(sword, index) > 0L) continue;
                 Vec3 p = bladePoint(player, 0.25 + index * 0.17, random);
                 level.addParticle(ambient(type.family(), random), p.x, p.y, p.z,
                         (random.nextDouble() - 0.5) * 0.01, 0.01 + random.nextDouble() * 0.02,

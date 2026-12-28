@@ -62,8 +62,8 @@ public final class RunicHud implements HudElement {
             Item item = ImbuementItems.rune(type);
             if (item != null) g.item(new ItemStack(item), x + (size - 16) / 2, y + (size - 16) / 2);
 
-            long remaining = RunicClientState.remainingMs(type);
-            long total = Math.max(1L, RunicClientState.totalMs(type));
+            long remaining = RunicClientState.remainingMs(sword, slot);
+            long total = Math.max(1L, RunicClientState.totalMs(sword, slot));
             int barY = y + size + 2;
             g.fill(x, barY, x + size, barY + 2, BAR_BG);
             if (remaining > 0L) {

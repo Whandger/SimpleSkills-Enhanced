@@ -48,7 +48,7 @@ public final class SwordEngravingRenderer {
      * Runes by place (null = empty), which of them are powered, whether this is an inventory icon, and the
      * light the blade carries right now (null when its owner is not using a rune).
      */
-    private record Pending(List<RuneType> slots, boolean[] usable, boolean icon, Aura aura, int owner,
+    private record Pending(String swordId, List<RuneType> slots, boolean[] usable, boolean icon, Aura aura, int owner,
                            ItemDisplayContext context) {}
 
     /**
@@ -122,8 +122,8 @@ public final class SwordEngravingRenderer {
         if (context == ItemDisplayContext.GUI) return;
         boolean icon = false;
         LivingEntity living = owner == null ? null : owner.asLivingEntity();
-        PENDING.put(state, new Pending(all, usable, icon, aura(context, owner), living == null ? -1 : living.getId(),
-                context));
+        PENDING.put(state, new Pending(SwordRunes.swordId(stack), all, usable, icon, aura(context, owner),
+                living == null ? -1 : living.getId(), context));
     }
 
     /** The light the blade carries for its owner right now, or null. Only the sword in the main hand. */
@@ -253,7 +253,8 @@ public final class SwordEngravingRenderer {
             if (type == null) continue; // Only the rune itself is drawn: no sockets, no circles.
             double t = positionAlong(i);
             Vec3 center = new Vec3(start.x + bladeAxis.x * length * t, start.y + bladeAxis.y * length * t, centerZ);
-            Appearance look = pending.usable()[i] ? appearance(type, time, i) : engraved();
+            String cooldownKey = SwordRunes.cooldownKey(pending.swordId(), i, type);
+            Appearance look = pending.usable()[i] ? appearance(type, cooldownKey, time, i) : engraved();
             // Busy glyphs (Advanced, Masterwork) get a little more room along the blade, thinner lines and a
             // softer, tighter glow: with the simple runes' glow their many strokes melted into one bright blob.
             double dens = density(type);
@@ -444,27 +445,27 @@ public final class SwordEngravingRenderer {
         return new Appearance(0.74F, 0.74F, 0.77F, 0.92F, 0.0F, 0.0F, 1.0, 0.0F, 0.0F);
     }
 
-    private static Appearance appearance(RuneType type, double time, int index) {
+    private static Appearance appearance(RuneType type, String cooldownKey, double time, int index) {
         int rgb = type.family().color();
         float r = ((rgb >> 16) & 0xFF) / 255.0F;
         float g = ((rgb >> 8) & 0xFF) / 255.0F;
         float b = (rgb & 0xFF) / 255.0F;
 
-        long activated = RunicClientState.msSinceActivated(type);
+        long activated = RunicClientState.msSinceActivated(cooldownKey);
         if (activated >= 0L && activated < 1100L) {
             float f = 1.0F - activated / 1100.0F;
             return new Appearance(mix(r, 1.0F, 0.3F * f), mix(g, 1.0F, 0.3F * f), mix(b, 1.0F, 0.3F * f),
                     1.0F, 1.0F + 1.2F * f, 1.0F, 1.0 + 0.1 * f, 1.0F, f);
         }
-        long remaining = RunicClientState.remainingMs(type);
+        long remaining = RunicClientState.remainingMs(cooldownKey);
         if (remaining > 0L) {
-            float progress = 1.0F - (float) remaining / (float) Math.max(1L, RunicClientState.totalMs(type));
+            float progress = 1.0F - (float) remaining / (float) Math.max(1L, RunicClientState.totalMs(cooldownKey));
             // Light grey, warming back to the element's colour in the last fifth of the cooldown.
             float k = Math.max(0.0F, (progress - 0.8F) / 0.2F);
             return new Appearance(mix(0.74F, r, k), mix(0.74F, g, k), mix(0.77F, b, k),
                     0.92F, 0.5F * k, 0.0F, 1.0, 0.0F, 0.0F);
         }
-        long ready = RunicClientState.msSinceReady(type);
+        long ready = RunicClientState.msSinceReady(cooldownKey);
         if (ready >= 0L && ready < 900L) {
             float f = 1.0F - ready / 900.0F;
             return new Appearance(mix(r, 1.0F, 0.45F * f), mix(g, 1.0F, 0.45F * f), mix(b, 1.0F, 0.45F * f),

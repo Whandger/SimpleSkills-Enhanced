@@ -9,7 +9,7 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Server-authoritative rune state for one player, as JSON:
- * {"slots":[0,1,1,2,3,4,5], "sel":{"swordId":slot}, "cd":{"runeId":[remainingMs,totalMs]}, "act":"runeId"}.
+ * {"slots":[0,1,1,2,3,4,5], "sel":{"swordId":slot}, "cd":{"cooldownKey":[remainingMs,totalMs]}, "act":"cooldownKey", "act_type":"runeId"}.
  */
 public record RunicStatePayload(String json) implements CustomPacketPayload {
     public static final Type<RunicStatePayload> TYPE =

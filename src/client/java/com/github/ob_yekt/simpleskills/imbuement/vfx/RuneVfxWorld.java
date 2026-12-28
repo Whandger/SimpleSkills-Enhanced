@@ -83,7 +83,7 @@ public final class RuneVfxWorld {
         int slot = RunicClientState.selectedSlot(sword);
         if (slot < 0 || slot >= SwordRunes.slots(sword).size()) return;
         RuneType type = SwordRunes.slots(sword).get(slot);
-        if (type == null || RunicClientState.remainingMs(type) > 0L) return;
+        if (type == null || RunicClientState.remainingMs(sword, slot) > 0L) return;
         if (RuneMotionClient.get(player.getId()) != null) return;
         // Blink depends on a destination only the server checks; Thunder God cannot be renewed while it lasts.
         if (type == RuneType.BLINK) return;

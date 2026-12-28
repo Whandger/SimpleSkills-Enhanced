@@ -129,10 +129,10 @@ public final class RunicAbilities {
      * it lands. Returns false when nothing happened (no cooldown is started then): the caster is still in
      * another technique, Blink has nowhere safe to go or Chain Lightning has nothing to strike.
      */
-    public static boolean cast(ServerPlayer player, RuneType type, Resonance res) {
+    public static boolean cast(ServerPlayer player, RuneType type, String cooldownKey, Resonance res) {
         if (!(player.level() instanceof ServerLevel level) || !player.isAlive()) return false;
         if (isCasting(player)) return false;
-        Context c = new Context(player, level, type, res);
+        Context c = new Context(player, level, type, cooldownKey, res);
         if (!canRelease(c)) return false;
         RuneMotion motion = type.motion();
         CASTING_UNTIL.put(player.getUUID(), level.getGameTime() + motion.lockTicks());
@@ -203,14 +203,16 @@ public final class RunicAbilities {
         final ServerPlayer player;
         final ServerLevel level;
         final RuneType type;
+        final String cooldownKey;
         final Resonance res;
         final float damage;
         final int duration;
 
-        Context(ServerPlayer player, ServerLevel level, RuneType type, Resonance res) {
+        Context(ServerPlayer player, ServerLevel level, RuneType type, String cooldownKey, Resonance res) {
             this.player = player;
             this.level = level;
             this.type = type;
+            this.cooldownKey = cooldownKey;
             this.res = res;
             RunicConfig.Ability ability = RunicConfig.ability(type);
             double slaying = 1.0 + Slaying.getSkillLevelFromCache(player.getUUID())
@@ -810,7 +812,7 @@ public final class RunicAbilities {
                 finish();
                 if (marked.isEmpty()) {
                     clearMarks(c);
-                    RunicImbuement.refundCooldown(c.player, c.type);
+                    RunicImbuement.refundCooldown(c.player, c.cooldownKey);
                     c.player.sendSystemMessage(Component.translatable("message.simpleskills.runic.no_marks"), true);
                     return;
                 }

@@ -135,6 +135,19 @@ public final class SwordRunes {
         return tag(stack).getStringOr(DATA_ID, "");
     }
 
+    /** Stable key identifying one engraved rune on one sword, so duplicate runes keep separate cooldowns. */
+    public static String cooldownKey(ItemStack stack, int slot) {
+        if (stack == null || stack.isEmpty() || slot < 0 || slot >= MAX_SLOTS) return "";
+        return cooldownKey(swordId(stack), slot, slots(stack).get(slot));
+    }
+
+    /** Same as {@link #cooldownKey(ItemStack, int)} when the sword id and rune type are already known. */
+    public static String cooldownKey(String swordId, int slot, RuneType type) {
+        if (slot < 0 || slot >= MAX_SLOTS || type == null) return "";
+        if (swordId != null && !swordId.isEmpty()) return swordId + "#" + slot + "#" + type.id();
+        return type.id() + "#" + slot;
+    }
+
     /** Engraving quality of the rune in {@code slot}, or {@code null} when the slot is empty. */
     public static EngravingQuality quality(ItemStack stack, int slot) {
         if (slot < 0 || slot >= MAX_SLOTS || slots(stack).get(slot) == null) return null;

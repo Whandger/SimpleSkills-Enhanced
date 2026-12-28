@@ -12,10 +12,11 @@ import net.minecraft.world.item.ItemStack;
 
 /** Client copy of the server's rune state: cooldowns, selection per sword and the last activation. */
 public final class RunicClientState {
-    /** rune id to {endMs on the client clock, totalMs}. */
+    /** cooldown key (per engraved rune slot on a sword) to {endMs on the client clock, totalMs}. */
     private static final Map<String, long[]> COOLDOWNS = new HashMap<>();
     private static final Map<String, Integer> SELECTION = new HashMap<>();
-    private static String activatedId = "";
+    private static String activatedKey = "";
+    private static String activatedType = "";
     private static long activatedAt;
     private static boolean enabled = true;
     private static int lapisCost = 3;
@@ -52,7 +53,8 @@ public final class RunicClientState {
                 }
             }
             if (root.has("act")) {
-                activatedId = root.get("act").getAsString();
+                activatedKey = root.get("act").getAsString();
+                activatedType = root.has("act_type") ? root.get("act_type").getAsString() : activatedKey;
                 activatedAt = now;
             }
             if (root.has("enabled")) enabled = root.get("enabled").getAsBoolean();
@@ -72,7 +74,8 @@ public final class RunicClientState {
     public static void clear() {
         COOLDOWNS.clear();
         SELECTION.clear();
-        activatedId = "";
+        activatedKey = "";
+        activatedType = "";
         activatedAt = 0L;
         enabled = true;
         smithingLevel = 1;
@@ -91,19 +94,27 @@ public final class RunicClientState {
         return stored != null && filled.contains(stored) ? stored : filled.get(0);
     }
 
-    public static long remainingMs(RuneType type) {
-        long[] cooldown = type == null ? null : COOLDOWNS.get(type.id());
+    public static long remainingMs(ItemStack sword, int slot) {
+        return remainingMs(SwordRunes.cooldownKey(sword, slot));
+    }
+
+    public static long remainingMs(String key) {
+        long[] cooldown = key == null || key.isEmpty() ? null : COOLDOWNS.get(key);
         return cooldown == null ? 0L : Math.max(0L, cooldown[0] - Util.getMillis());
     }
 
-    public static long totalMs(RuneType type) {
-        long[] cooldown = type == null ? null : COOLDOWNS.get(type.id());
+    public static long totalMs(ItemStack sword, int slot) {
+        return totalMs(SwordRunes.cooldownKey(sword, slot));
+    }
+
+    public static long totalMs(String key) {
+        long[] cooldown = key == null || key.isEmpty() ? null : COOLDOWNS.get(key);
         return cooldown == null ? 1L : cooldown[1];
     }
 
     /** Milliseconds since the cooldown of this rune ended, or -1 when it never ran or is still running. */
-    public static long msSinceReady(RuneType type) {
-        long[] cooldown = type == null ? null : COOLDOWNS.get(type.id());
+    public static long msSinceReady(String key) {
+        long[] cooldown = key == null || key.isEmpty() ? null : COOLDOWNS.get(key);
         if (cooldown == null) return -1L;
         long since = Util.getMillis() - cooldown[0];
         return since >= 0L ? since : -1L;
@@ -111,11 +122,11 @@ public final class RunicClientState {
 
     /** Changes every time a rune is activated (used to fire one burst per activation). */
     public static String activationKey() {
-        return activatedId.isEmpty() ? "" : activatedId + "@" + activatedAt;
+        return activatedKey.isEmpty() ? "" : activatedKey + "@" + activatedAt;
     }
 
     public static RuneType lastActivated() {
-        return activatedId.isEmpty() ? null : RuneType.byId(activatedId);
+        return activatedType.isEmpty() ? null : RuneType.byId(activatedType);
     }
 
     public static int smithingLevel() {
@@ -130,9 +141,9 @@ public final class RunicClientState {
         return xpLevelCost;
     }
 
-    /** Milliseconds since this rune was activated, or -1. */
-    public static long msSinceActivated(RuneType type) {
-        if (type == null || !type.id().equals(activatedId)) return -1L;
+    /** Milliseconds since this engraved rune was activated, or -1. */
+    public static long msSinceActivated(String key) {
+        if (key == null || key.isEmpty() || !key.equals(activatedKey)) return -1L;
         return Util.getMillis() - activatedAt;
     }
 }

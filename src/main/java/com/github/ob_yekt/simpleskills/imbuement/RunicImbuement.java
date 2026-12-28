@@ -252,9 +252,10 @@ public final class RunicImbuement {
         RuneType type = SwordRunes.slots(sword).get(slot);
         if (type == null) return;
 
+        String cooldownKey = SwordRunes.cooldownKey(SwordRunes.swordId(sword), slot, type);
         long now = System.currentTimeMillis();
         Map<String, long[]> cooldowns = COOLDOWNS.computeIfAbsent(player.getUUID(), id -> new HashMap<>());
-        long[] cooldown = cooldowns.get(type.id());
+        long[] cooldown = cooldowns.get(cooldownKey);
         if (cooldown != null && cooldown[0] > now) {
             long seconds = (cooldown[0] - now + 999) / 1000;
             player.sendSystemMessage(Component.translatable("message.simpleskills.runic.cooldown",
@@ -265,7 +266,7 @@ public final class RunicImbuement {
         // Still in the middle of another rune's technique: ignore the click without a message.
         if (RunicAbilities.isCasting(player)) return;
         RunicAbilities.Resonance resonance = RunicAbilities.resonance(SwordRunes.familyCounts(sword));
-        if (!RunicAbilities.cast(player, type, resonance)) {
+        if (!RunicAbilities.cast(player, type, cooldownKey, resonance)) {
             sendState(player, null);
             return;
         }
@@ -275,28 +276,33 @@ public final class RunicImbuement {
                 smithingLevel(player), SwordRunes.familyCounts(sword));
         long total = Math.max(500L, Math.round(seconds * 1000.0));
         long endsAt = now + total;
-        cooldowns.put(type.id(), new long[]{endsAt, total});
+        cooldowns.put(cooldownKey, new long[]{endsAt, total});
         try {
-            DatabaseManager.getInstance().setRuneCooldown(player.getStringUUID(), type.id(), endsAt, total);
+            DatabaseManager.getInstance().setRuneCooldown(player.getStringUUID(), cooldownKey, endsAt, total);
         } catch (Exception e) {
             Simpleskills.LOGGER.warn("Could not persist rune cooldown for {}", player.getName().getString(), e);
         }
-        sendState(player, type);
+        sendState(player, type, cooldownKey, false);
     }
 
     /**
      * Gives a rune's cooldown back when its technique ended without doing anything (Thunder Execution with
      * no target marked).
      */
-    static void refundCooldown(ServerPlayer player, RuneType type) {
+    static void refundCooldown(ServerPlayer player, String cooldownKey) {
+        if (clearCooldown(player, cooldownKey)) sendState(player, null);
+    }
+
+    private static boolean clearCooldown(ServerPlayer player, String cooldownKey) {
+        if (player == null || cooldownKey == null || cooldownKey.isEmpty()) return false;
         Map<String, long[]> cooldowns = COOLDOWNS.get(player.getUUID());
-        if (cooldowns == null || cooldowns.remove(type.id()) == null) return;
+        if (cooldowns == null || cooldowns.remove(cooldownKey) == null) return false;
         try {
-            DatabaseManager.getInstance().setRuneCooldown(player.getStringUUID(), type.id(), 0L, 0L);
+            DatabaseManager.getInstance().setRuneCooldown(player.getStringUUID(), cooldownKey, 0L, 0L);
         } catch (Exception e) {
             Simpleskills.LOGGER.warn("Could not clear rune cooldown for {}", player.getName().getString(), e);
         }
-        sendState(player, null);
+        return true;
     }
 
     /** Opens the Rune Table interface and remembers which table the player is using. */
@@ -454,8 +460,11 @@ public final class RunicImbuement {
         }
 
         // Replacing destroys the old rune for good: it is overwritten, never handed back.
-        boolean replacing = SwordRunes.slots(sword).get(position) != null;
+        RuneType old = SwordRunes.slots(sword).get(position);
+        boolean replacing = old != null;
+        if (old != null) clearCooldown(player, SwordRunes.cooldownKey(SwordRunes.swordId(sword), position, old));
         SwordRunes.engrave(sword, position, type, quality);
+        clearCooldown(player, SwordRunes.cooldownKey(SwordRunes.swordId(sword), position, type));
         if (!creative) runeStack.shrink(1);
         consumeLapis(inventory, lapisNeeded);
         if (levelsNeeded > 0) player.giveExperienceLevels(-levelsNeeded);
@@ -504,7 +513,9 @@ public final class RunicImbuement {
             openScreen(player, RunicScreenPayload.STATUS_INVALID);
             return;
         }
+        String swordId = SwordRunes.swordId(sword);
         RuneType old = SwordRunes.shatter(sword, position);
+        if (old != null) clearCooldown(player, SwordRunes.cooldownKey(swordId, position, old));
         tableEntity.changed();
         BlockPos table = tableEntity.getBlockPos();
         if (player.level() instanceof ServerLevel level && old != null) {
@@ -612,11 +623,15 @@ public final class RunicImbuement {
 
     /** Sends slots, selection and cooldowns. {@code activated} marks the rune that was just used. */
     public static void sendState(ServerPlayer player, RuneType activated) {
-        sendState(player, activated, false);
+        sendState(player, activated, activated == null ? null : activated.id(), false);
     }
 
     /** As above; {@code withTuning} also sends the engraving and cooldown tuning (on join and at the table). */
     public static void sendState(ServerPlayer player, RuneType activated, boolean withTuning) {
+        sendState(player, activated, activated == null ? null : activated.id(), withTuning);
+    }
+
+    private static void sendState(ServerPlayer player, RuneType activated, String activatedKey, boolean withTuning) {
         if (player == null || !ServerPlayNetworking.canSend(player, RunicStatePayload.TYPE)) return;
         JsonObject root = new JsonObject();
         JsonArray slots = new JsonArray();
@@ -632,6 +647,7 @@ public final class RunicImbuement {
         long now = System.currentTimeMillis();
         Map<String, long[]> map = COOLDOWNS.get(player.getUUID());
         if (map != null) {
+            map.entrySet().removeIf(entry -> entry.getValue()[0] <= now);
             for (Map.Entry<String, long[]> entry : map.entrySet()) {
                 long remaining = entry.getValue()[0] - now;
                 if (remaining <= 0) continue;
@@ -642,7 +658,10 @@ public final class RunicImbuement {
             }
         }
         root.add("cd", cooldowns);
-        if (activated != null) root.addProperty("act", activated.id());
+        if (activated != null && activatedKey != null && !activatedKey.isEmpty()) {
+            root.addProperty("act", activatedKey);
+            root.addProperty("act_type", activated.id());
+        }
         root.addProperty("enabled", RunicConfig.get().enabled);
         JsonArray cost = new JsonArray();
         cost.add(RunicConfig.get().lapisCost);
