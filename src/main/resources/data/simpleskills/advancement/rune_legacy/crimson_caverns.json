@@ -1,0 +1,35 @@
+{
+  "parent": "simpleskills:rune_legacy/below_the_deepslate",
+  "criteria": {
+    "caverns": {
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "biomes": "simpleskills:crimson_crystal_caverns"
+            }
+          }
+        }
+      },
+      "trigger": "minecraft:location"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:red_crystal_cluster"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.crimson_caverns.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.crimson_caverns.description"
+    }
+  },
+  "requirements": [
+    [
+      "caverns"
+    ]
+  ]
+}

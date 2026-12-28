@@ -1,0 +1,34 @@
+{
+  "parent": "simpleskills:rune_legacy/crimson_caverns",
+  "criteria": {
+    "colossus": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "simpleskills:crimson_colossus"
+          }
+        }
+      },
+      "trigger": "minecraft:player_killed_entity"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:crimson_rune"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.crystal_giant.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.crystal_giant.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "colossus"
+    ]
+  ]
+}

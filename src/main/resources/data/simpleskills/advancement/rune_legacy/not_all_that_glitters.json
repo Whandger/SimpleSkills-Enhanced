@@ -1,0 +1,33 @@
+{
+  "parent": "simpleskills:rune_legacy/crimson_caverns",
+  "criteria": {
+    "mimic": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "simpleskills:crimson_mimic"
+          }
+        }
+      },
+      "trigger": "minecraft:player_killed_entity"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:crimson_mimic_spawn_egg"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.not_all_that_glitters.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.not_all_that_glitters.description"
+    }
+  },
+  "requirements": [
+    [
+      "mimic"
+    ]
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "parent": "simpleskills:rune_legacy/root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:raw_trout"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.hooked.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.hooked.description"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

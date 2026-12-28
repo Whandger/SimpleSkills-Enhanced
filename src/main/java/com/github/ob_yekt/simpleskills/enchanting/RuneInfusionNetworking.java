@@ -220,6 +220,9 @@ public final class RuneInfusionNetworking {
 
         RuneVisualStyles.setStyle(equipment, style);
         inventory.setChanged();
+        if (style != RuneVisualStyles.VANILLA) {
+            com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onGlintStyleApplied(player);
+        }
         send(player, RuneInfusionResultPayload.STYLE_APPLIED, countRuneLoreOre(inventory), style);
     }
 

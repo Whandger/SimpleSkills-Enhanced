@@ -1,0 +1,34 @@
+{
+  "parent": "simpleskills:rune_legacy/castle_gates",
+  "criteria": {
+    "king": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "simpleskills:abyssal_fallen_king"
+          }
+        }
+      },
+      "trigger": "minecraft:player_killed_entity"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:abyssal_king_crown"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.the_fallen_king.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.the_fallen_king.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "king"
+    ]
+  ]
+}

@@ -110,6 +110,8 @@ public class SimpleskillsClient implements ClientModInitializer {
         MenuScreens.register(FryingPanContent.FOOD_POUCH_MENU_TYPE, FoodPouchScreen::new);
         BlockEntityRenderers.register(OreGrinderContent.BLOCK_ENTITY_TYPE, OreGrinderRenderer::new);
         BlockEntityRenderers.register(FryingPanContent.BLOCK_ENTITY_TYPE, FryingPanRenderer::new);
+        BlockEntityRenderers.register(com.github.ob_yekt.simpleskills.imbuement.RunicTableContent.BLOCK_ENTITY_TYPE,
+                com.github.ob_yekt.simpleskills.imbuement.RunicTableRenderer::new);
         FryingPanContent.setClientSpatulaActionListener(SpatulaClientAnimation::trigger);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (!client.options.keyAttack.isDown()) FryingPanContent.releaseClientFlipLatch();
@@ -134,6 +136,7 @@ public class SimpleskillsClient implements ClientModInitializer {
         FishingHud.register();
         AgilityDashHud.register();
         PrayerCooldownHud.register();
+        com.github.ob_yekt.simpleskills.imbuement.RunicClient.register();
         PrayerImpactFeedback.registerClientHooks();
         com.github.ob_yekt.simpleskills.prayer.fx.PrayerVfxStyles.registerClientHooks();
 
@@ -142,6 +145,11 @@ public class SimpleskillsClient implements ClientModInitializer {
                 (payload, context) -> context.client().execute(() -> EquipmentSettingsClientState.accept(payload)));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
                 client.execute(EquipmentSettingsClientState::clear));
+        ClientPlayNetworking.registerGlobalReceiver(
+                com.github.ob_yekt.simpleskills.settings.ModdedEquipmentPayload.TYPE,
+                (payload, context) -> context.client().execute(() -> ModdedEquipmentClientState.accept(payload)));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) ->
+                client.execute(ModdedEquipmentClientState::clear));
 
         ClientPlayNetworking.registerGlobalReceiver(KatanaStancePayload.TYPE, (payload, context) ->
                 context.client().execute(() -> KatanaClientStanceState.accept(payload)));

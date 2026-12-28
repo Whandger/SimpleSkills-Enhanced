@@ -1,0 +1,25 @@
+{
+  "parent": "simpleskills:rune_legacy/elemental_resonance",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:rune_soul_wave"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.fivefold_blade.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.fivefold_blade.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

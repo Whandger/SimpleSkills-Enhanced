@@ -187,6 +187,8 @@ public final class CelestialAltarMenu extends AbstractContainerMenu {
         ItemStack beforeSnapshot = equipment.copy();
         if (!CraftingEquipmentManager.applyCelestialAltarReroll(equipment, player)) return;
         ItemStack afterSnapshot = equipment.copy();
+        com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onEquipmentRarity(
+                player, com.github.ob_yekt.simpleskills.crafting.CraftingRarity.TRANSCENDENT);
         container.setChanged();
         for (int slot = CelestialAltarBlockEntity.ESSENCE_TOP; slot <= CelestialAltarBlockEntity.ESSENCE_RIGHT; slot++) {
             ItemStack essence = container.getItem(slot);

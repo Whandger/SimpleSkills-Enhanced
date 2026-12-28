@@ -8,7 +8,7 @@ import com.github.ob_yekt.simpleskills.prayer.PrayerAbility;
 import java.util.EnumMap;
 import java.util.Map;
 
-/** Custom sound event IDs backed by vanilla samples in assets/simpleskills/sounds.json. */
+/** Custom sound event IDs; their samples (the mod's own or vanilla) are listed in assets/simpleskills/sounds.json. */
 public final class SimpleSkillsSounds {
     public static final SoundEvent PERFECT_PARRY = register("perfect_parry");
     public static final SoundEvent MASTER_DEFENDER_PARRY = register("master_defender_parry");
@@ -33,6 +33,18 @@ public final class SimpleSkillsSounds {
     public static final SoundEvent COLOSSUS_HURT = register("colossus_hurt");
     public static final SoundEvent COLOSSUS_DEATH = register("colossus_death");
     public static final SoundEvent PROJECTILE_REFLECTION = register("projectile_reflection");
+    // Lightning swordsman runes: original samples in assets/simpleskills/sounds/rune/.
+    public static final SoundEvent RUNE_LIGHTNING_CHARGE = register("rune_lightning_charge");
+    public static final SoundEvent RUNE_LIGHTNING_ACTIVATE = register("rune_lightning_activate");
+    public static final SoundEvent RUNE_LIGHTNING_DASH = register("rune_lightning_dash");
+    public static final SoundEvent RUNE_LIGHTNING_SLASH = register("rune_lightning_slash");
+    public static final SoundEvent RUNE_LIGHTNING_MARK = register("rune_lightning_mark");
+    public static final SoundEvent RUNE_LIGHTNING_EXECUTE = register("rune_lightning_execute");
+    public static final SoundEvent RUNE_LIGHTNING_EXECUTE_FINAL = register("rune_lightning_execute_final");
+    public static final SoundEvent RUNE_THUNDERCLAP = register("rune_thunderclap");
+    public static final SoundEvent RUNE_THUNDER_GOD_ACTIVATE = register("rune_thunder_god_activate");
+    public static final SoundEvent RUNE_THUNDER_GOD_EXPIRE = register("rune_thunder_god_expire");
+    public static final SoundEvent RUNE_THUNDER_GOD_LOOP = register("rune_thunder_god_loop");
     private static final Map<PrayerAbility, SoundEvent> PRAYER_SPELLS = registerPrayerSounds();
 
     private SimpleSkillsSounds() {}

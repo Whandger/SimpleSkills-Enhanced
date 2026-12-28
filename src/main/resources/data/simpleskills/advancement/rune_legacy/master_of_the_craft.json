@@ -1,0 +1,28 @@
+{
+  "parent": "simpleskills:rune_legacy/specialist",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:paper",
+      "components": {
+        "minecraft:item_model": "simpleskills:advancement/master_of_the_craft"
+      }
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.master_of_the_craft.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.master_of_the_craft.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

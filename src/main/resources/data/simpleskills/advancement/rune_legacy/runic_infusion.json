@@ -1,0 +1,27 @@
+{
+  "parent": "simpleskills:rune_legacy/whispering_stone",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:paper",
+      "components": {
+        "minecraft:item_model": "simpleskills:advancement/runic_infusion"
+      }
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.runic_infusion.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.runic_infusion.description"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

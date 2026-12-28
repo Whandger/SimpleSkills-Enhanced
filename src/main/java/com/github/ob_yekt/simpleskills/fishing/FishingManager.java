@@ -544,6 +544,7 @@ public final class FishingManager {
         com.github.ob_yekt.simpleskills.celestial.CelestialAltarManager
                 .rollFishingEssence(level, s.fishingLevel, bonus);
         FishingLoot.deliver(level, player, s.hook, rod, main, bonus, level.getRandom().nextInt(6) + 1);
+        com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onFishCaught(player, species.toString());
 
         if (hand != null && !rod.isEmpty()) {
             rod.hurtAndBreak(1, player, hand.asEquipmentSlot());

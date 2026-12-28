@@ -1,0 +1,31 @@
+{
+  "parent": "simpleskills:rune_legacy/above_the_clouds",
+  "criteria": {
+    "rune": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:angelic_rune"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:angelic_rune"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.angelic_rune.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.angelic_rune.description"
+    }
+  },
+  "requirements": [
+    [
+      "rune"
+    ]
+  ]
+}

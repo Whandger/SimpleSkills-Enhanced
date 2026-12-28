@@ -1,0 +1,28 @@
+{
+  "parent": "simpleskills:rune_legacy/runic_infusion",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:paper",
+      "components": {
+        "minecraft:item_model": "simpleskills:advancement/perfect_stabilization"
+      }
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.perfect_stabilization.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.perfect_stabilization.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

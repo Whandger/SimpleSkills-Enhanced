@@ -1,0 +1,33 @@
+{
+  "parent": "simpleskills:rune_legacy/below_the_deepslate",
+  "criteria": {
+    "burrower": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "simpleskills:the_burrower"
+          }
+        }
+      },
+      "trigger": "minecraft:player_killed_entity"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:the_burrower_spawn_egg"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.beneath_the_stone.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.beneath_the_stone.description"
+    }
+  },
+  "requirements": [
+    [
+      "burrower"
+    ]
+  ]
+}

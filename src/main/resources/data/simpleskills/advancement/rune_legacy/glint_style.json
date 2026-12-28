@@ -1,0 +1,24 @@
+{
+  "parent": "simpleskills:rune_legacy/runic_infusion",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:rune_lore_ore"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.glint_style.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.glint_style.description"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

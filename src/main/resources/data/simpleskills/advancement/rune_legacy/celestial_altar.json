@@ -1,0 +1,31 @@
+{
+  "parent": "simpleskills:rune_legacy/legendary",
+  "criteria": {
+    "altar": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:celestial_altar"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:celestial_altar"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.celestial_altar.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.celestial_altar.description"
+    }
+  },
+  "requirements": [
+    [
+      "altar"
+    ]
+  ]
+}

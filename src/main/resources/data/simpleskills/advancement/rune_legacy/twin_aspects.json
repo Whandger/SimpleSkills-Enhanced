@@ -1,0 +1,25 @@
+{
+  "parent": "simpleskills:rune_legacy/crimson_power",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:spell_grimoire"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.twin_aspects.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.twin_aspects.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

@@ -477,6 +477,7 @@ public final class PrayerManager {
         // 3. Apply cooldown. Offensive Prayer XP is awarded later, only for successful mob hits;
         // utility spells and Summoner abilities retain their effect-based cast reward.
         COOLDOWNS.get(player.getUUID()).put(ability.id(), now + cooldown);
+        com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onSpellCast(player);
         if (ServerPlayNetworking.canSend(player, PrayerCooldownPayload.TYPE))
             ServerPlayNetworking.send(player, new PrayerCooldownPayload(ability.id(), cooldown));
         if (ability.usesSummoningLevel()) {

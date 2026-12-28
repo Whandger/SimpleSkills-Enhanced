@@ -111,6 +111,38 @@ The following gallery uses the new images added under `docs/images/`:
 
 ---
 
+## 🏆 Rune Legacy Advancements
+
+The mod adds its own **Rune Legacy** tab to Minecraft's Advancements screen, next to the vanilla tabs. It holds **59 advancements plus the root**, each with its own icon, translated into every language the mod ships.
+
+| Branch | Advancements |
+|:--|:--|
+| Skills | Apprentice (level 10), Specialist (level 50), Jack of All Trades (5 skills at level 50), Master of the Craft (level 99), Reborn (first Prestige) |
+| Runes, Enchanting & Imbuement | The Stone That Whispers, Runic Infusion, Perfect Stabilization, Shine with Style, The Engraver's Bench, Runeblade, Awakened Power, Flawless Etching, Elemental Resonance, Mythic Inscription, Fivefold Blade, Shattered Light (hidden) |
+| Forge & Equipment | Forged by Fortune (Epic+), Legendary, Beyond Myth (Transcendent), Royal Shield, Netherite Majesty, Celestial Altar, Nothing Is Lost |
+| Fishing | Hooked!, Sea Predator, Gentle Giant, Ichthyologist (all 15 species) |
+| Combat | Perfect Parry, Return to Sender |
+| Magic & Summoning | First Prayer, Crimson Power, Twin Aspects, Shadow Extracted, Sovereign Shadow, Boss Spoils |
+| Excavating & Cooking | The Sand Has Secrets, Mythic Treasure, Perfect Flip, Chef's Satchel, It Burned! (hidden) |
+| The Abyss | Below the Deepslate, Eyes in the Dark, Beneath the Stone, Abyssal Forge, Crimson Caverns, Beyond Netherite, Not All That Glitters, Castle Gates, The Fallen King, The Last Oath, Oath of Steel, Samurai's Resolve, Crystal Giant, Lord of the Abyss |
+| Aetherial Sanctuary | Above the Clouds, Angelic Rune, Light Defeated, Angel Wings |
+
+Advancements tied to the mod's own systems (skill levels, Rune Infusion, Runic Imbuement, crafting rarity, the fishing minigame, parries, spells, grimoire runes, shadows, boss loot bags, Sand Investigation, the Frying Pan and the Celestial Seraphim) are granted by the server at the moment the event is confirmed. Skill-level, Prestige, weapon-rarity, shadow, dual-rune Grimoire, engraved sword and Seraphim milestones reached before this update are granted automatically on the next login.
+
+## 📖 Rune Legacy Compendium (In-Game Mod Guide)
+
+Press **`K`** and click the **Book** button right below the **Settings** gear in the right-hand navigation column to open the **Rune Legacy Compendium** — an illustrated open leather tome that teaches the mod's craftable items from simplest early-game gear to Celestial endgame.
+
+- **Two-Page Spreads:** Every spread shows the crafting recipe (3×3 Crafting Table grid, Smithing Table transform, or Ore Grinder diagram) plus a materials list on the **left page**, and what the crafted item does along with progression tips on the **right page**.
+- **20 Spreads across 6 Chapters:**
+  1. **I · Cooking & Camp** — Spatula, Frying Pan, Food Pouch
+  2. **II · Forge & Shields** — Ore Grinder, Glowstone Shield, Diamond Glowstone Shield, Netherite Glowstone Shield
+  3. **III · Magic & Runes** — Shadow Staff, Grimoire of the Abyssal Chronicles, Rune Table
+  4. **IV · The Abyss** — Abyssal Chest, Abyssal Furnace, Abyssal Wood Stick, Abyssal Bow
+  5. **V · Crimson Crystal** — Crimson Crystal Tools & Weapons (5 interactive piece tabs), Crimson Crystal Armor (4 interactive piece tabs)
+  6. **VI · Celestial Endgame** — Celestial Catalyst, Celestial Altar, Seraphic Blade, Seraphic Angel Wings
+- **Navigation:** Turn pages using the curled bottom corners, arrow keys / `A` / `D` / `Page Up` / `Page Down`, mouse wheel, or jump directly to any chapter with the Roman numeral tabs along the top. Fully localized in all **6 languages**.
+
 ## 🏆 Progression Philosophy
 
 The perks in SimpleSkills exist to reward players for the time they invest in their professions.
@@ -1045,6 +1077,14 @@ To address this, I rebalanced the equipment requirements to make progression mor
 - Affected items display their requirements in their item lore (e.g., `Requires level 25 Defense`).
 - All requirements can be customized through `tool_requirements.json` and `armor_requirements.json`.
 
+#### Equipment from Other Mods
+
+- Tools, swords, bows, crossbows, tridents, armor and shields added by other mods show up by themselves in the settings menu (gear icon in the K menu) under **Level → Other mods**, with their icon, type and skill.
+- Each item gets a suggested level from its strength (durability, damage, attack speed, mining speed, armor, toughness), compared with the Minecraft tiers of the same kind and the levels set for them: a ruby pickaxe between Iron and Diamond lands between the Iron and Diamond tool levels, and follows them if they change.
+- Operators can change any item's level, send it back to its suggested level (**auto**), filter by mod or type, or turn the requirements for other mods off. Changes are saved in `config.json` under `modded_equipment`.
+- An item listed in `tool_requirements.json`, `weapon_requirements.json` or `armor_requirements.json` keeps the level written there as its suggestion.
+- As with the rest of the mod, only swords get a Slaying requirement: other melee weapons from mods (spears, maces, hammers) are not listed.
+
 ---
 
 ## 📜 Original SimpleSkills Features
@@ -1240,7 +1280,7 @@ The current development environment uses:
 | Fabric Loader | 0.19.5 |
 | Fabric API | 0.160.6+26.3 |
 | Fabric Loom | 1.17.21 |
-| SimpleSkills Enhanced | 1.3.2 |
+| SimpleSkills Enhanced | 1.3.3 |
 
 ---
 

@@ -113,6 +113,9 @@ public final class GrimoireRunes {
             ItemStack rune = candidate.split(1);
             inventory.setChanged();
             write(grimoire, slot == CRIMSON ? rune : crimson, slot == CELESTIAL ? rune : celestial);
+            if (has(grimoire, CRIMSON) && has(grimoire, CELESTIAL)) {
+                com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onGrimoireDualRunes(player);
+            }
             player.level().playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE,
                     SoundSource.PLAYERS, 0.9F, slot == CRIMSON ? 0.7F : 1.4F);
             player.sendSystemMessage(Component.translatable("gui.simpleskills.grimoire.rune_equipped",

@@ -1,0 +1,26 @@
+{
+  "criteria": {
+    "joined": {
+      "trigger": "minecraft:tick"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:rune"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.root.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.root.description"
+    },
+    "background": "simpleskills:gui/advancements/backgrounds/rune_legacy",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "requirements": [
+    [
+      "joined"
+    ]
+  ]
+}

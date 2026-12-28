@@ -1,0 +1,25 @@
+{
+  "parent": "simpleskills:rune_legacy/flawless_etching",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:rune_singularity"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.mythic_inscription.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.mythic_inscription.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

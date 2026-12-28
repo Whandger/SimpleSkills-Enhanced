@@ -99,6 +99,7 @@ public class Simpleskills implements ModInitializer {
 		// Blocks must be registered during initialization, before the registries freeze.
 		ModBlocks.register();
 		PrayerLightingBlocks.register();
+		com.github.ob_yekt.simpleskills.imbuement.RuneLightingBlocks.register();
 		RuneContent.register();
 		AbyssContent.register();
 		AetherialContent.register();
@@ -122,6 +123,9 @@ public class Simpleskills implements ModInitializer {
 
 		// Escudos de glowstone (itens); precisam existir antes do registro congelar.
 		GlowstoneShields.register();
+		// Runic Imbuement: Mesa de Runas e as runas de gravação.
+		com.github.ob_yekt.simpleskills.imbuement.RunicTableContent.register();
+		com.github.ob_yekt.simpleskills.imbuement.ImbuementItems.register();
 		// O altar e sua essência precisam ser registrados antes da aba criativa e do freeze.
 		CelestialAltarContent.register();
 		OreGrinderContent.register();
@@ -141,6 +145,7 @@ public class Simpleskills implements ModInitializer {
 		AbyssEntryTracker.registerPayloads();
 		CrimsonBlightSync.registerPayloads();
 		PrayerManager.registerPayloads();
+		com.github.ob_yekt.simpleskills.imbuement.RunicImbuement.registerPayloads();
 		SeraphicElytraBoostPayload.registerPayloads();
 		com.github.ob_yekt.simpleskills.summoning.SummoningManager.registerPayloads();
 		com.github.ob_yekt.simpleskills.summoning.WorldMobScaling.register();
@@ -167,6 +172,8 @@ public class Simpleskills implements ModInitializer {
 		SkillOverviewManager.registerReceivers();
 		AbyssLoreManager.registerReceivers();
 		AbyssEntryTracker.register();
+		com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.register();
+		com.github.ob_yekt.simpleskills.imbuement.RunicImbuement.register();
 		PrayerManager.registerReceivers();
 		SeraphicElytraBoostPayload.registerReceivers();
 		PrayerVisualEffects.register();
@@ -194,8 +201,19 @@ public class Simpleskills implements ModInitializer {
 			LOGGER.info("Database and config initialized for server.");
 		});
 
+		// Equipment of other mods: found once every mod has registered its items and the tags are loaded,
+		// and again after /reload, since datapacks can change the tags (O menu > Level > Other mods).
+		ServerLifecycleEvents.SERVER_STARTED.register(server ->
+				com.github.ob_yekt.simpleskills.managers.ModdedEquipment.scan());
+		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> {
+			if (!success) return;
+			com.github.ob_yekt.simpleskills.managers.ModdedEquipment.scan();
+			EquipmentSettingsNetworking.broadcastModded(server, true);
+		});
+
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			PrayerLighting.clearAll();
+			com.github.ob_yekt.simpleskills.imbuement.RunicLighting.clearAll();
 			CrimsonColossusLighting.clearAll();
 			GlowstoneShieldLight.clearAll();
 			SeraphimArenaManager.clearAll();
@@ -203,6 +221,7 @@ public class Simpleskills implements ModInitializer {
 
 		// Fecha em SERVER_STOPPED, depois que o stopServer desconectou os jogadores.
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			com.github.ob_yekt.simpleskills.managers.ModdedEquipment.clear();
 			db.close();
 			LOGGER.info("Database connection closed on server stop.");
 		});

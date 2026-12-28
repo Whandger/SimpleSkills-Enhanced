@@ -1,0 +1,28 @@
+{
+  "parent": "simpleskills:rune_legacy/sand_secrets",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:paper",
+      "components": {
+        "minecraft:item_model": "simpleskills:advancement/mythic_treasure"
+      }
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.mythic_treasure.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.mythic_treasure.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

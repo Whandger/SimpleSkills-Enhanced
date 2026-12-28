@@ -1,0 +1,43 @@
+{
+  "parent": "simpleskills:rune_legacy/the_last_oath",
+  "criteria": {
+    "katana": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:katana_ultimo_juramento"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "king_sword": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:abyssal_king_sword"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:katana_ultimo_juramento"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.oath_of_steel.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.oath_of_steel.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "katana",
+      "king_sword"
+    ]
+  ]
+}

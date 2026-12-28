@@ -1,0 +1,31 @@
+{
+  "parent": "simpleskills:rune_legacy/below_the_deepslate",
+  "criteria": {
+    "furnace": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:abyssal_furnace"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:abyssal_furnace"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.abyssal_forge.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.abyssal_forge.description"
+    }
+  },
+  "requirements": [
+    [
+      "furnace"
+    ]
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "parent": "simpleskills:rune_legacy/root",
+  "criteria": {
+    "rune": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:rune"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:rune_ore"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.whispering_stone.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.whispering_stone.description"
+    }
+  },
+  "requirements": [
+    [
+      "rune"
+    ]
+  ]
+}

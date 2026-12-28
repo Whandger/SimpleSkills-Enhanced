@@ -1,0 +1,41 @@
+{
+  "parent": "simpleskills:rune_legacy/root",
+  "criteria": {
+    "abyss": {
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "position": {
+                "y": {
+                  "min": -256.0,
+                  "max": -80.0
+                }
+              },
+              "dimension": "minecraft:overworld"
+            }
+          }
+        }
+      },
+      "trigger": "minecraft:location"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:abyssal_stone"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.below_the_deepslate.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.below_the_deepslate.description"
+    }
+  },
+  "requirements": [
+    [
+      "abyss"
+    ]
+  ]
+}

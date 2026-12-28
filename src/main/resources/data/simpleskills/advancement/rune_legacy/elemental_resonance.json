@@ -1,0 +1,25 @@
+{
+  "parent": "simpleskills:rune_legacy/runeblade",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:rune_chain_lightning"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.elemental_resonance.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.elemental_resonance.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

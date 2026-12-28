@@ -1,0 +1,25 @@
+{
+  "parent": "simpleskills:rune_legacy/specialist",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "minecraft:nether_star"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.jack_of_all_trades.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.jack_of_all_trades.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

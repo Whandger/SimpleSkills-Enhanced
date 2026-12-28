@@ -1,0 +1,35 @@
+{
+  "parent": "simpleskills:rune_legacy/below_the_deepslate",
+  "criteria": {
+    "castle": {
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "structures": "simpleskills:abyssal_castle"
+            }
+          }
+        }
+      },
+      "trigger": "minecraft:location"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:gilded_abyssal_bricks"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.castle_gates.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.castle_gates.description"
+    }
+  },
+  "requirements": [
+    [
+      "castle"
+    ]
+  ]
+}

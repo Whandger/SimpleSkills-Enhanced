@@ -474,6 +474,8 @@ public final class ExcavatingManager {
                 ? reward.getTotalXp()
                 : ExcavatingRarity.BASE_XP;
         XPManager.addXPWithNotification(player, Skills.EXCAVATING, xp);
+        com.github.ob_yekt.simpleskills.advancements.RuneLegacyAdvancements.onSandInvestigated(player,
+                reward != null && !found.isEmpty() ? reward.getRarity() : null);
 
         com.github.ob_yekt.simpleskills.celestial.CelestialAltarManager
                 .rollExcavatingEssence(level, session.pos, excavatingLevel);

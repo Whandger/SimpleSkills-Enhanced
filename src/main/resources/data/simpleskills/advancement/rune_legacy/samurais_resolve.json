@@ -1,0 +1,38 @@
+{
+  "parent": "simpleskills:rune_legacy/the_last_oath",
+  "criteria": {
+    "armor": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:abyssal_samurai_chestplate"
+          },
+          {
+            "items": "simpleskills:abyssal_samurai_leggings"
+          },
+          {
+            "items": "simpleskills:abyssal_samurai_boots"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:abyssal_samurai_chestplate"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.samurais_resolve.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.samurais_resolve.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "armor"
+    ]
+  ]
+}

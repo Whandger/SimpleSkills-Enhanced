@@ -40,6 +40,15 @@ public class ClientConfig {
          * Texto em vez de enum: um valor desconhecido (versão futura/antiga) cai no padrão sem quebrar o arquivo.
          */
         public String prayerVfxStyle = "OLD_SKILLS";
+        /** HUD das runas gravadas na espada da mão principal. Padrão: ligada. */
+        public boolean runeHudEnabled = true;
+        /** Deslocamento da HUD das runas, em pixels da interface, a partir da posição padrão. */
+        public int runeHudOffsetX = 0;
+        public int runeHudOffsetY = 0;
+        /** Ícones maiores na HUD das runas. Padrão: desligado. */
+        public boolean runeHudLargeIcons = false;
+        /** Mostra os segundos de recarga sobre cada runa. Padrão: ligado. */
+        public boolean runeHudShowCooldown = true;
     }
 
     private static Config config = new Config();
@@ -148,6 +157,13 @@ public class ClientConfig {
         config.prayerFriendlyFireEnabled = enabled;
         save();
     }
+
+    public static boolean isRuneHudEnabled() { return config.runeHudEnabled; }
+    public static void setRuneHudEnabled(boolean enabled) { config.runeHudEnabled = enabled; save(); }
+    public static int getRuneHudOffsetX() { return config.runeHudOffsetX; }
+    public static int getRuneHudOffsetY() { return config.runeHudOffsetY; }
+    public static boolean isRuneHudLargeIcons() { return config.runeHudLargeIcons; }
+    public static boolean isRuneHudShowCooldown() { return config.runeHudShowCooldown; }
 
     public static String getPrayerVfxStyle() {
         return config.prayerVfxStyle;

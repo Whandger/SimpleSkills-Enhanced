@@ -1,0 +1,25 @@
+{
+  "parent": "simpleskills:rune_legacy/above_the_clouds",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:seraphic_blade"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.light_defeated.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.light_defeated.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

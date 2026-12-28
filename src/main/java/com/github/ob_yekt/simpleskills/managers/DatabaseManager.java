@@ -231,6 +231,16 @@ public class DatabaseManager {
             } catch (SQLException ignored) {
                 // Column already exists.
             }
+            // Runic Imbuement: per-player rune ability cooldowns (wall-clock end, so they survive relogs and restarts).
+            stmt.execute("""
+                CREATE TABLE IF NOT EXISTS player_rune_cooldowns (
+                    player_uuid TEXT NOT NULL,
+                    rune_id TEXT NOT NULL,
+                    ends_at INTEGER NOT NULL DEFAULT 0,
+                    total_ms INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY (player_uuid, rune_id)
+                )
+            """);
             try {
                 stmt.execute("ALTER TABLE players ADD COLUMN equipped_shadow TEXT DEFAULT NULL");
             } catch (SQLException ignored) {
@@ -642,6 +652,43 @@ public class DatabaseManager {
         } catch (SQLException e) {
             Simpleskills.LOGGER.error("Failed to unlock angelic rune for UUID {}: {}", playerUuid, e.getMessage());
             throw new DatabaseException("Failed to unlock angelic rune", e);
+        }
+    }
+
+    /** Rune ability cooldowns of a player: rune id to {endsAtEpochMs, totalMs}. Expired entries are skipped. */
+    public java.util.Map<String, long[]> getRuneCooldowns(String playerUuid) {
+        checkConnection();
+        java.util.Map<String, long[]> cooldowns = new java.util.HashMap<>();
+        if (playerUuid == null || playerUuid.isBlank()) return cooldowns;
+        String sql = "SELECT rune_id, ends_at, total_ms FROM player_rune_cooldowns WHERE player_uuid = ? AND ends_at > ?";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, playerUuid);
+            statement.setLong(2, System.currentTimeMillis());
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    cooldowns.put(result.getString("rune_id"),
+                            new long[]{result.getLong("ends_at"), result.getLong("total_ms")});
+                }
+            }
+        } catch (SQLException e) {
+            Simpleskills.LOGGER.error("Failed to read rune cooldowns for UUID {}: {}", playerUuid, e.getMessage());
+        }
+        return cooldowns;
+    }
+
+    /** Stores one rune ability cooldown. */
+    public void setRuneCooldown(String playerUuid, String runeId, long endsAt, long totalMs) {
+        checkConnection();
+        if (playerUuid == null || playerUuid.isBlank() || runeId == null || runeId.isBlank()) return;
+        String sql = "INSERT OR REPLACE INTO player_rune_cooldowns (player_uuid, rune_id, ends_at, total_ms) VALUES (?, ?, ?, ?)";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, playerUuid);
+            statement.setString(2, runeId);
+            statement.setLong(3, endsAt);
+            statement.setLong(4, totalMs);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            Simpleskills.LOGGER.error("Failed to save rune cooldown for UUID {}: {}", playerUuid, e.getMessage());
         }
     }
 

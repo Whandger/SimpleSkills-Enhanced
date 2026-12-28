@@ -1,0 +1,31 @@
+{
+  "parent": "simpleskills:rune_legacy/lucky_forge",
+  "criteria": {
+    "grinder": {
+      "conditions": {
+        "items": [
+          {
+            "items": "simpleskills:ore_grinder"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:ore_grinder"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.nothing_is_lost.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.nothing_is_lost.description"
+    }
+  },
+  "requirements": [
+    [
+      "grinder"
+    ]
+  ]
+}

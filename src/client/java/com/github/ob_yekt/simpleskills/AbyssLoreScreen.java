@@ -80,8 +80,9 @@ public final class AbyssLoreScreen extends Screen {
             active.accept(payload);
             return;
         }
-        // The lore request is only allowed to replace the K menu that initiated it.
-        if (minecraft.gui.screen() instanceof SkillOverviewScreen) {
+        // The lore request is only allowed to replace the K menu or Guide that initiated it.
+        if (minecraft.gui.screen() instanceof SkillOverviewScreen
+                || minecraft.gui.screen() instanceof ModGuideScreen) {
             active = new AbyssLoreScreen(payload);
             minecraft.gui.setScreen(active);
         }
@@ -754,6 +755,13 @@ public final class AbyssLoreScreen extends Screen {
             String label = SkillOverviewText.get("gui.simpleskills.lore.nav_settings");
             drawTooltip(g, label, x - 12 - font.width(label), settingsY + 6);
         }
+        int guideY = top + SkillOverviewScreen.GUIDE_Y;
+        boolean guideHover = inside(mouseX, mouseY, x, guideY, 28, 32);
+        drawNavigationButton(g, x, guideY, new ItemStack(Items.KNOWLEDGE_BOOK), guideHover, false);
+        if (guideHover) {
+            String label = SkillOverviewText.get("gui.simpleskills.lore.nav_guide");
+            drawTooltip(g, label, x - 12 - font.width(label), guideY + 6);
+        }
         if (inside(mouseX, mouseY, x, skillsY, 28, 32)) {
             drawTooltip(g, SkillOverviewText.get("gui.simpleskills.lore.nav_skills"), x - 116, skillsY + 6);
         } else if (inside(mouseX, mouseY, x, loreY, 28, 32)) {
@@ -841,6 +849,10 @@ public final class AbyssLoreScreen extends Screen {
         }
         if (inside(event.x(), event.y(), navX, top + SkillOverviewScreen.SETTINGS_Y, 28, 32)) {
             minecraft.gui.setScreen(new ClientSettingsScreen(this));
+            return true;
+        }
+        if (inside(event.x(), event.y(), navX, top + SkillOverviewScreen.GUIDE_Y, 28, 32)) {
+            ModGuideScreen.open();
             return true;
         }
 

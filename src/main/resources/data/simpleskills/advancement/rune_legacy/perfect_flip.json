@@ -1,0 +1,24 @@
+{
+  "parent": "simpleskills:rune_legacy/root",
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:spatula"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.perfect_flip.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.perfect_flip.description"
+    }
+  },
+  "requirements": [
+    [
+      "done"
+    ]
+  ]
+}

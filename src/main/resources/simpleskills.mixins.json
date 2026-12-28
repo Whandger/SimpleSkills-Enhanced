@@ -107,7 +107,10 @@
     "FoodPouchDisableAttackMixin",
     "CrimsonBlightSyncMixin",
     "CrimsonBlightPairingMixin",
-    "ChunkSkyLightSourcesMixin"
+    "ChunkSkyLightSourcesMixin",
+    "RuneThunderGodAttackStrengthMixin",
+    "RuneThunderGodSwingMixin",
+    "RuneThunderGodAttackFeedbackMixin"
   ],
   "plugin": "com.github.ob_yekt.simpleskills.mixin.MixinPlugin",
   "injectors": {
@@ -145,6 +148,9 @@
     "GrimoirePlayerModelMixin",
     "GrimoireMinecraftInputMixin",
     "GrimoireMouseScrollMixin",
-    "RangeSelectItemModelPropertiesAccessor"
+    "RangeSelectItemModelPropertiesAccessor",
+    "RuneMotionPlayerModelMixin",
+    "RuneMotionFirstPersonMixin",
+    "RuneMotionItemInHandMixin"
   ]
 }

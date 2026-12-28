@@ -1,0 +1,34 @@
+{
+  "parent": "simpleskills:rune_legacy/castle_gates",
+  "criteria": {
+    "samurai": {
+      "conditions": {
+        "entity": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "simpleskills:abyssal_samurai"
+          }
+        }
+      },
+      "trigger": "minecraft:player_killed_entity"
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "simpleskills:abyssal_samurai_helmet"
+    },
+    "title": {
+      "translate": "advancements.simpleskills.rune_legacy.the_last_oath.title"
+    },
+    "description": {
+      "translate": "advancements.simpleskills.rune_legacy.the_last_oath.description"
+    },
+    "frame": "challenge"
+  },
+  "requirements": [
+    [
+      "samurai"
+    ]
+  ]
+}
