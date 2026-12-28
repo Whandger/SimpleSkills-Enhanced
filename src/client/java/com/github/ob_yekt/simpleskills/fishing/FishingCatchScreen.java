@@ -1,6 +1,7 @@
 
 package com.github.ob_yekt.simpleskills.fishing;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -215,7 +216,7 @@ public final class FishingCatchScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
 
-        if (event.button() == 0 && insideModelArea(event.x(), event.y())) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && insideModelArea(event.x(), event.y())) {
             dragging = true;
             return true;
         }
@@ -225,7 +226,7 @@ public final class FishingCatchScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (dragging && event.button() == 0) {
+        if (dragging && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             yaw += (float) dx * 1.1F;
             lastDragNanos = System.nanoTime();
             return true;
@@ -236,7 +237,7 @@ public final class FishingCatchScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (event.button() == 0 && dragging) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && dragging) {
             dragging = false;
             lastDragNanos = System.nanoTime();
             return true;

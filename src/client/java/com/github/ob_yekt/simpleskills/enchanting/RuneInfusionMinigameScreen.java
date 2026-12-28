@@ -1,5 +1,6 @@
 package com.github.ob_yekt.simpleskills.enchanting;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
@@ -582,7 +583,7 @@ public final class RuneInfusionMinigameScreen extends Screen {
     // ------------------------------------------------------------------ input
 
     private static boolean isRepairButton(int button) {
-        return button == 0 || button == 1;
+        return button == InputConstants.MOUSE_BUTTON_LEFT || button == InputConstants.MOUSE_BUTTON_RIGHT;
     }
 
     @Override
